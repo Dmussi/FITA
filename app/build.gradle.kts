@@ -9,8 +9,8 @@ android {
         applicationId = "app.mussi.fita.launcher"
         minSdk = 28
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.7.0"
+        versionCode = 8
+        versionName = "0.7.1"
     }
     buildTypes.getByName("debug") { applicationIdSuffix = ".debug" }
     compileOptions {

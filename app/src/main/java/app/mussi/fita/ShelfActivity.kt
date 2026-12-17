@@ -234,9 +234,9 @@ class ShelfActivity:Panel() {
         val motion=options.size
         options.add("Room motion · "+if(shelf.motion) "On" else "Off")
         val navigation=options.size
-        options.add("Navigation sounds · "+if(prefs.getBoolean("navigation",true)) "On" else "Off")
+        options.add("Navigation sounds · "+if(prefs.getBoolean("navigation",false)) "On" else "Off")
         val sounds=options.size
-        options.add("Case sounds · "+if(prefs.getBoolean("caseSounds",true)) "On" else "Off")
+        options.add("Case sounds · "+if(prefs.getBoolean("caseSounds",false)) "On" else "Off")
         val haptics=options.size
         options.add("Touch feedback · "+if(prefs.getBoolean("haptics",true)) "On" else "Off")
         val updateIndex=options.size
@@ -245,7 +245,7 @@ class ShelfActivity:Panel() {
             when(i) {
                 motion,navigation,sounds,haptics -> {
                     val key=when(i) { motion->"motion"; navigation->"navigation"; sounds->"caseSounds"; else->"haptics" }
-                    val enabled=!prefs.getBoolean(key,true)
+                    val enabled=!prefs.getBoolean(key,i!=navigation && i!=sounds)
                     prefs.edit().putBoolean(key,enabled).apply()
                     if(i==motion) { shelf.motion=enabled; shelf.invalidate() }
                     toast(if(enabled) "Enabled" else "Disabled")

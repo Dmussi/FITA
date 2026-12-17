@@ -24,11 +24,15 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
     private var oldConsole:String?=null
     private var transition=1f
     private var switching:ValueAnimator?=null
+    init { isSoundEffectsEnabled=false }
+    private var lastTick=-1000L
     private fun navigate() {
         if(secondary) return
         bounceAt=android.os.SystemClock.uptimeMillis()
-        if(prefs.getBoolean("navigation",true)) cues.getOrNull(3)?.takeIf { it>0 }?.let {
-            sounds?.play(it,.28f,.28f,0,0,if(tab==1) .86f else 1f)
+        if(bounceAt-lastTick<95L) return
+        lastTick=bounceAt
+        if(prefs.getBoolean("navigation",false)) cues.getOrNull(3)?.takeIf { it>0 }?.let {
+            sounds?.play(it,.16f,.16f,0,0,if(tab==1) .86f else 1f)
         }
     }
     var systemStep:(Int)->Unit = {}
@@ -108,9 +112,9 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
     }
     private fun feedback(id:Int) {
         if(prefs.getBoolean("haptics",true)) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-        if(!prefs.getBoolean("caseSounds",true)) return
+        if(!prefs.getBoolean("caseSounds",false)) return
         val pitch=housing(items.getOrNull(index)?.system ?: return).pitch
-        cues.getOrNull(id)?.takeIf { it>0 }?.let { sounds?.play(it,.48f,.48f,1,0,pitch) }
+        cues.getOrNull(id)?.takeIf { it>0 }?.let { sounds?.play(it,.24f,.24f,1,0,pitch) }
     }
     fun cancelLaunch() {
         val pending=launchAnimation
