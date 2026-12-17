@@ -4,6 +4,13 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class CatalogTest {
+    @Test fun dedicatedSystemArtAndGameGearFit() {
+        assertEquals("psx",consolePhotos["psx"])
+        assertEquals("gg",consolePhotos["gamegear"])
+        assertFalse(wideCartridge("gamegear"))
+        val k=fittedScale(135f,175f,housing("gamegear"),wideCartridge("gamegear"))
+        assertTrue(94*k>135*.8 && 106*k<175)
+    }
     @Test fun nintendoFoldersAndMedia() {
         for(name in listOf("GC","GameCube","Nintendo GameCube","ngc")) {
             assertTrue(accepts(systemFolder(name),"Game.RVZ"))

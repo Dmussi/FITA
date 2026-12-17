@@ -10,6 +10,7 @@ import java.util.concurrent.Executors
 import kotlin.math.*
 
 private fun Activity.overlay():Dialog=Dialog(this,android.R.style.Theme_Material_NoActionBar_Fullscreen).apply {
+    if(this@overlay is CompanionActivity) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
     window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xff071b21.toInt()))
 }
 

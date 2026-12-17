@@ -2,6 +2,8 @@
 
 # FITA
 
+The Systems view also uses Evan Amos public-domain photos for Game Gear, Mega Drive / Genesis, Master System, PC Engine and PlayStation from [D-Slot's photo collection](https://github.com/Dmussi/d-slot/blob/865e82a10e842b8463480d99630c46ef47c3f58f/assets/consoles/photos/PHOTOS.md). Atari 2600 is drawn in FITA. Controller navigation stays on the primary display. Tap or swipe on the companion.
+
 For GameCube use a `gc`, `ngc` or `gamecube` folder (ISO, GCM, RVZ, GCZ, CISO, WIA, TGC or M3U). For Nintendo Switch use `switch` or `nsw` (NSP, XCI, NRO, NSZ or XCZ). Put games directly inside each folder and rescan the library. Launch support depends on your installed emulator and file format.
 
 FITA prefers full media scans. Missing scans can use local artwork with [D-Slot assets](https://github.com/Dmussi/d-slot/tree/865e82a10e842b8463480d99630c46ef47c3f58f) from `tools/disc-mould/renders` (N64 and Switch shade PNGs), `tools/ds-mould/renders` (NDS and N3DS shade PNGs), `assets/home/gc_neutral.png` and `assets/consoles/photos` (GC and SWITCH WebPs).

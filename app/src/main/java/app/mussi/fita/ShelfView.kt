@@ -320,7 +320,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         val wide=wideCartridge(g.system)
         val x=if(compact) 71f else 96f
         val y=when { wide -> 62f; compact -> 78f; else -> 108f }
-        val graphite=g.system in setOf("gba","nds","gbc")
+        val graphite=g.system in setOf("gba","nds","gbc","gamegear")
         val hi=if(graphite) 0xff585968.toInt() else 0xfff4f2ed.toInt()
         val lo=if(graphite) 0xff22232f.toInt() else 0xffa09f9c.toInt()
         save()
@@ -359,7 +359,11 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         box(RectF(-20f,y-10,20f,y-7),1.5f,0x55000000)
         restore()
     }
-    private fun mediaBounds(wide:Boolean)=if(wide) RectF(-93f,-65f,93f,65f) else RectF(-88f,-106f,88f,106f)
+    private fun mediaBounds(wide:Boolean,system:String="")=when {
+        wide -> RectF(-93f,-65f,93f,65f)
+        system=="gamegear" -> RectF(-94f,-106f,94f,106f)
+        else -> RectF(-88f,-106f,88f,106f)
+    }
     private val contactPaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         colorFilter=PorterDuffColorFilter(0xff170f0a.toInt(),PorterDuff.Mode.SRC_IN)
     }
@@ -369,7 +373,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         val scan=Pictures.get(this@ShelfView,g.label) ?: shells[g.system]?.let { hardware(it.file) }
         val compact=g.system=="nds" || g.system=="3ds"
         val rect=when {
-            scan!=null -> artBounds(scan,mediaBounds(wide))
+            scan!=null -> artBounds(scan,mediaBounds(wide,g.system))
             compact -> RectF(-71f,-78f,71f,83f)
             wide -> RectF(-96f,-62f,96f,67f)
             else -> RectF(-96f,-108f,96f,113f)
@@ -466,7 +470,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
             return
         }
         scan?.let {
-            art(it,mediaBounds(wideSlot))
+            art(it,mediaBounds(wideSlot,g.system))
             return
         }
         if(housing(g.system)!=Housing.JEWEL_CASE) {
@@ -791,6 +795,10 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
     }
     private fun Canvas.action(title:String,cx:Float,cy:Float,bw:Float) {
         box(RectF(cx-bw/2,cy-30,cx+bw/2,cy+30),30f,mint)
+        if(secondary) {
+            label(title,cx,cy+10,29f,inkDark,bw-36)
+            return
+        }
         ink.color=inkDark
         drawCircle(cx-bw/2+35,cy,19f,ink)
         label("A",cx-bw/2+35,cy+8,22f,white,34f)
@@ -846,9 +854,54 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
             restore()
         }
     }
+    private fun Canvas.atari(cx:Float,base:Float,maxW:Float,maxH:Float) {
+        val k=min(maxW/420f,maxH/238f)
+        shadow(cx,base,208f*k)
+        save()
+        translate(cx,base)
+        scale(k,k)
+        fun panel(top:Float,bottom:Float,a:Float,b:Float,light:Long,dark:Long) {
+            ink.shader=LinearGradient(0f,top,0f,bottom,light.toInt(),dark.toInt(),Shader.TileMode.CLAMP)
+            drawPath(Path().apply {
+                moveTo(-a,top); lineTo(a,top); lineTo(b,bottom); lineTo(-b,bottom); close()
+            },ink)
+            ink.shader=null
+        }
+        ink.color=white
+        panel(-232f,-45f,175f,209f,0xff505154,0xff121317)
+        panel(-45f,0f,209f,201f,0xff252527,0xff090a0b)
+        panel(-42f,-8f,202f,196f,0xffca8954,0xff683619)
+        for(i in 0..8) {
+            ink.color=if(i%2==0) 0x45250e06 else 0x35ffc680
+            drawLine(-195f,-40f+i*3.6f,195f,-39f+i*3.6f,ink)
+        }
+        panel(-226f,-153f,171f,182f,0xff37383b,0xff0d0e10)
+        box(RectF(-171f,-220f,171f,-157f),6f,0xffc77835.toInt())
+        box(RectF(-169f,-218f,169f,-159f),5f,0xff222225.toInt())
+        for(x in listOf(-148f,-115f,-82f,82f,115f,148f)) {
+            box(RectF(x-7,-208f,x+7,-167f),6f,0xff090909.toInt())
+            box(RectF(x-4,-210f,x+4,-180f),3f,0xff939497.toInt())
+            box(RectF(x-5,-213f,x+5,-202f),4f,0xffe5e3d9.toInt())
+        }
+        box(RectF(-65f,-202f,65f,-174f),3f,0xff49494a.toInt())
+        box(RectF(-60f,-197f,60f,-179f),2f,0xff050506.toInt())
+        for(i in 0..14) {
+            val y=-150f+i*7f
+            val x=181f+i*1.55f
+            box(RectF(-x,y,x,y+6),2f,0xff101113.toInt())
+            box(RectF(-x,y,x,y+1.8f),1f,0xff55565a.toInt())
+        }
+        box(RectF(73f,-39f,190f,-12f),2f,0xff211c19.toInt())
+        label("ATARI  2600",131f,-20f,16f,white,106f)
+        restore()
+    }
     private fun Canvas.console(id:String,cx:Float,base:Float,maxW:Float,maxH:Float) {
-        if(id=="gc" || id=="switch") {
-            val b=hardware("$id.webp")
+        if(id=="atari2600") {
+            atari(cx,base,maxW,maxH)
+            return
+        }
+        consolePhotos[id]?.let { file ->
+            val b=hardware("$file.webp")
             val h=min(maxH,maxW*b.height/b.width)
             shadow(cx,base,maxW*.42f)
             art(b,RectF(cx-maxW/2,base-h,cx+maxW/2,base))
@@ -953,10 +1006,12 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         "gba" to Rect(758,88,1185,389), "nds" to Rect(1186,5,1590,433),
         "3ds" to Rect(1590,5,1983,434), "nes" to Rect(0,458,405,766),
         "snes" to Rect(406,454,773,770), "n64" to Rect(774,459,1170,764),
-        "psx" to Rect(1171,455,1578,761), "psp" to Rect(1579,465,1983,738)
+        "psp" to Rect(1579,465,1983,738)
     )
     private val years=mapOf("nes" to "1985","snes" to "1991","n64" to "1996","gb" to "1989",
         "gc" to "2001","switch" to "2017",
+        "atari2600" to "1977","gamegear" to "1991","megadrive" to "1988","genesis" to "1989",
+        "mastersystem" to "1986","pcengine" to "1987",
         "gbc" to "1998","gba" to "2001","nds" to "2004","3ds" to "2011","psx" to "1995","psp" to "2005")
     private fun Canvas.collection(w:Float) {
         val cols=columns(w,sizeChoice)

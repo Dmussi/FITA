@@ -26,7 +26,10 @@ enum class Housing(val scale:Float, val pitch:Float) {
     FOLDING_BOX(1f,.83f), CARD_CASE(.62f,1.12f), JEWEL_CASE(1f,1f), UMD_CASE(1f,1.04f)
 }
 
-fun wideCartridge(system:String)=system in setOf("n64","snes","gba","genesis","megadrive","gamegear")
+fun wideCartridge(system:String)=system in setOf("n64","snes","gba","genesis","megadrive")
+
+val consolePhotos=mapOf("gc" to "gc","switch" to "switch","gamegear" to "gg",
+    "megadrive" to "md","genesis" to "md","mastersystem" to "sms","pcengine" to "pce","psx" to "psx")
 
 fun fittedScale(x:Float,y:Float,kind:Housing,wide:Boolean=false):Float {
     val fit=when {

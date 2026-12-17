@@ -15,6 +15,7 @@ open class Panel:Activity() {
     lateinit var shelf:ShelfView
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
+        if(this is CompanionActivity) window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
         shelf=ShelfView(this,this is CompanionActivity)
         setContentView(shelf)
         window.decorView.systemUiVisibility=5894
@@ -51,6 +52,17 @@ open class Panel:Activity() {
 }
 
 class CompanionActivity:Panel() {
+    // Some handhelds explicitly address controller events to the last touched display.
+    override fun dispatchKeyEvent(event:KeyEvent):Boolean {
+        if(KeyEvent.isGamepadButton(event.keyCode) || event.isFromSource(InputDevice.SOURCE_DPAD) ||
+            event.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER ||
+            event.keyCode==KeyEvent.KEYCODE_ENTER) {
+            mainKeys?.invoke(event)
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+    override fun onKeyDown(code:Int,e:KeyEvent)=false
     private lateinit var clip:ClipView
     private var active=false
     private fun refreshClip() {
@@ -75,6 +87,7 @@ class CompanionActivity:Panel() {
         shelf.tabChanged=::refreshClip
     }
     companion object {
+        var mainKeys:((KeyEvent)->Boolean)?=null
         var visibleDisplay:Int?=null
             private set
         var listener:((Entry?)->Unit)?=null
@@ -106,6 +119,11 @@ class CompanionActivity:Panel() {
 }
 
 class ShelfActivity:Panel() {
+    private val mainInput:(KeyEvent)->Boolean={ event -> dispatchKeyEvent(event) }
+    override fun onStart() {
+        super.onStart()
+        CompanionActivity.mainKeys=mainInput
+    }
     private var session:String?=null
     private var away=0L
     private val updater by lazy { Updates(this) }
@@ -152,7 +170,11 @@ class ShelfActivity:Panel() {
         updater.pause()
         super.onPause()
     }
-    override fun onStop() { attempted=null; super.onStop() }
+    override fun onStop() {
+        if(CompanionActivity.mainKeys===mainInput) CompanionActivity.mainKeys=null
+        attempted=null
+        super.onStop()
+    }
     private val prefs by lazy { getSharedPreferences("shelf",MODE_PRIVATE) }
     private val favorites by lazy { prefs.getStringSet("favorites",emptySet()).orEmpty().toMutableSet() }
     private var recent=listOf<String>()
@@ -278,7 +300,7 @@ class ShelfActivity:Panel() {
         options.add("Game details and media")
         val updateIndex=options.size
         options.add("Check for updates")
-        AlertDialog.Builder(this).setTitle("FITA  /  v"+updater.version).setItems(options.toTypedArray()) { _,i ->
+        fun select(i:Int) {
             when(i) {
                 layout -> AlertDialog.Builder(this).setTitle("Library view")
                     .setItems(LayoutMode.values().map { it.caption }.toTypedArray()) { _,n ->
@@ -317,6 +339,25 @@ class ShelfActivity:Panel() {
                 4 -> { prefs.edit().remove("media").apply(); reload() }
                 else -> choose(g!!,if(i==5) g.system else g.uri.toString(),false)
             }
+        }
+        val categories=linkedMapOf(
+            "Library & folders" to listOf(2,0,1,4),
+            "Appearance" to listOf(layout,size,backgroundIndex,motion),
+            "Sound & touch" to listOf(navigation,sounds,haptics),
+            "Second screen" to listOf(3)
+        )
+        if(g!=null) categories["Game & emulators"]=listOf(info,5,6)
+        val titles=categories.keys.toList()+options[updateIndex]
+        AlertDialog.Builder(this).setTitle("FITA  /  v"+updater.version).setItems(titles.toTypedArray()) { _,row ->
+            val title=titles[row]
+            val indices=categories[title]
+            if(indices==null) select(updateIndex)
+            else AlertDialog.Builder(this)
+                .setTitle(if(indices.contains(3)) "Touch-only companion" else title)
+                .setItems(indices.map { options[it] }.toTypedArray()) { _,item -> select(indices[item]) }
+                .setNegativeButton("Back") { _,_ -> settings() }
+                .setOnCancelListener { settings() }
+                .show()
         }.show()
     }
     override fun onActivityResult(request:Int,result:Int,data:Intent?) {
