@@ -8,7 +8,7 @@ import android.util.LruCache
 import java.util.concurrent.Executors
 
 data class Entry(val system:String, val file:String, val uri:Uri, val path:String?, val label:Uri?, val cover:Uri?, val shot:Uri?) {
-    val title = file.substringBeforeLast('.')
+    val title = displayTitle(file)
 }
 private data class Node(val name:String, val id:String, val folder:Boolean)
 private fun Uri.document(id:String) = Docs.buildDocumentUriUsingTree(this,id)
@@ -62,6 +62,7 @@ object Pictures {
         pool.execute {
             val bmp = runCatching {
                 ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver,uri)) { d,info,_ ->
+                    d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                     val edge = maxOf(info.size.width,info.size.height)
                     d.setTargetSampleSize(maxOf(1,(edge+767)/768))
                 }

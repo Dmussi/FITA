@@ -1,5 +1,20 @@
 package app.mussi.fita
 
+private val regionTag = Regex("""\s*\((?:USA|Europe|Japan|Brazil|World|Australia|Canada|UK|France|Germany|Spain|Italy|Korea|Asia|China)(?:, [A-Za-z ]+)*\)""", RegexOption.IGNORE_CASE)
+fun displayTitle(file:String):String {
+    val original = file.substringBeforeLast('.')
+    return original.replace(regionTag,"").trim().ifBlank { original }
+}
+fun boxRatio(system:String, aspect:Float?):Float {
+    val fallback = when(system) {
+        "nes" -> .72f
+        "psp" -> .58f
+        "snes","n64" -> 1.38f
+        else -> 1f
+    }
+    return aspect?.takeIf { it in .5f..1.65f } ?: fallback
+}
+
 data class Platform(val name:String, val core:String, val extensions:Set<String>)
 val systems = mapOf(
     "gba" to Platform("Game Boy Advance","mgba",setOf("gba","zip","7z")),
