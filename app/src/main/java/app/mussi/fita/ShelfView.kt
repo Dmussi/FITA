@@ -1170,6 +1170,13 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         val g=items.getOrNull(index)
         background(w,g)
         header(w)
+        // The setup wizard is open: FITA and the library so far (SetupWizard).
+        val setup=CompanionActivity.setup
+        if(secondary && setup!=null) {
+            label("FITA",w/2,250f,92f,0xfffff1c8.toInt(),w*.8f)
+            label(setup,w/2,330f,26f,white,w*.8f)
+            return@with
+        }
         if(g==null) {
             val title=if(secondary) "Open FITA on the main screen" else message
             label(title,w*.05f,240f,min(42f,w*.048f),white,w*.56f,Paint.Align.LEFT)

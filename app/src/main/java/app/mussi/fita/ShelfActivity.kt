@@ -135,6 +135,9 @@ class CompanionActivity:Panel() {
         var listener:((Entry?)->Unit)?=null
         var current:Entry?=null
             set(value) { field=value; listener?.invoke(value) }
+        /** While the setup wizard is open: the library so far, shown with
+         *  FITA's name on this screen (SetupWizard). */
+        var setup:String?=null
     }
     private val update:(Entry?)->Unit = {
         shelf.items=listOfNotNull(it)
@@ -283,6 +286,27 @@ class ShelfActivity:Panel() {
             shelf.invalidate()
         }
         reload()
+        // First run: the setup wizard. Shelves set up before it existed skip it.
+        if(prefs.getString("roms",null)!=null && !prefs.contains("setupDone")) prefs.edit().putBoolean("setupDone",true).apply()
+        if(!prefs.getBoolean("setupDone",false)) setupWizard()
+    }
+    private var wizard:SetupWizard?=null
+    internal fun setupWizard() {
+        if(wizard?.isShowing==true) return
+        wizard=SetupWizard(this).apply { setOnDismissListener { wizard=null; CompanionActivity.setup=null
+            CompanionActivity.listener?.invoke(CompanionActivity.current) }; show() }
+    }
+    /** The wizard's Download: FITA's artwork download, for the whole library. */
+    internal fun downloadArtwork() = scrapeMenu(shelf.items,null) { reload() }
+    /** The emulators installed that FITA can start games with. */
+    internal fun emulatorsFound():List<String> {
+        fun has(pkg:String)=runCatching { packageManager.getApplicationInfo(pkg,0).enabled }.getOrDefault(false)
+        val names=linkedMapOf(
+            "com.retroarch.aarch64" to "RetroArch","com.retroarch" to "RetroArch",
+            "org.dolphinemu.dolphinemu" to "Dolphin","dev.eden.eden_emulator" to "Eden","org.yuzu.yuzu_emu" to "Yuzu",
+            "org.sudachi.sudachi_emu" to "Sudachi","org.citron.citron_emu" to "Citron",
+            "dev.nxnative.android.peanuts" to "Peanuts Native","dev.bananative.android" to "Peanuts Native")
+        return names.filterKeys(::has).values.distinct()
     }
     override fun onDestroy() { picker?.dismiss(); updater.close(); worker.shutdownNow(); super.onDestroy() }
     private fun reload() {
@@ -293,6 +317,7 @@ class ShelfActivity:Panel() {
         Pictures.refresh()
         catalog=GameIndex(emptyList())
         shelf.items=emptyList(); shelf.message="Reading library…"; shelf.invalidate()
+        wizard?.refresh()
         worker.execute {
             var missingArtwork=false
             val result=runCatching { scan(Uri.parse(root),media?.let(Uri::parse)) }
@@ -309,6 +334,7 @@ class ShelfActivity:Panel() {
                 shelf.homeGames=homeOrder(shelf.items.map { it.id },recent)
                 if(shelf.homeGames.isEmpty()) shelf.showTab(0)
                 if(missingArtwork) toast("Artwork unavailable. Reconnect downloaded_media in Settings.")
+                wizard?.refresh()
                 if(shelf.items.isEmpty()) {
                     CompanionActivity.current=null
                     shelf.message=if(result.isFailure) "Check folder access in settings" else "No games found in system folders"
@@ -349,9 +375,12 @@ class ShelfActivity:Panel() {
         options.add("Check for updates")
         val scrapeIndex=options.size
         options.add("Download missing artwork")
+        val wizardIndex=options.size
+        options.add("Setup wizard")
         fun select(i:Int) {
             when(i) {
                 scrapeIndex -> scrapeMenu(shelf.items,g) { reload() }
+                wizardIndex -> setupWizard()
                 layout -> AlertDialog.Builder(this).setTitle("Library view")
                     .setItems(LayoutMode.values().map { it.caption }.toTypedArray()) { _,n ->
                         shelf.mode=LayoutMode.values()[n]; prefs.edit().putInt("layout",n).apply(); shelf.showTab(2)
@@ -383,7 +412,7 @@ class ShelfActivity:Panel() {
             }
         }
         val categories=linkedMapOf(
-            "Library & folders" to listOf(2,scrapeIndex,0,1,4),
+            "Library & folders" to listOf(wizardIndex,2,scrapeIndex,0,1,4),
             "Appearance" to listOf(layout,size,backgroundIndex,motion),
             "Sound & touch" to listOf(navigation,sounds,haptics),
             "Second screen" to listOf(3)
@@ -419,6 +448,7 @@ class ShelfActivity:Panel() {
             contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)
             prefs.edit().putString(if(request==100) "roms" else "media",uri.toString()).apply()
             reload()
+            wizard?.refresh()
         } catch(_:SecurityException) { toast("Choose a folder that allows persistent read access") }
     }
     /** Start > Second screen, and Quick Settings' Companion tile. */
