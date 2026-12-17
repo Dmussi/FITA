@@ -1,0 +1,138 @@
+package app.mussi.fita
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.graphics.BitmapFactory
+import android.net.Uri
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
+
+val artRepos=mapOf(
+    "atari2600" to "Atari_-_2600","pcengine" to "NEC_-_PC_Engine_-_TurboGrafx_16",
+    "gamegear" to "Sega_-_Game_Gear","mastersystem" to "Sega_-_Master_System_-_Mark_III",
+    "genesis" to "Sega_-_Mega_Drive_-_Genesis","megadrive" to "Sega_-_Mega_Drive_-_Genesis",
+    "gb" to "Nintendo_-_Game_Boy","gbc" to "Nintendo_-_Game_Boy_Color","gba" to "Nintendo_-_Game_Boy_Advance",
+    "gc" to "Nintendo_-_GameCube","nds" to "Nintendo_-_Nintendo_DS","3ds" to "Nintendo_-_Nintendo_3DS",
+    "nes" to "Nintendo_-_Nintendo_Entertainment_System","snes" to "Nintendo_-_Super_Nintendo_Entertainment_System",
+    "n64" to "Nintendo_-_Nintendo_64","psx" to "Sony_-_PlayStation","psp" to "Sony_-_PlayStation_Portable"
+)
+fun artNames(file:String):List<String> {
+    val exact=file.substringBeforeLast('.').map { if(it in "&*/:`<>?\\|\"") '_' else it }.joinToString("").trim()
+    return if('(' in exact) listOf(exact) else listOf(exact,"$exact (USA)","$exact (World)")
+}
+private fun Entry.artId()=MessageDigest.getInstance("SHA-256").digest(id.toByteArray())
+    .joinToString("") { (it.toInt() and 255).toString(16).padStart(2,'0') }
+
+fun Entry.withDownloads(root:File,files:Set<String>):Entry {
+    if(cover!=null && shot!=null) return this
+    val prefix=artId()
+    fun local(type:String)=("$prefix-$type.png").takeIf { it in files }?.let { Uri.fromFile(File(root,"art/$it")) }
+    return copy(cover=cover ?: local("Boxarts"),shot=shot ?: local("Snaps"))
+}
+
+private fun fetchArt(repo:String,type:String,file:String,target:File,stop:AtomicBoolean):Boolean {
+    if(target.isFile) return false
+    for(name in artNames(file)) {
+        if(stop.get()) return false
+        Thread.sleep(250)
+        val url="https://raw.githubusercontent.com/libretro-thumbnails/$repo/master/Named_$type/${Uri.encode(name)}.png"
+        val connection=URL(url).openConnection() as HttpURLConnection
+        val temp=File(target.path+".part")
+        try {
+            connection.connectTimeout=7000
+            connection.readTimeout=10000
+            connection.instanceFollowRedirects=false
+            connection.setRequestProperty("User-Agent","FITA/0.8.3")
+            if(connection.responseCode==404) continue
+            check(connection.responseCode==200)
+            connection.inputStream.use { input ->
+                temp.outputStream().use { output ->
+                    val buffer=ByteArray(16384)
+                    var total=0
+                    while(true) {
+                        if(stop.get()) return false
+                        val n=input.read(buffer)
+                        if(n<0) break
+                        total+=n
+                        check(total<=8*1024*1024)
+                        output.write(buffer,0,n)
+                    }
+                }
+            }
+            val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+            BitmapFactory.decodeFile(temp.path,bounds)
+            check(bounds.outMimeType=="image/png" && bounds.outWidth in 1..8192 && bounds.outHeight in 1..8192)
+            check(temp.renameTo(target))
+            return true
+        } finally {
+            connection.disconnect()
+            temp.delete()
+        }
+    }
+    return false
+}
+
+private val scraping=AtomicBoolean()
+fun Activity.scrapeMenu(games:List<Entry>,selected:Entry?,refresh:()->Unit) {
+    val groups=mutableListOf<Pair<String,List<Entry>>>()
+    if(selected!=null && selected.system in artRepos) {
+        groups.add("This game" to listOf(selected))
+        groups.add(systems.getValue(selected.system).name to games.filter { it.system==selected.system })
+    }
+    groups.add("All supported systems" to games.filter { it.system in artRepos })
+    AlertDialog.Builder(this).setTitle("Download missing artwork")
+        .setItems(groups.map { it.first }.toTypedArray()) { _,index ->
+            val queue=groups[index].second.filter { it.cover==null || it.shot==null }
+            if(queue.isEmpty()) {
+                AlertDialog.Builder(this).setMessage("No missing covers or screenshots for supported games. Switch is not in this archive.")
+                    .setPositiveButton("OK",null).show()
+                return@setItems
+            }
+            AlertDialog.Builder(this).setTitle("Libretro Thumbnails")
+                .setMessage("Check ${queue.size} games for missing covers and screenshots? FITA requests game names from GitHub and saves matches privately on this device. Existing art is kept. Switch is unavailable. Keep FITA open.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Download") { _,_ ->
+                    downloadArt(queue,refresh)
+                }.show()
+        }.show()
+}
+private fun Activity.downloadArt(queue:List<Entry>,refresh:()->Unit) {
+    if(!scraping.compareAndSet(false,true)) return
+    val stop=AtomicBoolean()
+    val dialog=AlertDialog.Builder(this).setTitle("Downloading artwork").setMessage("Connecting…")
+        .setNegativeButton("Stop") { _,_ -> stop.set(true) }.setOnCancelListener { stop.set(true) }.show()
+    dialog.setCanceledOnTouchOutside(false)
+    Thread {
+        var count=0
+        var checked=0
+        var status="Finished"
+        try {
+            val dir=File(filesDir,"art")
+            check(dir.isDirectory || dir.mkdirs())
+            for(g in queue) {
+                if(stop.get() || isDestroyed || isFinishing) break
+                val message="${checked+1} / ${queue.size}    ·    $count images saved\n${g.title}"
+                runOnUiThread { if(dialog.isShowing) dialog.setMessage(message) }
+                for((type,existing) in listOf("Boxarts" to g.cover,"Snaps" to g.shot)) {
+                    if(existing==null && fetchArt(artRepos.getValue(g.system),type,g.file,File(dir,"${g.artId()}-$type.png"),stop)) count++
+                }
+                if(!stop.get()) checked++
+            }
+            if(stop.get()) status="Stopped"
+        } catch(_:Exception) {
+            status="Interrupted. Check your connection or storage and try again."
+        } finally {
+            scraping.set(false)
+            runOnUiThread {
+                if(!isDestroyed && !isFinishing) {
+                    dialog.dismiss()
+                    if(count>0) refresh()
+                    AlertDialog.Builder(this).setTitle(status).setMessage("$checked games checked · $count images saved")
+                        .setPositiveButton("OK",null).show()
+                }
+            }
+        }
+    }.start()
+}

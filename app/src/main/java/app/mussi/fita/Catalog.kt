@@ -29,12 +29,12 @@ fun boxRatio(system:String, aspect:Float?):Float {
 data class Platform(val name:String, val core:String, val extensions:Set<String>)
 fun systemFolder(name:String)=when(val id=name.trim().lowercase()) {
     "gamecube","ngc","nintendo gamecube","nintendo game cube","game cube" -> "gc"
-    "nintendo switch","nsw" -> "switch"
+    "nintendo switch","nsw","peanuts","peanuts native","nx" -> "switch"
     else -> id
 }
 val systems = mapOf(
     "gc" to Platform("GameCube","",setOf("iso","gcm","rvz","gcz","ciso","wia","tgc","m3u")),
-    "switch" to Platform("Nintendo Switch","",setOf("nsp","xci","nro","nsz","xcz")),
+    "switch" to Platform("Nintendo Switch","",setOf("nsp","xci","nro","nsz","xcz","nup")),
     "megadrive" to Platform("Mega Drive","genesis_plus_gx",setOf("md","gen","bin","smd","zip")),
     "genesis" to Platform("Genesis","genesis_plus_gx",setOf("md","gen","bin","smd","zip")),
     "mastersystem" to Platform("Master System","genesis_plus_gx",setOf("sms","zip")),
@@ -52,6 +52,9 @@ val systems = mapOf(
     "psx" to Platform("PlayStation","pcsx_rearmed",setOf("cue","chd","pbp","m3u")),
     "psp" to Platform("PlayStation Portable","",setOf("iso","cso","pbp","chd"))
 )
+fun isNativeSwitch(system:String,file:String)=system=="switch" && file.endsWith(".nup",true)
+fun switchSubfolder(name:String)=!name.startsWith(".") && !name.endsWith("-work",true) &&
+    name.lowercase() !in setOf("pack","updates","dlc","firmware","keys","saves","cache")
 fun key(name:String) = name.substringBeforeLast('.').lowercase()
 fun accepts(system:String, file:String) = !file.startsWith(".") &&
     file.substringAfterLast('.', "").lowercase() in systems[system]?.extensions.orEmpty()

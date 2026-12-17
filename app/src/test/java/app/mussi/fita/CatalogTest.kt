@@ -4,6 +4,17 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class CatalogTest {
+    @Test fun peanutsAndMediaMatching() {
+        assertTrue(accepts(systemFolder("Peanuts Native"),"Game.NUP"))
+        assertTrue(isNativeSwitch("switch","Game.NUP"))
+        assertFalse(isNativeSwitch("switch","Game.xci"))
+        assertFalse(switchSubfolder("0100000000000000-work"))
+        assertTrue(switchSubfolder("0100000000000000"))
+        assertEquals(listOf("Adventure (USA)"),artNames("Adventure (USA).a26"))
+        assertTrue("Adventure (USA)" in artNames("Adventure.a26"))
+        assertEquals("A _ B",artNames("A & B.zip").first())
+        assertEquals(systems.keys-"switch",artRepos.keys)
+    }
     @Test fun dedicatedSystemArtAndGameGearFit() {
         assertEquals("psx",consolePhotos["psx"])
         assertEquals("gg",consolePhotos["gamegear"])

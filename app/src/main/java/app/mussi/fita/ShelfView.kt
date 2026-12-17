@@ -854,54 +854,10 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
             restore()
         }
     }
-    private fun Canvas.atari(cx:Float,base:Float,maxW:Float,maxH:Float) {
-        val k=min(maxW/420f,maxH/238f)
-        shadow(cx,base,208f*k)
-        save()
-        translate(cx,base)
-        scale(k,k)
-        fun panel(top:Float,bottom:Float,a:Float,b:Float,light:Long,dark:Long) {
-            ink.shader=LinearGradient(0f,top,0f,bottom,light.toInt(),dark.toInt(),Shader.TileMode.CLAMP)
-            drawPath(Path().apply {
-                moveTo(-a,top); lineTo(a,top); lineTo(b,bottom); lineTo(-b,bottom); close()
-            },ink)
-            ink.shader=null
-        }
-        ink.color=white
-        panel(-232f,-45f,175f,209f,0xff505154,0xff121317)
-        panel(-45f,0f,209f,201f,0xff252527,0xff090a0b)
-        panel(-42f,-8f,202f,196f,0xffca8954,0xff683619)
-        for(i in 0..8) {
-            ink.color=if(i%2==0) 0x45250e06 else 0x35ffc680
-            drawLine(-195f,-40f+i*3.6f,195f,-39f+i*3.6f,ink)
-        }
-        panel(-226f,-153f,171f,182f,0xff37383b,0xff0d0e10)
-        box(RectF(-171f,-220f,171f,-157f),6f,0xffc77835.toInt())
-        box(RectF(-169f,-218f,169f,-159f),5f,0xff222225.toInt())
-        for(x in listOf(-148f,-115f,-82f,82f,115f,148f)) {
-            box(RectF(x-7,-208f,x+7,-167f),6f,0xff090909.toInt())
-            box(RectF(x-4,-210f,x+4,-180f),3f,0xff939497.toInt())
-            box(RectF(x-5,-213f,x+5,-202f),4f,0xffe5e3d9.toInt())
-        }
-        box(RectF(-65f,-202f,65f,-174f),3f,0xff49494a.toInt())
-        box(RectF(-60f,-197f,60f,-179f),2f,0xff050506.toInt())
-        for(i in 0..14) {
-            val y=-150f+i*7f
-            val x=181f+i*1.55f
-            box(RectF(-x,y,x,y+6),2f,0xff101113.toInt())
-            box(RectF(-x,y,x,y+1.8f),1f,0xff55565a.toInt())
-        }
-        box(RectF(73f,-39f,190f,-12f),2f,0xff211c19.toInt())
-        label("ATARI  2600",131f,-20f,16f,white,106f)
-        restore()
-    }
     private fun Canvas.console(id:String,cx:Float,base:Float,maxW:Float,maxH:Float) {
-        if(id=="atari2600") {
-            atari(cx,base,maxW,maxH)
-            return
-        }
-        consolePhotos[id]?.let { file ->
-            val b=hardware("$file.webp")
+        val photo=if(id=="atari2600") "atari2600.png" else consolePhotos[id]?.let { "$it.webp" }
+        photo?.let { file ->
+            val b=hardware(file)
             val h=min(maxH,maxW*b.height/b.width)
             shadow(cx,base,maxW*.42f)
             art(b,RectF(cx-maxW/2,base-h,cx+maxW/2,base))

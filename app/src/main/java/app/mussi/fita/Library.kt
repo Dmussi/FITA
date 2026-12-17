@@ -1,6 +1,7 @@
 package app.mussi.fita
 
 import android.content.Context
+import java.io.File
 import android.graphics.*
 import android.net.Uri
 import android.provider.DocumentsContract as Docs
@@ -56,7 +57,12 @@ private fun Context.descriptions(uri:Uri):Map<String,Pair<String,String>> = runC
 fun Context.scan(root:Uri, media:Uri?):List<Entry> {
     val art = media?.let { children(it).filter { f -> f.folder }.associateBy { f -> systemFolder(f.name) } }.orEmpty()
     val games = mutableListOf<Entry>()
-    for (dir in children(root).filter { it.folder }) {
+    val rootId=Docs.getTreeDocumentId(root)
+    val rootName=rootId.substringAfterLast('/').substringAfterLast(':')
+    val dirs=if(systemFolder(rootName)=="switch") listOf(Node(rootName,rootId,true))
+        else children(root).filter { it.folder }
+    val downloaded=File(filesDir,"art").list()?.toHashSet().orEmpty()
+    for (dir in dirs) {
         val sys = systemFolder(dir.name)
         if (sys !in systems) continue
         val folders = art[sys]?.let { children(media!!,it.id).filter { f -> f.folder }.associateBy { f -> f.name } }.orEmpty()
@@ -78,12 +84,22 @@ fun Context.scan(root:Uri, media:Uri?):List<Entry> {
         val files=children(root,dir.id)
         val info=files.firstOrNull { !it.folder && it.name.equals("gamelist.xml",true) }
             ?.let { descriptions(root.document(it.id)) }.orEmpty()
-        for (f in files) {
+        fun entries(nodes:List<Node>,depth:Int):Sequence<Node> = sequence {
+            for(node in nodes) {
+                if(!node.folder) yield(node)
+                else if(sys=="switch" && depth<3 && switchSubfolder(node.name) &&
+                    !(node.name.equals("peanuts",true) && nodes.any { isNativeSwitch(sys,it.name) })) {
+                    yieldAll(entries(runCatching { children(root,node.id) }.getOrDefault(emptyList()),depth+1))
+                }
+            }
+        }
+        for (f in entries(files,0)) {
             if (f.folder || !accepts(sys,f.name)) continue
             val k = key(f.name)
             val path = if(root.authority=="com.android.externalstorage.documents") storagePath(f.id) else null
             val metadata=info[f.name.lowercase()]
-            games.add(Entry(sys,f.name,root.document(f.id),path,labels[k],covers[k],shots[k],fans[k],logos[k],manuals[k],clips[k],metadata?.first.orEmpty(),backs[k],spines[k],metadata?.second.orEmpty()))
+            val game=Entry(sys,f.name,root.document(f.id),path,labels[k],covers[k],shots[k],fans[k],logos[k],manuals[k],clips[k],metadata?.first.orEmpty(),backs[k],spines[k],metadata?.second.orEmpty())
+            games.add(if(downloaded.isEmpty()) game else game.withDownloads(filesDir,downloaded))
         }
     }
     return games.sortedWith(compareBy({it.system},{it.title.lowercase()}))

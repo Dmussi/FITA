@@ -300,8 +300,11 @@ class ShelfActivity:Panel() {
         options.add("Game details and media")
         val updateIndex=options.size
         options.add("Check for updates")
+        val scrapeIndex=options.size
+        options.add("Download missing artwork")
         fun select(i:Int) {
             when(i) {
+                scrapeIndex -> scrapeMenu(shelf.items,g) { reload() }
                 layout -> AlertDialog.Builder(this).setTitle("Library view")
                     .setItems(LayoutMode.values().map { it.caption }.toTypedArray()) { _,n ->
                         shelf.mode=LayoutMode.values()[n]; prefs.edit().putInt("layout",n).apply(); shelf.showTab(2)
@@ -341,7 +344,7 @@ class ShelfActivity:Panel() {
             }
         }
         val categories=linkedMapOf(
-            "Library & folders" to listOf(2,0,1,4),
+            "Library & folders" to listOf(2,scrapeIndex,0,1,4),
             "Appearance" to listOf(layout,size,backgroundIndex,motion),
             "Sound & touch" to listOf(navigation,sounds,haptics),
             "Second screen" to listOf(3)
@@ -432,8 +435,18 @@ class ShelfActivity:Panel() {
         else -> emptyMap()
     }
     private fun launch(g:Entry) {
-        val pkg=prefs.getString(g.uri.toString(),prefs.getString(g.system,null)) ?: return choose(g,g.system,true)
-        val intent=if(pkg.startsWith("direct:")) {
+        val native=isNativeSwitch(g.system,g.file)
+        val pkg=if(native) listOf("dev.nxnative.android.peanuts","dev.bananative.android").firstOrNull {
+            runCatching { packageManager.getActivityInfo(ComponentName(it,"$it.Launch"),0).exported }.getOrDefault(false)
+        } ?: return toast("Install Peanuts Native to open .nup games")
+        else prefs.getString(g.uri.toString(),prefs.getString(g.system,null)) ?: return choose(g,g.system,true)
+        val intent=if(native) {
+            Intent(Intent.ACTION_VIEW,g.uri).setClassName(pkg,"$pkg.Launch")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply {
+                    clipData=ClipData.newRawUri("Game",g.uri)
+                    g.path?.let { putExtra("game",it) }
+                }
+        } else if(pkg.startsWith("direct:")) {
             val target=standalone(g.system)[pkg.removePrefix("direct:")] ?: return choose(g,g.system,true)
             val direct=if(g.system=="gc") Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
                 .putExtra("AutoStartFile",g.uri.toString())

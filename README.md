@@ -2,9 +2,9 @@
 
 # FITA
 
-The Systems view also uses Evan Amos public-domain photos for Game Gear, Mega Drive / Genesis, Master System, PC Engine and PlayStation from [D-Slot's photo collection](https://github.com/Dmussi/d-slot/blob/865e82a10e842b8463480d99630c46ef47c3f58f/assets/consoles/photos/PHOTOS.md). Atari 2600 is drawn in FITA. Controller navigation stays on the primary display. Tap or swipe on the companion.
+The Systems view also uses Evan Amos public-domain photos for Game Gear, Mega Drive / Genesis, Master System, PC Engine and PlayStation from [D-Slot's photo collection](https://github.com/Dmussi/d-slot/blob/865e82a10e842b8463480d99630c46ef47c3f58f/assets/consoles/photos/PHOTOS.md). The [Atari 2600 photo](https://commons.wikimedia.org/wiki/File:Atari-2600-Wood-4Sw-Set.png) is by Evan Amos, public domain. Controller navigation stays on the primary display. Tap or swipe on the companion.
 
-For GameCube use a `gc`, `ngc` or `gamecube` folder (ISO, GCM, RVZ, GCZ, CISO, WIA, TGC or M3U). For Nintendo Switch use `switch` or `nsw` (NSP, XCI, NRO, NSZ or XCZ). Put games directly inside each folder and rescan the library. Launch support depends on your installed emulator and file format.
+For GameCube use a `gc`, `ngc` or `gamecube` folder (ISO, GCM, RVZ, GCZ, CISO, WIA, TGC or M3U). For Nintendo Switch use `switch` or `nsw` (NSP, XCI, NRO, NSZ or XCZ). Rescan after adding games. Peanuts Native .nup files open with Peanuts Native or Banana Native, independently of your other Switch emulator. FITA can also scan a Switch folder selected directly. Launch support depends on your installed emulator and file format.
 
 FITA prefers full media scans. Missing scans can use local artwork with [D-Slot assets](https://github.com/Dmussi/d-slot/tree/865e82a10e842b8463480d99630c46ef47c3f58f) from `tools/disc-mould/renders` (N64 and Switch shade PNGs), `tools/ds-mould/renders` (NDS and N3DS shade PNGs), `assets/home/gc_neutral.png` and `assets/consoles/photos` (GC and SWITCH WebPs).
 
@@ -53,7 +53,7 @@ Open this directory in Android Studio with JDK 17, SDK 35 and Gradle 8.9, or run
 
 ## First run
 
-1. Press A and choose the parent of your system folders. Use immediate subfolders named gba, gb, gbc, nes, snes, n64, nds, 3ds, psx, psp, megadrive, genesis, mastersystem, gamegear, atari2600 or pcengine. The first version reads files directly inside each system folder.
+1. Press A and choose the parent of your system folders. Use immediate subfolders named gba, gb, gbc, nes, snes, n64, nds, 3ds, psx, psp, megadrive, genesis, mastersystem, gamegear, atari2600 or pcengine. GameCube (gc) and Switch (switch) are also supported. Put files directly in system folders. Switch also searches up to three subfolder levels.
 2. Press Start and select the ES-DE downloaded_media directory. Match the ROM filename without its extension under each system's covers, physicalmedia and screenshots folders. For example, gba/Orbit.gba pairs with gba/covers/Orbit.png. Missing art uses title-based placeholders.
 3. Browse with left and right or swipe. L1 and R1 change systems. A opens the box, then A launches. B or a tap on the inside lid closes it.
 4. Select an emulator on first launch. Start also offers per-system and per-game choices. The Android picker relies on apps accepting ACTION_VIEW with a content URI. Standalone emulators that require custom intents still need dedicated adapters.
@@ -101,3 +101,9 @@ Install the core selected in FITA first and grant RetroArch access to the ROM fo
 ## Device checks still needed
 
 Check physical button mapping, case perspective, art alignment, ROM launches, display assignment, returning from gameplay and process recreation on real hardware. No online scraping is required.
+
+## Optional artwork downloads
+
+Start → Library & folders → Download missing artwork. Choose a game, the selected system or all supported systems. FITA checks [Libretro Thumbnails](https://github.com/libretro-thumbnails) on GitHub for missing box art and screenshots. No API key is required. Requests include the platform and filename stem. ROM contents and directory paths stay local. Switch is excluded. Region-tagged names are matched directly. Untagged names also try USA and World.
+
+Keep FITA open during downloads. Stop retains completed images. Run again to resume. Files are stored privately in FITA and removed when you clear app data or uninstall. Local ES-DE media takes priority.
