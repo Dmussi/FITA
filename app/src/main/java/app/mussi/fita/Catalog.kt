@@ -29,7 +29,7 @@ fun boxRatio(system:String, aspect:Float?):Float {
 data class Platform(val name:String, val core:String, val extensions:Set<String>)
 fun systemFolder(name:String)=when(val id=name.trim().lowercase()) {
     "gamecube","ngc","nintendo gamecube","nintendo game cube","game cube" -> "gc"
-    "nintendo switch","nsw","peanuts","peanuts native","nx" -> "switch"
+    "nintendo switch","nintendo-switch","nsw","peanuts","peanuts native","peanutsnative","nx","ns","banananative" -> "switch"
     else -> id
 }
 val systems = mapOf(

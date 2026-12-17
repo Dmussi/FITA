@@ -9,8 +9,9 @@ import android.util.LruCache
 import java.util.concurrent.Executors
 import java.lang.ref.WeakReference
 
-data class Entry(val system:String, val file:String, val uri:Uri, val path:String?, val label:Uri?, val cover:Uri?, val shot:Uri?, val fan:Uri?, val logo:Uri?, val manual:Uri?, val clip:Uri?=null, val description:String="",val back:Uri?=null,val spine:Uri?=null,val details:String="") {
-    val title = displayTitle(file)
+data class Entry(val system:String, val file:String, val uri:Uri, val path:String?, val label:Uri?, val cover:Uri?, val shot:Uri?, val fan:Uri?, val logo:Uri?, val manual:Uri?, val clip:Uri?=null, val description:String="",val back:Uri?=null,val spine:Uri?=null,val details:String="",val title:String=displayTitle(file),val icon:Uri?=null) {
+    val lookupTitle get()=if(system=="switch") title else searchTitle(file)
+    val missingCover get()=cover==null || cover==icon
     val id = uri.toString()
 }
 private data class Node(val name:String, val id:String, val folder:Boolean)
@@ -98,8 +99,25 @@ fun Context.scan(root:Uri, media:Uri?):List<Entry> {
             val k = key(f.name)
             val path = if(root.authority=="com.android.externalstorage.documents") storagePath(f.id) else null
             val metadata=info[f.name.lowercase()]
-            val game=Entry(sys,f.name,root.document(f.id),path,labels[k],covers[k],shots[k],fans[k],logos[k],manuals[k],clips[k],metadata?.first.orEmpty(),backs[k],spines[k],metadata?.second.orEmpty())
-            games.add(if(downloaded.isEmpty()) game else game.withDownloads(filesDir,downloaded))
+            val uri=root.document(f.id)
+            val native=if(isNativeSwitch(sys,f.name)) runCatching {
+                contentResolver.openFileDescriptor(uri,"r")?.let { fd ->
+                    android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use { readNativeArt(it.channel) }
+                }
+            }.getOrNull() else null
+            val title=native?.title ?: if(sys=="switch") switchTitle(f.name) else displayTitle(f.name)
+            fun local(media:Map<String,Uri>)=media[k] ?: if(sys=="switch") media[title.lowercase()] else null
+            val game=Entry(sys,f.name,uri,path,local(labels),local(covers),local(shots),local(fans),local(logos),local(manuals),local(clips),metadata?.first.orEmpty(),local(backs),local(spines),metadata?.second.orEmpty(),title)
+            val loaded=if(downloaded.isEmpty()) game else game.withDownloads(filesDir,downloaded)
+            val icon=if(loaded.cover==null) native?.icon?.let { bytes ->
+                runCatching {
+                    val folder=File(cacheDir,"switch-icons").apply { mkdirs() }
+                    val target=File(folder,game.artId())
+                    target.writeBytes(bytes)
+                    Uri.fromFile(target)
+                }.getOrNull()
+            } else null
+            games.add(if(icon==null) loaded else loaded.copy(cover=icon,icon=icon))
         }
     }
     return games.sortedWith(compareBy({it.system},{it.title.lowercase()}))

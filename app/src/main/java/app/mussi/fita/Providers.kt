@@ -74,11 +74,21 @@ private fun request(endpoint:String,args:Map<String,String>):JSONObject {
 }
 
 class Provider(val name:String,private val keys:List<String>) {
+    var remaining:Int?=null
+        private set
+    private fun dbRequest(path:String,params:Map<String,String> = emptyMap()):JSONObject {
+        if(remaining==0) throw ProviderError("TheGamesDB allowance reached")
+        val answer=request("https://api.thegamesdb.net/"+path,params+("apikey" to keys.first()))
+        val left=answer.optInt("remaining_monthly_allowance",-1)
+        if(left>=0) remaining=left+answer.optInt("extra_allowance",0)
+        return answer
+    }
+    fun checkAllowance() { if(name==DB) dbRequest("v1/API/Limit") }
     private var platforms:JSONObject?=null
-    fun links(g:Entry,title:String):Map<String,String> {
+    fun links(g:Entry,title:String,coversOnly:Boolean=false):Map<String,String> {
         if(name==LR || title.isBlank()) return emptyMap()
         Thread.sleep(500)
-        return if(name==SS) screen(g,title) else gamesDb(g,title)
+        return if(name==SS) screen(g,title) else gamesDb(g,title,coversOnly || g.shot!=null)
     }
     private fun screen(g:Entry,title:String):Map<String,String> {
         val base="https://api.screenscraper.fr/api2/"
@@ -111,18 +121,22 @@ class Provider(val name:String,private val keys:List<String>) {
         }
         return result
     }
-    private fun gamesDb(g:Entry,title:String):Map<String,String> {
-        val base="https://api.thegamesdb.net/"
-        val auth=mapOf("apikey" to keys.first())
-        val list=platforms ?: request(base+"v1/Platforms",auth).getJSONObject("data").getJSONObject("platforms").also { platforms=it }
-        val platform=list.keys().asSequence().map { list.getJSONObject(it) }.firstOrNull {
+    private fun platformId(g:Entry):Int {
+        if(g.system=="switch") return 4971
+        val list=platforms ?: dbRequest("v1/Platforms").getJSONObject("data").getJSONObject("platforms").also { platforms=it }
+        return list.keys().asSequence().map { list.getJSONObject(it) }.firstOrNull {
             platformMatch(g.system,it.optString("name")) || platformMatch(g.system,it.optString("alias"))
         }?.getInt("id") ?: throw ProviderError("No TheGamesDB platform match for "+systems.getValue(g.system).name)
-        val games=request(base+"v1.1/Games/ByGameName",auth+mapOf("name" to title,"filter[platform]" to platform.toString()))
-            .optJSONObject("data")?.optJSONArray("games").rows()
+    }
+    private fun gamesDb(g:Entry,title:String,coversOnly:Boolean):Map<String,String> {
+        val platform=platformId(g)
+        val response=dbRequest("v1.1/Games/ByGameName",mapOf("name" to title,"filter[platform]" to platform.toString(),
+            "fields" to "platform","include" to "boxart"))
+        val games=response.optJSONObject("data")?.optJSONArray("games").rows()
         val id=games.firstOrNull { it.optInt("platform")==platform && matchKey(it.optString("game_title"))==matchKey(title) }
             ?.optString("id") ?: return emptyMap()
-        val images=request(base+"v1/Games/Images",auth+("games_id" to id))
+        val covers=response.optJSONObject("include")?.optJSONObject("boxart")?.optJSONObject("data")?.optJSONArray(id).rows()
+        val images=if(coversOnly || remaining==0) covers else covers+dbRequest("v1/Games/Images",mapOf("games_id" to id))
             .optJSONObject("data")?.optJSONObject("images")?.optJSONArray(id).rows()
         val result=mutableMapOf<String,String>()
         for(image in images) {

@@ -2,6 +2,8 @@
 
 # FITA
 
+**Switch artwork** — Rescan the library to use titles and icons embedded in Peanuts Native NUP v1 packages. FITA reads only the package headers and base metadata, leaving game files unchanged. Local covers take priority. For full covers choose Start > Library & folders > Download missing artwork > TheGamesDB > Switch · Missing covers only. This mode requests cover links with each search and skips screenshots. For an ID-only filename without a title, select the game and use This game to enter its name. The results dialog shows the allowance reported by TheGamesDB when available.
+
 **Start > Get Apps** opens the Obtainium Emulation Pack. L1/R1 change categories. Select an app to review its source before downloading. Android handles the installation confirmation. Installed apps and updates depend on Android package visibility. Only add sources you trust.
 
 **Start > Community** shows the Retro Handhelds GotX club picks, matches titles to your library, and links to the monthly article and Discord. The last successful list is available offline.

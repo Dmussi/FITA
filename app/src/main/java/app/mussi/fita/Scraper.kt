@@ -23,7 +23,7 @@ fun artNames(file:String):List<String> {
     val exact=file.substringBeforeLast('.').map { if(it in "&*/:`<>?\\|\"") '_' else it }.joinToString("").trim()
     return if('(' in exact) listOf(exact) else listOf(exact,"$exact (USA)","$exact (World)")
 }
-private fun Entry.artId()=MessageDigest.getInstance("SHA-256").digest(id.toByteArray())
+internal fun Entry.artId()=MessageDigest.getInstance("SHA-256").digest(id.toByteArray())
     .joinToString("") { (it.toInt() and 255).toString(16).padStart(2,'0') }
 
 fun Entry.withDownloads(root:File,files:Set<String>):Entry {
@@ -82,31 +82,37 @@ fun Activity.scrapeScope(games:List<Entry>,selected:Entry?,provider:Provider,ref
         groups.add("This game" to listOf(selected))
         groups.add(systems.getValue(selected.system).name to games.filter { it.system==selected.system })
     }
+    val switchCovers="Switch · Missing covers only"
+    if(provider.name==DB && games.any { it.system=="switch" && it.missingCover })
+        groups.add(switchCovers to games.filter { it.system=="switch" && it.missingCover })
     groups.add("All supported systems" to games.filter { it.system in supported })
     AlertDialog.Builder(this).setTitle("Download missing artwork")
         .setItems(groups.map { it.first }.toTypedArray()) { _,index ->
-            val queue=groups[index].second.filter { it.cover==null || it.shot==null || (provider.name==SS && it.label==null) }
+            val queue=groups[index].second.filter { it.missingCover || it.shot==null || (provider.name==SS && it.label==null) }
             if(queue.isEmpty()) {
                 AlertDialog.Builder(this).setMessage("No missing artwork for supported games."+if(provider.name==LR) " Libretro excludes Switch." else "")
                     .setPositiveButton("OK",null).show()
                 return@setItems
             }
+            val coversOnly=groups[index].first==switchCovers
             val custom=if(queue.size==1 && provider.name!=LR) android.widget.EditText(this).apply {
                 setSingleLine()
-                setText(searchTitle(queue.first().file))
+                setText(queue.first().lookupTitle)
                 hint="Game title"
             } else null
             AlertDialog.Builder(this).setTitle(provider.name)
                 .apply { if(custom!=null) setView(custom) }
                 .setMessage("Check ${queue.size} games for missing artwork? Existing art is kept. Keep FITA open. "+
                     if(provider.name==LR) "Game names go to GitHub. Switch is excluded."
+                    else if(coversOnly) "Switch titles go to TheGamesDB. Up to ${queue.size} searches. No screenshot requests."
+                    else if(provider.name==DB) "Titles go to TheGamesDB. Up to ${2*queue.size+1} API calls. For Switch, choose Missing covers only to save calls."
                     else "Titles go to ${provider.name} and use your API allowance. Only matching titles are downloaded.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Download") { _,_ ->
-                    downloadArt(queue,provider,custom?.text?.toString()?.trim(),refresh)
+                    downloadArt(queue,provider,custom?.text?.toString()?.trim(),coversOnly,refresh)
                 }.show()
         }.show()
 }
-private fun Activity.downloadArt(queue:List<Entry>,provider:Provider,custom:String?,refresh:()->Unit) {
+private fun Activity.downloadArt(queue:List<Entry>,provider:Provider,custom:String?,coversOnly:Boolean,refresh:()->Unit) {
     if(!scraping.compareAndSet(false,true)) return
     val stop=AtomicBoolean()
     val dialog=AlertDialog.Builder(this).setTitle("Downloading artwork").setMessage("Connecting…")
@@ -119,12 +125,15 @@ private fun Activity.downloadArt(queue:List<Entry>,provider:Provider,custom:Stri
         try {
             val dir=File(filesDir,"art")
             check(dir.isDirectory || dir.mkdirs())
+            provider.checkAllowance()
             for(g in queue) {
                 if(stop.get() || isDestroyed || isFinishing) break
                 val message="${checked+1} / ${queue.size}    ·    $count images saved\n${g.title}"
                 runOnUiThread { if(dialog.isShowing) dialog.setMessage(message) }
-                val links=provider.links(g,custom ?: searchTitle(g.file))
-                for((type,existing) in listOf("Boxarts" to g.cover,"Snaps" to g.shot,"Media" to g.label)) {
+                val query=custom ?: g.lookupTitle
+                if(g.system=="switch" && query.matches(Regex("(?i)0[0-9a-f]{15}"))) continue
+                val links=provider.links(g,query,coversOnly)
+                for((type,existing) in listOf("Boxarts" to g.cover?.takeUnless { it==g.icon },"Snaps" to g.shot,"Media" to g.label)) {
                     if(existing!=null || stop.get()) continue
                     val urls=if(provider.name==LR && type!="Media") artNames(g.file).map { name ->
                         "https://raw.githubusercontent.com/libretro-thumbnails/${artRepos.getValue(g.system)}/master/Named_$type/${Uri.encode(name)}.png"
@@ -144,7 +153,9 @@ private fun Activity.downloadArt(queue:List<Entry>,provider:Provider,custom:Stri
                 if(!isDestroyed && !isFinishing) {
                     dialog.dismiss()
                     if(count>0) refresh()
-                    AlertDialog.Builder(this).setTitle(status).setMessage("$checked games checked · $count images saved")
+                    val allowance=provider.remaining?.let { "\nTheGamesDB calls remaining: $it" }.orEmpty()
+                    val hint=if(count==0 && queue.any { it.system=="switch" }) "\nSelect a game, choose This game and enter its full title." else ""
+                    AlertDialog.Builder(this).setTitle(status).setMessage("$checked games checked · $count images saved"+allowance+hint)
                         .setPositiveButton("OK",null).show()
                 }
             }

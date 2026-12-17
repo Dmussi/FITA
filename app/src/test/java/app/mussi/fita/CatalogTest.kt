@@ -4,6 +4,27 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class CatalogTest {
+    @Test fun switchMetadataAndNames() {
+        assertEquals("Game Name",switchTitle("Game_Name [0100000000000000] [v1].nup"))
+        for(folder in listOf("NS","PeanutsNative","Nintendo-Switch")) assertEquals("switch",systemFolder(folder))
+        val file=java.io.File.createTempFile("fita-art",".nup")
+        try {
+            val data=java.nio.ByteBuffer.allocate(300).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            data.putInt(0,0x0150554e).putLong(8,128L).putLong(16,112L)
+            data.putInt(128,0x01434f54).putInt(132,1)
+            data.putLong(208,240L).putInt(216,28)
+            data.position(240)
+            data.putInt(5).putInt(4).put("Test".toByteArray())
+            data.putInt(3).putInt(8).put(byteArrayOf(-119,80,78,71,13,10,26,10))
+            file.writeBytes(data.array())
+            val art=file.inputStream().use { readNativeArt(it.channel) }
+            assertEquals("Test",art?.title)
+            assertEquals(8,art?.icon?.size)
+            data.putLong(208,Long.MAX_VALUE)
+            file.writeBytes(data.array())
+            assertNull(file.inputStream().use { readNativeArt(it.channel) })
+        } finally { file.delete() }
+    }
     @Test fun appSourcesAndArchitecture() {
         assertNull(AppSources.listUrl("http://example.org/list.json"))
         assertEquals("https://raw.githubusercontent.com/owner/repo/main/list.json",

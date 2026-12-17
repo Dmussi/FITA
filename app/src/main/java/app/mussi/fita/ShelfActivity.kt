@@ -281,7 +281,7 @@ class ShelfActivity:Panel() {
                     if(media==null) throw error
                     scan(Uri.parse(root),null).also { missingArtwork=true }
                 }
-            val prepared=GameIndex(result.getOrDefault(emptyList()).map { IndexedGame(it.id,it.system,it.file) })
+            val prepared=GameIndex(result.getOrDefault(emptyList()).map { IndexedGame(it.id,it.system,if(it.system=="switch") it.title+"."+it.file.substringAfterLast('.') else it.file) })
             runOnUiThread {
                 if(isDestroyed || token!=generation) return@runOnUiThread
                 catalog=prepared
