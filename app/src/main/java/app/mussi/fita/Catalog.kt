@@ -18,6 +18,8 @@ fun boxRatio(system:String, aspect:Float?):Float {
     val fallback = when(system) {
         "nes" -> .72f
         "psp" -> .58f
+        "gc" -> .71f
+        "switch" -> .62f
         "snes","n64" -> 1.38f
         else -> 1f
     }
@@ -25,7 +27,14 @@ fun boxRatio(system:String, aspect:Float?):Float {
 }
 
 data class Platform(val name:String, val core:String, val extensions:Set<String>)
+fun systemFolder(name:String)=when(val id=name.trim().lowercase()) {
+    "gamecube","ngc","nintendo gamecube","nintendo game cube","game cube" -> "gc"
+    "nintendo switch","nsw" -> "switch"
+    else -> id
+}
 val systems = mapOf(
+    "gc" to Platform("GameCube","",setOf("iso","gcm","rvz","gcz","ciso","wia","tgc","m3u")),
+    "switch" to Platform("Nintendo Switch","",setOf("nsp","xci","nro","nsz","xcz")),
     "megadrive" to Platform("Mega Drive","genesis_plus_gx",setOf("md","gen","bin","smd","zip")),
     "genesis" to Platform("Genesis","genesis_plus_gx",setOf("md","gen","bin","smd","zip")),
     "mastersystem" to Platform("Master System","genesis_plus_gx",setOf("sms","zip")),

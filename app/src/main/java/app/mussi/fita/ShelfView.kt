@@ -366,7 +366,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
     private fun Canvas.contactShadow(g:Entry,wide:Boolean) {
         val strength=contactStrength(lift)
         if(strength<=0f) return
-        val scan=Pictures.get(this@ShelfView,g.label)
+        val scan=Pictures.get(this@ShelfView,g.label) ?: shells[g.system]?.let { hardware(it.file) }
         val compact=g.system=="nds" || g.system=="3ds"
         val rect=when {
             scan!=null -> artBounds(scan,mediaBounds(wide))
@@ -390,22 +390,101 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         layer(1f,3f,80)
         layer(0f,1.5f,68)
     }
+    private val umd by lazy { context.assets.open("umd.png").use { BitmapFactory.decodeStream(it)!! } }
+    private fun Canvas.umdShell(g:Entry,scan:Bitmap?,small:Boolean) {
+        val bounds=RectF(-96f,-92.31f,96f,92.31f)
+        ink.color=Color.WHITE
+        // A complete UMD scan already includes the two lower shoulders.
+        if(scan!=null && scan.hasAlpha() &&
+            Color.alpha(scan.getPixel(scan.width/12,scan.height*4/5))>100 &&
+            Color.alpha(scan.getPixel(scan.width/12,scan.height/12))<50) {
+            art(scan,bounds)
+            return
+        }
+        drawBitmap(umd,null,bounds,ink)
+        val print=scan ?: Pictures.get(this@ShelfView,g.cover ?: g.shot,small)
+        if(print!=null) {
+            save()
+            clipPath(Path().apply { addCircle(0f,0f,82f,Path.Direction.CW) })
+            val k=164f/min(print.width,print.height)
+            val dx=print.width*k/2; val dy=print.height*k/2
+            drawBitmap(print,null,RectF(-dx,-dy,dx,dy),ink)
+            fade(bounds,LinearGradient(-65f,-78f,39f,84f,intArrayOf(0x08ffffff,0x38ffffff,0x00ffffff,0x19000000),null,Shader.TileMode.CLAMP))
+            restore()
+        } else {
+            ink.color=0xff333740.toInt(); drawCircle(0f,0f,43f,ink)
+            label("UMD",0f,2f,19f,white,76f)
+            label("PSP",0f,19f,10f,muted,50f)
+        }
+    }
+    private val renders=mutableMapOf<String,Bitmap>()
+    private fun hardware(file:String)=renders.getOrPut(file) {
+        context.assets.open(file).use {
+            BitmapFactory.decodeStream(it,null,BitmapFactory.Options().apply { inSampleSize=2 })!!
+        }
+    }
+    // Label windows in the original 936px-wide mould coordinates.
+    private data class Shell(val file:String,val height:Float,val window:RectF)
+    private val shells=mapOf(
+        "switch" to Shell("switch_card.png",1182f,RectF(70f,90f,860f,1010f)),
+        "nds" to Shell("nds_card.png",882f,RectF(100f,70f,830f,750f)),
+        "3ds" to Shell("n3ds_card.png",882f,RectF(80f,80f,800f,780f)),
+        "n64" to Shell("n64_card.png",618f,RectF(230f,70f,700f,570f))
+    )
+    private fun Canvas.shell(g:Entry,s:Shell,small:Boolean) {
+        val b=hardware(s.file)
+        val bounds=artBounds(b,mediaBounds(wideCartridge(g.system)))
+        ink.color=white
+        drawBitmap(b,null,bounds,ink)
+        save()
+        translate(bounds.left,bounds.top)
+        scale(bounds.width()/936f,bounds.height()/s.height)
+        val w=s.window
+        clipPath(Path().apply { addRoundRect(w,24f,24f,Path.Direction.CW) })
+        val cover=Pictures.get(this@ShelfView,g.cover ?: g.shot,small)
+        if(cover!=null) {
+            val k=max(w.width()/cover.width,w.height()/cover.height)
+            val x=k*cover.width/2
+            val y=k*cover.height/2
+            translate(w.centerX(),w.centerY())
+            drawBitmap(cover,null,RectF(-x,-y,x,y),ink)
+        } else {
+            drawColor(0xff222938.toInt())
+            label(g.system.uppercase(),w.centerX(),w.centerY(),80f,white,w.width()*.85f)
+        }
+        restore()
+    }
     private fun Canvas.media(g:Entry,wideSlot:Boolean=false,small:Boolean=false) {
-        Pictures.get(this@ShelfView,g.label,small)?.let {
+        val scan=Pictures.get(this@ShelfView,g.label,small)
+        if(g.system=="psp") { umdShell(g,scan,small); return }
+        if(scan==null) shells[g.system]?.let { shell(g,it,small); return }
+        if(housing(g.system)==Housing.JEWEL_CASE && scan!=null) {
+            save()
+            clipPath(Path().apply { addCircle(0f,0f,96f,Path.Direction.CW) })
+            art(scan,RectF(-96f,-96f,96f,96f))
+            restore()
+            return
+        }
+        scan?.let {
             art(it,mediaBounds(wideSlot))
             return
         }
-        if(g.system!="psx" && g.system!="psp") {
+        if(housing(g.system)!=Housing.JEWEL_CASE) {
             cart(g,small)
             return
         }
-        if(g.system=="psp") box(RectF(-88f,-72f,88f,80f),38f,white)
-        val radius=if(g.system=="psp") 65f else 89f
-        ink.shader=SweepGradient(0f,0f,intArrayOf(white,mint,muted,white,0xffdda6ff.toInt(),white),null)
-        drawCircle(0f,0f,radius,ink); ink.shader=null
-        Pictures.get(this@ShelfView,g.cover)?.let { image ->
+        val radius=96f
+        if(g.system=="gc") art(hardware("gc_disc.png"),RectF(-96f,-96f,96f,96f))
+        else {
+            ink.shader=SweepGradient(0f,0f,intArrayOf(white,muted,white,0xff858895.toInt(),white),null)
+            drawCircle(0f,0f,radius,ink); ink.shader=null
+        }
+        Pictures.get(this@ShelfView,g.cover,small)?.let { image ->
             save()
-            clipPath(Path().apply { addCircle(0f,0f,radius-5,Path.Direction.CW) })
+            clipPath(Path().apply {
+                addCircle(0f,0f,radius-5,Path.Direction.CW)
+                if(g.system=="gc") addCircle(0f,0f,29f,Path.Direction.CCW)
+            })
             val k=2*radius/min(image.width,image.height)
             ink.color=white
             drawBitmap(image,null,RectF(-image.width*k/2,-image.height*k/2,image.width*k/2,image.height*k/2),ink)
@@ -559,7 +638,8 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
                     rim.inset(2f,2f)
                     cardboard(rim)
                 }
-                Housing.JEWEL_CASE -> fade(tray,LinearGradient(-x,-y,x,y,intArrayOf(0xffc8d5df.toInt(),0xff495464.toInt(),0xffc1cdd4.toInt()),null,Shader.TileMode.CLAMP))
+                Housing.JEWEL_CASE -> if(g.system=="gc") box(tray,5f,0xff32323b.toInt())
+                    else fade(tray,LinearGradient(-x,-y,x,y,intArrayOf(0xffc8d5df.toInt(),0xff495464.toInt(),0xffc1cdd4.toInt()),null,Shader.TileMode.CLAMP))
                 Housing.UMD_CASE -> box(tray,5f,0xffe4e7ec.toInt())
                 Housing.CARD_CASE -> box(tray,6f,if(g.system=="3ds") 0xffdedde0.toInt() else 0xff303242.toInt())
             }
@@ -568,6 +648,14 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
             if(kind==Housing.JEWEL_CASE) {
                 ink.color=0xff101320.toInt(); drawCircle(0f,0f,99f,ink)
                 ink.color=0xff828a97.toInt(); drawCircle(0f,0f,14f,ink)
+            } else if(kind==Housing.UMD_CASE) {
+                ink.color=0xff9ea5b0.toInt()
+                drawCircle(0f,0f,99f,ink)
+                box(RectF(-99f,-4f,99f,81f),13f,ink.color)
+                box(RectF(-88f,56f,88f,96f),28f,ink.color)
+                ink.color=0xffc7cdd4.toInt()
+                drawCircle(0f,0f,91f,ink)
+                for(sideX in listOf(-94f,94f)) box(RectF(sideX-5,-22f,sideX+5,28f),4f,0xff858d99.toInt())
             } else if(paper) {
                 val h=if(wide) 72f else 115f
                 box(RectF(-98f,-h,98f,h+1),10f,0xff8f897f.toInt())
@@ -759,6 +847,13 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         }
     }
     private fun Canvas.console(id:String,cx:Float,base:Float,maxW:Float,maxH:Float) {
+        if(id=="gc" || id=="switch") {
+            val b=hardware("$id.webp")
+            val h=min(maxH,maxW*b.height/b.width)
+            shadow(cx,base,maxW*.42f)
+            art(b,RectF(cx-maxW/2,base-h,cx+maxW/2,base))
+            return
+        }
         val src=consoleRects[id]
         if(src==null) {
             val h=min(maxH,maxW*.59f)
@@ -811,7 +906,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         if(tab==0) {
             val current=Pictures.get(this@ShelfView,listOf(g.cover,g.shot,g.label,g.back,g.spine)[page])
             shadow(w/2,450f,min(w*.42f,255f))
-            if(current!=null) art(current,RectF(72f,86f,w-72,444f))
+            if(current!=null && !(page==2 && g.system=="psp")) art(current,RectF(72f,86f,w-72,444f))
             else if(page==2) {
                 save(); translate(w/2,266f)
                 val fit=min(1.6f,(w-32)/200)
@@ -861,6 +956,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         "psx" to Rect(1171,455,1578,761), "psp" to Rect(1579,465,1983,738)
     )
     private val years=mapOf("nes" to "1985","snes" to "1991","n64" to "1996","gb" to "1989",
+        "gc" to "2001","switch" to "2017",
         "gbc" to "1998","gba" to "2001","nds" to "2004","3ds" to "2011","psx" to "1995","psp" to "2005")
     private fun Canvas.collection(w:Float) {
         val cols=columns(w,sizeChoice)

@@ -54,10 +54,10 @@ private fun Context.descriptions(uri:Uri):Map<String,Pair<String,String>> = runC
 }.getOrElse { emptyMap() }
 
 fun Context.scan(root:Uri, media:Uri?):List<Entry> {
-    val art = media?.let { children(it).filter { f -> f.folder }.associateBy { f -> f.name.lowercase() } }.orEmpty()
+    val art = media?.let { children(it).filter { f -> f.folder }.associateBy { f -> systemFolder(f.name) } }.orEmpty()
     val games = mutableListOf<Entry>()
     for (dir in children(root).filter { it.folder }) {
-        val sys = dir.name.lowercase()
+        val sys = systemFolder(dir.name)
         if (sys !in systems) continue
         val folders = art[sys]?.let { children(media!!,it.id).filter { f -> f.folder }.associateBy { f -> f.name } }.orEmpty()
         fun images(type:String,extensions:Set<String> = setOf("jpg","jpeg","png","webp")):Map<String,Uri> {

@@ -350,6 +350,11 @@ class ShelfActivity:Panel() {
     }
     private fun choose(g:Entry,id:String,play:Boolean) {
         val choices=mutableListOf<Pair<String,String?>>()
+        for((pkg,component) in standalone(g.system)) {
+            val info=runCatching { packageManager.getActivityInfo(component,0) }.getOrNull() ?: continue
+            if(info.enabled && info.exported)
+                choices.add(info.applicationInfo.loadLabel(packageManager).toString()+" (direct)" to "direct:$pkg")
+        }
         val retro=listOf("com.retroarch","com.retroarch.aarch64")
         if(cores(g.system).isNotEmpty() && g.path!=null) for(pkg in retro) {
             if(runCatching { packageManager.getApplicationInfo(pkg,0).enabled }.getOrDefault(false))
@@ -376,9 +381,26 @@ class ShelfActivity:Panel() {
             } else save(pkg)
         }.show()
     }
+    private fun standalone(system:String):Map<String,ComponentName> = when(system) {
+        "gc" -> mapOf("org.dolphinemu.dolphinemu" to ComponentName("org.dolphinemu.dolphinemu",
+            "org.dolphinemu.dolphinemu.ui.main.TvMainActivity"))
+        "switch" -> listOf("dev.eden.eden_emulator","org.yuzu.yuzu_emu","org.sudachi.sudachi_emu","org.citron.citron_emu").associateWith { pkg ->
+            val base=if(pkg=="dev.eden.eden_emulator") "org.yuzu.yuzu_emu" else pkg
+            ComponentName(pkg,"$base.activities.EmulationActivity")
+        }
+        else -> emptyMap()
+    }
     private fun launch(g:Entry) {
         val pkg=prefs.getString(g.uri.toString(),prefs.getString(g.system,null)) ?: return choose(g,g.system,true)
-        val intent=if(pkg.startsWith("com.retroarch")) {
+        val intent=if(pkg.startsWith("direct:")) {
+            val target=standalone(g.system)[pkg.removePrefix("direct:")] ?: return choose(g,g.system,true)
+            val direct=if(g.system=="gc") Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+                .putExtra("AutoStartFile",g.uri.toString())
+            else Intent("android.nfc.action.TECH_DISCOVERED",g.uri)
+            direct.setComponent(target).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply {
+                clipData=ClipData.newRawUri("Game",g.uri)
+            }
+        } else if(pkg.startsWith("com.retroarch")) {
             val path=g.path ?: return toast("RetroArch requires a local storage path")
             val owner=if(prefs.contains(g.id)) g.id else g.system
             val core=prefs.getString("core:"+owner,null)?.takeIf { it in cores(g.system) }

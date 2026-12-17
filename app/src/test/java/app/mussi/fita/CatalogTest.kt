@@ -4,6 +4,29 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class CatalogTest {
+    @Test fun nintendoFoldersAndMedia() {
+        for(name in listOf("GC","GameCube","Nintendo GameCube","ngc")) {
+            assertTrue(accepts(systemFolder(name),"Game.RVZ"))
+            assertFalse(accepts(systemFolder(name),"Game.xci"))
+            assertEquals(Housing.JEWEL_CASE,housing(systemFolder(name)))
+        }
+        for(name in listOf("SWITCH","Nintendo Switch","nsw")) {
+            assertTrue(accepts(systemFolder(name),"Game.XCI"))
+            assertTrue(accepts(systemFolder(name),"Game.nsp"))
+            assertEquals(Housing.CARD_CASE,housing(systemFolder(name)))
+        }
+    }
+    @Test fun opticalMediaFillsTheTrayWithoutClipping() {
+        for(y in listOf(135f,164f,179f)) {
+            val k=fittedScale(y*1.15f,y,Housing.JEWEL_CASE)
+            assertTrue(k*96/y in .88f.. .92f)
+            assertTrue(k*99<y-7)
+            val width=y*.58f
+            val u=fittedScale(width,y,Housing.UMD_CASE)
+            assertTrue(u*96/width in .83f.. .92f)
+            assertTrue(u*99<width-7)
+        }
+    }
     @Test fun newPlatformsHaveCoresAndRecognizeOnlyTheirExtensions() {
         for((id,ext) in mapOf("genesis" to "gen","megadrive" to "md","mastersystem" to "sms",
             "gamegear" to "gg","atari2600" to "a26","pcengine" to "pce")) {

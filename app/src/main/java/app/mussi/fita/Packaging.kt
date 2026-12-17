@@ -23,13 +23,15 @@ fun hingeProjection(opening:Float):Pair<Float,Float> {
 }
 
 enum class Housing(val scale:Float, val pitch:Float) {
-    FOLDING_BOX(1f,.83f), CARD_CASE(.62f,1.12f), JEWEL_CASE(1f,1f), UMD_CASE(.95f,1.04f)
+    FOLDING_BOX(1f,.83f), CARD_CASE(.62f,1.12f), JEWEL_CASE(1f,1f), UMD_CASE(1f,1.04f)
 }
 
 fun wideCartridge(system:String)=system in setOf("n64","snes","gba","genesis","megadrive","gamegear")
 
 fun fittedScale(x:Float,y:Float,kind:Housing,wide:Boolean=false):Float {
     val fit=when {
+        kind==Housing.JEWEL_CASE -> (min(x,y)-10f)/100f
+        kind==Housing.UMD_CASE -> min((x-10f)/100f,(y-10f)/97f)
         kind!=Housing.FOLDING_BOX -> min((x-12)/108,(y-14)/126)
         wide -> min((x-12)/106,(y-18)/76)
         else -> min((x-12)/106,(y-18)/118)
@@ -38,8 +40,8 @@ fun fittedScale(x:Float,y:Float,kind:Housing,wide:Boolean=false):Float {
 }
 
 fun housing(id:String) = when(id) {
-    "nds","3ds" -> Housing.CARD_CASE
-    "psx" -> Housing.JEWEL_CASE
+    "nds","3ds","switch" -> Housing.CARD_CASE
+    "psx","gc" -> Housing.JEWEL_CASE
     "psp" -> Housing.UMD_CASE
     else -> Housing.FOLDING_BOX
 }
