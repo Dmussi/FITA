@@ -24,6 +24,28 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+        env:
+          SCREENSCRAPER_DEV_ID: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.SCREENSCRAPER_DEV_ID || '' }}
+          SCREENSCRAPER_DEV_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.SCREENSCRAPER_DEV_PASSWORD || '' }}
+          SCREENSCRAPER_SOFTNAME: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.SCREENSCRAPER_SOFTNAME || '' }}
+          THEGAMESDB_API_KEY: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.THEGAMESDB_API_KEY || '' }}
+      - name: Report provider availability
+        id: provider
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          SS_READY: ${{ secrets.SCREENSCRAPER_DEV_ID != '' && secrets.SCREENSCRAPER_DEV_PASSWORD != '' && secrets.SCREENSCRAPER_SOFTNAME != '' }}
+          DB_READY: ${{ secrets.THEGAMESDB_API_KEY != '' }}
+        run: |
+          echo "ScreenScraper configured $SS_READY" >> "$GITHUB_STEP_SUMMARY"
+          echo "TheGamesDB configured $DB_READY" >> "$GITHUB_STEP_SUMMARY"
+          echo "ss=$SS_READY" >> "$GITHUB_OUTPUT"
+          echo "db=$DB_READY" >> "$GITHUB_OUTPUT"
+      - name: ScreenScraper client included
+        if: steps.provider.outputs.ss == 'true'
+        run: echo "Client configured"
+      - name: TheGamesDB client included
+        if: steps.provider.outputs.db == 'true'
+        run: echo "Client configured"
       - uses: actions/upload-artifact@v4
         with:
           name: FITA-debug

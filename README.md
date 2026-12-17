@@ -2,6 +2,16 @@
 
 # FITA
 
+**Start > Get Apps** opens the Obtainium Emulation Pack. L1/R1 change categories. Select an app to review its source before downloading. Android handles the installation confirmation. Installed apps and updates depend on Android package visibility. Only add sources you trust.
+
+**Start > Community** shows the Retro Handhelds GotX club picks, matches titles to your library, and links to the monthly article and Discord. The last successful list is available offline.
+
+Get Apps adapts AppStore.kt and AppSources.kt from [D-Slot](https://github.com/Dmussi/d-slot/tree/865e82a10e842b8463480d99630c46ef47c3f58f/android/app/src/main/java/com/dmussi/dslot) under [GPLv3](app/src/main/assets/D-Slot-LICENSE.txt). Community reads D-Slot's public gotx.json feed.
+
+### Release maintainer setup
+
+In FITA repository Actions secrets, set `SCREENSCRAPER_DEV_ID`, `SCREENSCRAPER_DEV_PASSWORD`, `SCREENSCRAPER_SOFTNAME` and `THEGAMESDB_API_KEY`. These are client credentials bundled into release builds and extractable from the APK. Only use credentials approved for distribution. Never supply a personal password, private server key or signing key here. Build a new signed release after changes. Debug builds omit these settings. Users can still use Libretro or set their own keys via Manage credentials if a release lacks shared access.
+
 In Library, press L2 or R2 or tap **Flip** to turn a closed box. Press either trigger again or B to return to the front. A turns it forward and opens it. Single shelf, multiple shelves and grid support flipping. The cartridge view shows loose media. Add matching back and spine images under each system's backcovers and spines folders. Missing back scans use a summary panel.
 
 The Systems view also uses Evan Amos public-domain photos for Game Gear, Mega Drive / Genesis, Master System, PC Engine and PlayStation from [D-Slot's photo collection](https://github.com/Dmussi/d-slot/blob/865e82a10e842b8463480d99630c46ef47c3f58f/assets/consoles/photos/PHOTOS.md). The [Atari 2600 photo](https://commons.wikimedia.org/wiki/File:Atari-2600-Wood-4Sw-Set.png) is by Evan Amos, public domain. Controller navigation stays on the primary display. Tap or swipe on the companion.
@@ -109,7 +119,7 @@ Check physical button mapping, case perspective, art alignment, ROM launches, di
 Choose Start > Library & folders > Download missing artwork. Select a source, then one game, one system or all supported games. Keep FITA open. Stop retains completed files. Existing local artwork takes priority.
 
 - [Libretro](https://github.com/libretro-thumbnails) needs no key. It checks covers and screenshots by filename and excludes Switch.
-- [ScreenScraper](https://www.screenscraper.fr/webapi2.php) uses a developer ID, developer password and registered software name. Personal credentials are optional and do not replace developer access. Searches include Switch and can return a cover, screenshot and physical media scan.
-- [TheGamesDB](https://api.thegamesdb.net/) needs your API key. Searches include Switch and can return a front cover and screenshot. A batch requests a platform list, a search per game and an image list per match.
+- [ScreenScraper](https://www.screenscraper.fr/webapi2.php) asks for your personal username and password when the release includes FITA developer access. Searches include Switch and can return a cover, screenshot and physical media scan.
+- [TheGamesDB](https://api.thegamesdb.net/) opens without a prompt when the release includes its client key. Searches include Switch and can return a front cover and screenshot. A batch requests a platform list, a search per game and an image list per match.
 
-The two account-based providers use your quota. Start with one game and edit its title if necessary. FITA sends the title and platform to your chosen service over HTTPS. Game files and paths stay on the device. Credentials are encrypted using Android Keystore. Use Manage credentials to change or forget them. Clearing app data or uninstalling removes credentials and downloaded artwork.
+The two account-based providers use your quota. Start with one game and edit its title if necessary. FITA sends the title and platform to your chosen service over HTTPS. Game files and paths stay on the device. Personal credentials are encrypted using Android Keystore. Use Manage credentials to change or forget them. Clearing app data or uninstalling removes credentials and downloaded artwork.

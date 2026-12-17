@@ -376,9 +376,11 @@ class ShelfActivity:Panel() {
             "Second screen" to listOf(3)
         )
         if(g!=null) categories["Game & emulators"]=listOf(info,5,6)
-        val titles=categories.keys.toList()+options[updateIndex]
+        val titles=categories.keys.toList()+listOf("Get Apps","Community",options[updateIndex])
         AlertDialog.Builder(this).setTitle("FITA  /  v"+updater.version).setItems(titles.toTypedArray()) { _,row ->
             val title=titles[row]
+            if(title=="Get Apps") { AppStore.openWindow(this) {}; return@setItems }
+            if(title=="Community") { community(); return@setItems }
             val indices=categories[title]
             if(indices==null) select(updateIndex)
             else AlertDialog.Builder(this)

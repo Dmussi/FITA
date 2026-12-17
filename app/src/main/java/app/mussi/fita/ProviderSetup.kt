@@ -20,7 +20,19 @@ private fun keyForArt():SecretKey {
         generateKey()
     }
 }
+private fun Activity.builtIn(name:String):List<String> {
+    val values=if(name==SS) listOf(getString(R.string.screenscraper_dev_id),getString(R.string.screenscraper_dev_password),getString(R.string.screenscraper_softname))
+        else listOf(getString(R.string.thegamesdb_api_key))
+    if(values.any { it.isBlank() }) return emptyList()
+    return values.map { String(Base64.decode(it,Base64.NO_WRAP)) }
+}
 private fun Activity.account(name:String,edit:Boolean,ready:(Provider)->Unit) {
+    val bundled=builtIn(name)
+    if(name==DB && bundled.isNotEmpty()) {
+        if(!edit) ready(Provider(DB,bundled))
+        else Toast.makeText(this,"TheGamesDB is included with FITA",Toast.LENGTH_SHORT).show()
+        return
+    }
     val prefs=getSharedPreferences("providers",0)
     val saved=runCatching {
         val bytes=Base64.decode(prefs.getString(name,null) ?: return@runCatching null,Base64.NO_WRAP)
@@ -29,15 +41,26 @@ private fun Activity.account(name:String,edit:Boolean,ready:(Provider)->Unit) {
         val data=JSONArray(String(cipher.doFinal(bytes,12,bytes.size-12)))
         List(data.length()) { data.getString(it) }
     }.getOrNull()
-    if(!edit && saved!=null) return ready(Provider(name,saved))
-    val labels=if(name==SS) listOf("Developer ID","Developer password","Registered software name","User ID (optional)","User password (optional)") else listOf("TheGamesDB API key")
+    val personal=name==SS && bundled.isNotEmpty()
+    val previous=if(personal) saved?.takeLast(2)?.takeIf { it.size==2 && it.none(String::isBlank) }
+        else saved?.takeIf { it.size==if(name==SS) 5 else 1 }
+    if(!edit && previous!=null) return ready(Provider(name,bundled+previous))
+    if(!edit && bundled.isEmpty()) {
+        AlertDialog.Builder(this).setTitle(name)
+            .setMessage("This release has no shared $name access. You can use Libretro without a key or configure your own developer access in Manage credentials.")
+            .setPositiveButton("Use Libretro") { _,_ -> ready(Provider(LR,emptyList())) }
+            .setNegativeButton("Cancel",null).show()
+        return
+    }
+    val labels=if(personal) listOf("ScreenScraper username","ScreenScraper password")
+        else if(name==SS) listOf("Developer ID","Developer password","Registered software name","User ID (optional)","User password (optional)") else listOf("TheGamesDB API key")
     val body=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(36,12,36,12) }
     val fields=labels.mapIndexed { i,label ->
         EditText(this).apply {
             hint=label
             setSingleLine()
             inputType=InputType.TYPE_CLASS_TEXT or (if(name==DB || i==1 || i==4) InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
-            setText(saved?.getOrNull(i) ?: if(i==2) "FITA" else "")
+            setText(previous?.getOrNull(i) ?: if(i==2) "FITA" else "")
             body.addView(this)
         }
     }
@@ -48,8 +71,8 @@ private fun Activity.account(name:String,edit:Boolean,ready:(Provider)->Unit) {
     dialog.show()
     dialog.getButton(-1).setOnClickListener {
         val values=fields.map { it.text.toString().trim() }
-        if(values.take(if(name==DB) 1 else 3).any { it.isBlank() } || (name==SS && values[3].isBlank()!=values[4].isBlank())) {
-            Toast.makeText(this,"Fill required fields and both or neither user fields",Toast.LENGTH_LONG).show()
+        if(values.take(3).any { it.isBlank() } || (values.size==5 && values[3].isBlank()!=values[4].isBlank())) {
+            Toast.makeText(this,if(personal) "Enter your username and password" else "Check required fields",Toast.LENGTH_LONG).show()
             return@setOnClickListener
         }
         runCatching {
@@ -62,7 +85,7 @@ private fun Activity.account(name:String,edit:Boolean,ready:(Provider)->Unit) {
             return@setOnClickListener
         }
         dialog.dismiss()
-        if(!edit) ready(Provider(name,values))
+        if(!edit) ready(Provider(name,bundled+values))
     }
 }
 

@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application") version "8.7.3"
     id("org.jetbrains.kotlin.android") version "2.0.21"
@@ -9,10 +11,17 @@ android {
         applicationId = "app.mussi.fita.launcher"
         minSdk = 28
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.8.5"
+        versionCode = 15
+        versionName = "0.8.6"
     }
     buildTypes.getByName("debug") { applicationIdSuffix = ".debug" }
+    buildTypes.all {
+        for(key in listOf("SCREENSCRAPER_DEV_ID","SCREENSCRAPER_DEV_PASSWORD","SCREENSCRAPER_SOFTNAME","THEGAMESDB_API_KEY")) {
+            val raw=if(name=="release") System.getenv(key).orEmpty().trim() else ""
+            val encoded=Base64.getEncoder().encodeToString(raw.toByteArray())
+            resValue("string",key.lowercase(),encoded)
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

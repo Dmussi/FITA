@@ -4,6 +4,14 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class CatalogTest {
+    @Test fun appSourcesAndArchitecture() {
+        assertNull(AppSources.listUrl("http://example.org/list.json"))
+        assertEquals("https://raw.githubusercontent.com/owner/repo/main/list.json",
+            AppSources.listUrl("https://github.com/owner/repo/blob/main/list.json"))
+        val files=listOf("app-x86_64.apk" to "desktop","app-arm64-v8a.apk" to "handheld","sources.zip" to "skip")
+        assertEquals("handheld",AppSources.pickApk(files,"",false,0,listOf("arm64-v8a")))
+        assertTrue(AppSources.newer("1.10.0","1.9.1"))
+    }
     @Test fun boxTurnKeepsTheSpineVisibleAndBackReadable() {
         for(degrees in 0..180) {
             val box=BoxProjection(110f,160f,36f,degrees.toFloat(),10f)
