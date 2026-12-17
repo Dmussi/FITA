@@ -47,7 +47,7 @@ private fun request(endpoint:String,args:Map<String,String>):JSONObject {
         c.instanceFollowRedirects=false
         c.connectTimeout=10000
         c.readTimeout=18000
-        c.setRequestProperty("User-Agent","FITA/0.8.4")
+        c.setRequestProperty("User-Agent","FITA/0.8.7")
         when(c.responseCode) {
             200 -> Unit
             404 -> return JSONObject()

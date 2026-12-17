@@ -64,7 +64,7 @@ private fun Activity.account(name:String,edit:Boolean,ready:(Provider)->Unit) {
             body.addView(this)
         }
     }
-    val dialog=AlertDialog.Builder(this).setTitle(name).setView(ScrollView(this).apply { addView(body) })
+    val dialog=AlertDialog.Builder(this).setTitle(if(personal) "Your ScreenScraper account" else name).setView(ScrollView(this).apply { addView(body) })
         .setPositiveButton("Save",null).setNegativeButton("Cancel",null)
         .setNeutralButton("Forget") { _,_ -> prefs.edit().remove(name).apply() }.create()
     dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
