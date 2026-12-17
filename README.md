@@ -2,6 +2,8 @@
 
 # FITA
 
+In Library, press L2 or R2 or tap **Flip** to turn a closed box. Press either trigger again or B to return to the front. A turns it forward and opens it. Single shelf, multiple shelves and grid support flipping. The cartridge view shows loose media. Add matching back and spine images under each system's backcovers and spines folders. Missing back scans use a summary panel.
+
 The Systems view also uses Evan Amos public-domain photos for Game Gear, Mega Drive / Genesis, Master System, PC Engine and PlayStation from [D-Slot's photo collection](https://github.com/Dmussi/d-slot/blob/865e82a10e842b8463480d99630c46ef47c3f58f/assets/consoles/photos/PHOTOS.md). The [Atari 2600 photo](https://commons.wikimedia.org/wiki/File:Atari-2600-Wood-4Sw-Set.png) is by Evan Amos, public domain. Controller navigation stays on the primary display. Tap or swipe on the companion.
 
 For GameCube use a `gc`, `ngc` or `gamecube` folder (ISO, GCM, RVZ, GCZ, CISO, WIA, TGC or M3U). For Nintendo Switch use `switch` or `nsw` (NSP, XCI, NRO, NSZ or XCZ). Rescan after adding games. Peanuts Native .nup files open with Peanuts Native or Banana Native, independently of your other Switch emulator. FITA can also scan a Switch folder selected directly. Launch support depends on your installed emulator and file format.

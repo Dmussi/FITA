@@ -31,6 +31,7 @@ open class Panel:Activity() {
         when(code) {
             KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN ->
                 if(e.repeatCount==0 || shelf.multi()) shelf.vertical(if(code==KeyEvent.KEYCODE_DPAD_UP) -1 else 1)
+            KeyEvent.KEYCODE_BUTTON_L2,KeyEvent.KEYCODE_BUTTON_R2 -> if(e.repeatCount==0) triggerFlip(e.eventTime)
             KeyEvent.KEYCODE_BUTTON_SELECT -> if(e.repeatCount==0) shelf.changeTab(1)
             KeyEvent.KEYCODE_BUTTON_THUMBR -> if(e.repeatCount==0) shelf.details()
             KeyEvent.KEYCODE_BUTTON_THUMBL -> if(e.repeatCount==0) shelf.alphabet()
@@ -48,7 +49,32 @@ open class Panel:Activity() {
         }
         return true
     }
-    override fun onBackPressed() { if(shelf.opened) shelf.reveal(false) else if(shelf.tab!=0) shelf.showTab(0) else super.onBackPressed() }
+    private var lastTrigger=-1000L
+    private var triggerHeld=false
+    private fun triggerFlip(time:Long) {
+        // Some Android controllers send both an axis event and a button press.
+        if(time-lastTrigger<220L) return
+        lastTrigger=time
+        shelf.flipBox()
+    }
+    override fun onGenericMotionEvent(event:MotionEvent):Boolean {
+        if(!shelf.secondary && event.isFromSource(InputDevice.SOURCE_JOYSTICK) && event.actionMasked==MotionEvent.ACTION_MOVE) {
+            val pressure=maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER),event.getAxisValue(MotionEvent.AXIS_RTRIGGER))
+            if(pressure<.25f) triggerHeld=false
+            if(pressure>.65f && !triggerHeld) {
+                triggerHeld=true
+                triggerFlip(event.eventTime)
+                return true
+            }
+        }
+        return super.onGenericMotionEvent(event)
+    }
+    override fun onBackPressed() {
+        if(shelf.opened) shelf.reveal(false)
+        else if(shelf.backFacing) shelf.flipBox()
+        else if(shelf.tab!=0) shelf.showTab(0)
+        else super.onBackPressed()
+    }
 }
 
 class CompanionActivity:Panel() {

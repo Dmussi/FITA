@@ -4,6 +4,22 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class CatalogTest {
+    @Test fun boxTurnKeepsTheSpineVisibleAndBackReadable() {
+        for(degrees in 0..180) {
+            val box=BoxProjection(110f,160f,36f,degrees.toFloat(),10f)
+            assertTrue(box.halfWidth>15f)
+            assertTrue(box.lid!!.all { it.isFinite() })
+            if(degrees==90) {
+                assertNull(box.face)
+                assertNotNull(box.edge)
+            }
+            if(degrees>100) {
+                assertTrue(box.back)
+                val face=box.face!!
+                assertTrue(face[0]<face[2])
+            }
+        }
+    }
     @Test fun providerMatches() {
         assertEquals(systems.keys,screenIds.keys)
         assertEquals(systems.keys,aliases.keys)

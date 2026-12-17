@@ -2,6 +2,40 @@ package app.mussi.fita
 
 import kotlin.math.*
 
+// Project the eight corners once. Adjacent faces share exactly the same edges.
+class BoxProjection(x:Float,y:Float,val depth:Float,degrees:Float,pitch:Float) {
+    private val yaw=Math.toRadians(degrees.toDouble())
+    private val c=cos(yaw).toFloat()
+    private val s=sin(yaw).toFloat()
+    val back=c<0f
+    val spine=s>0f
+    private val points=FloatArray(16)
+    init {
+        val tilt=Math.toRadians(pitch.toDouble())
+        val cp=cos(tilt).toFloat()
+        val sp=sin(tilt).toFloat()
+        val distance=max(x,y)*10f
+        for(i in 0..7) {
+            val a=if(i%4 in 1..2) x else -x
+            val b=if(i%4>=2) y else -y
+            val z=if(i<4) depth/2 else -depth/2
+            val forward=z*c-a*s
+            val k=distance/(distance-forward*cp+b*sp)
+            points[2*i]=(a*c+z*s)*k
+            points[2*i+1]=(b*cp+forward*sp)*k
+        }
+        val fit=y/(0..7).maxOf { abs(points[it*2+1]) }
+        for(i in points.indices) points[i]*=fit
+    }
+    private fun quad(vararg ids:Int)=FloatArray(8) { points[2*ids[it/2]+it%2] }
+    private val eye=max(x,y)*10f
+    private val horizontal=eye*cos(Math.toRadians(pitch.toDouble())).toFloat()
+    val face=if(abs(c)*horizontal<=depth/2) null else if(back) quad(5,4,7,6) else quad(0,1,2,3)
+    val edge=if(abs(s)*horizontal<=x) null else if(spine) quad(4,0,3,7) else quad(1,5,6,2)
+    val lid=if(eye*sin(Math.toRadians(pitch.toDouble()))>y) quad(4,5,1,0) else null
+    val halfWidth=(0..7).maxOf { abs(points[it*2]) }
+}
+
 data class CasePose(val lift:Float,val opening:Float,val shift:Float)
 
 fun casePose(progress:Float,paper:Boolean):CasePose {

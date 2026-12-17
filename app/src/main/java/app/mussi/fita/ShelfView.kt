@@ -154,7 +154,43 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         })
         animator.start()
     }
+    private var turning:ValueAnimator?=null
+    private var turn=0f
+    var backFacing=false
+        private set
+    private fun clearTurn() {
+        turning?.removeAllListeners()
+        turning?.cancel()
+        turning=null
+        turn=0f
+        backFacing=false
+    }
+    fun flipBox() {
+        if(secondary || tab!=2 || opened || launching || angle>0f || items.isEmpty() ||
+            (multi() && mode==LayoutMode.CARTS)) return
+        turnTo(!backFacing)
+    }
+    private fun turnTo(back:Boolean,after:(()->Unit)?=null) {
+        turning?.removeAllListeners()
+        turning?.cancel()
+        backFacing=back
+        val end=if(back) 1f else 0f
+        if(back) Pictures.get(this,items[index].back)
+        val animator=ValueAnimator.ofFloat(turn,end)
+        turning=animator
+        animator.duration=(520*abs(end-turn)).toLong()
+        animator.addUpdateListener { turn=it.animatedValue as Float; invalidate() }
+        animator.addListener(object:android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation:android.animation.Animator) {
+                turning=null
+                turn=end
+                after?.invoke()
+            }
+        })
+        animator.start()
+    }
     fun reset() {
+        clearTurn()
         switching?.cancel()
         transition=1f
         oldConsole=null
@@ -188,6 +224,10 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
     private var angle = 0f
     private var animation:android.animation.ValueAnimator? = null
     fun reveal(show:Boolean) {
+        if(show && (turn>0f || turning!=null)) {
+            turnTo(false) { reveal(true) }
+            return
+        }
         cancelLaunch()
         animation?.cancel()
         val slideOffset=offset
@@ -233,6 +273,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         if(angle>0f) return
         val next = (index+by).coerceIn(0,items.lastIndex)
         if(next==index) return
+        clearTurn()
         if(multi()) { select(next); return }
         navigate()
         slide?.cancel()
@@ -270,6 +311,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
                     tab<2 -> if(y<390) performClick()
                     opened && y>536 -> if(x<w/2) manual() else reveal(false)
                     opened -> if(y<465 && x<w/2) reveal(false) else performClick()
+                    y in 445f..537f && x>w*.81f && y>=496f && !(multi() && mode==LayoutMode.CARTS) -> flipBox()
                     y in 445f..537f -> if(x<w*.17f) alphabet() else details()
                     y>540 -> when {
                         x<w*.28f -> performClick()
@@ -745,6 +787,87 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
             restore()
         }
     }
+    private fun Canvas.surface(w:Float,h:Float,quad:FloatArray?,paint:Canvas.()->Unit) {
+        if(quad==null) return
+        val matrix=Matrix()
+        if(!matrix.setPolyToPoly(floatArrayOf(-w,-h,w,-h,w,h,-w,h),0,quad,0,4)) return
+        save()
+        concat(matrix)
+        clipRect(-w,-h,w,h)
+        paint()
+        restore()
+    }
+    private fun Canvas.reverseCover(g:Entry,x:Float,y:Float,small:Boolean) {
+        val scan=Pictures.get(this@ShelfView,g.back,small)
+        if(scan!=null) {
+            ink.color=Color.WHITE
+            drawBitmap(scan,null,RectF(-x,-y,x,y),ink)
+            return
+        }
+        val area=RectF(-x,-y,x,y)
+        fade(area,LinearGradient(-x,-y,x,y,0xff254253.toInt(),0xff09121c.toInt(),Shader.TileMode.CLAMP))
+        val font=min(y*.115f,x*.16f)
+        label(g.title,0f,-y*.73f,font,white,x*1.8f)
+        val picture=Pictures.get(this@ShelfView,g.shot ?: g.cover,small)
+        if(picture!=null) art(picture,RectF(-x*.92f,-y*.63f,x*.92f,y*.21f))
+        else label(g.system.uppercase(),0f,-y*.1f,font*1.5f,mint,x*1.7f)
+        val body=TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color=white; textSize=font*.76f; typeface=normal
+        }
+        val text=g.description.ifBlank { g.details.ifBlank { g.title } }
+        val lines=android.text.StaticLayout.Builder.obtain(text,0,text.length,body,(x*1.78f).toInt().coerceAtLeast(1))
+            .setMaxLines(3).setEllipsize(TextUtils.TruncateAt.END).setIncludePad(false).build()
+        save(); translate(-x*.89f,y*.27f); lines.draw(this); restore()
+        box(RectF(-x*.9f,y*.68f,x*.9f,y*.695f),0f,0x608bb7bf)
+        label(systems.getValue(g.system).name,0f,y*.88f,font*.82f,mint,x*1.75f)
+    }
+    private fun Canvas.closedBox(g:Entry,cover:Bitmap?,x:Float,y:Float,yaw:Float,pitch:Float,small:Boolean=false) {
+        val paper=housing(g.system)==Housing.FOLDING_BOX
+        val depth=min(x,y)*(if(paper) .36f else if(g.system=="psx") .17f else .26f)
+        val p=BoxProjection(x,y,depth,yaw,pitch)
+        val tint=cover?.getPixel(cover.width/14,cover.height/3)?.let {
+            Color.rgb(Color.red(it)*2/3,Color.green(it)*2/3,Color.blue(it)*2/3)
+        } ?: 0xff243d4e.toInt()
+        val d=depth/2
+        surface(x,d,p.lid) {
+            drawColor(tint)
+            fade(RectF(-x,-d,x,d),LinearGradient(0f,-d,0f,d,0x16ffffff,0x60ffffff,Shader.TileMode.CLAMP))
+            box(RectF(-x,d*.55f,x,d*.72f),0f,0x88000000.toInt())
+        }
+        surface(d,y,p.edge) {
+            drawColor(tint)
+            val scan=if(p.spine) Pictures.get(this@ShelfView,g.spine,small) else null
+            ink.color=Color.WHITE
+            if(scan!=null && scan.height>=scan.width) drawBitmap(scan,null,RectF(-d,-y,d,y),ink)
+            else if(p.spine) {
+                save(); rotate(90f)
+                if(scan!=null) drawBitmap(scan,null,RectF(-y,-d,y,d),ink)
+                else {
+                    box(RectF(-y,-d,-y*.68f,d),0f,0xff101520.toInt())
+                    label(g.system.uppercase(),-y*.84f,d*.27f,d*.8f,mint,y*.28f)
+                    label(g.title,y*.14f,d*.36f,d*1.12f,Color.WHITE,y*1.48f)
+                }
+                restore()
+            } else box(RectF(-d*.10f,-y,d*.10f,y),0f,0x95000000.toInt())
+            fade(RectF(-d,-y,d,y),LinearGradient(-d,0f,d,0f,
+                intArrayOf(0x80000000.toInt(),0x24ffffff,0x26000000,0x60000000,0x55ffffff),
+                floatArrayOf(0f,.09f,.55f,.93f,1f),Shader.TileMode.CLAMP))
+        }
+        surface(x,y,p.face) {
+            drawColor(tint)
+            if(p.back) reverseCover(g,x,y,small)
+            else if(cover!=null) art(cover,RectF(-x,-y,x,y))
+            else {
+                label(g.system.uppercase(),0f,-y*.74f,y*.12f,mint,x*1.8f)
+                label(g.title.take(2).uppercase(),0f,y*.12f,y*.42f,white,x*1.7f)
+                label(g.title,0f,y*.8f,y*.13f,white,x*1.8f)
+            }
+            fade(RectF(-x,-y,x,y),LinearGradient(-x,-y,x,y,if(paper) 0x14ffffff else 0x30ffffff,0x25000000,Shader.TileMode.CLAMP))
+            box(RectF(-x,-y,x,-y+1.4f),0f,0x77ffffff)
+            box(RectF(-x,-y,-x+1.6f,y),0f,0x55ffffff)
+            box(RectF(x-1.6f,-y,x,y),0f,0x55000000)
+        }
+    }
     private fun Canvas.row(w:Float,g:Entry,b:Bitmap?) {
         targets.clear()
         val count=(w/400).toInt()+3
@@ -770,19 +893,20 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
                 if(i==index) openShift else sign(d)*(w*.36f*pose.lift)
             val cy=422f-bh/2-10f*focus+12f*focus*pose.lift
             if(cx+bw<0 || cx-bw>w) continue
-            shadow(cx,426f,bw*.69f)
+            val spin=if(i==index) turn else 0f
+            val yaw=(19f+142f*spin)*focus-side*32f
+            val widthFactor=abs(cos(Math.toRadians(yaw.toDouble()))).toFloat()
+            shadow(cx,426f,bw*.69f*(.24f+.76f*widthFactor))
             if(t>0) {
                 val extent=if(paper) t else max(0f,-hingeProjection(t).first)
                 if(extent>0f) shadow(cx-bw*extent,426f,bw*.65f*extent)
             }
             targets.add(RectF(cx-bw/2,cy-bh/2,cx+bw/2,cy+bh/2) to i)
             save(); translate(cx,cy)
-            val cam=Camera()
-            cam.setLocation(0f,0f,-16f)
-            cam.rotateY(-side*30f)
-            val m=Matrix(); cam.getMatrix(m); concat(m)
             val flap=if(i==index && paper) ((angle-.12f)/.15f).coerceIn(0f,1f)*(1f-.65f*t) else 0f
-            gameBox(game,cover,bw/2,bh/2,t,side,flap)
+            val flatten=if(i==index) (1f-angle/.12f).coerceIn(0f,1f) else 1f
+            if(flatten>0f) closedBox(game,cover,bw/2,bh/2,yaw*flatten,10f*flatten)
+            else gameBox(game,cover,bw/2,bh/2,t,side,flap)
             restore()
         }
 
@@ -850,7 +974,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
             targets.add(RectF(cx-step/2,425f,cx+step/2,597f) to i)
             save(); translate(cx,508f)
             if(i==index) box(RectF(-bw/2-5,-bh/2-5,bw/2+5,bh/2+5),9f,mint)
-            gameBox(entry,b,bw/2,bh/2,0f,0f)
+            closedBox(entry,b,bw/2,bh/2,16f,10f,true)
             restore()
         }
     }
@@ -1001,7 +1125,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
                     val ratio=boxRatio(entry.system,cover?.let { it.width.toFloat()/it.height })
                     val bw=min(area.width()-4,(area.height()-5)*ratio)
                     translate(x,if(mode==LayoutMode.GRID) area.centerY() else area.bottom-bw/ratio/2-3)
-                    gameBox(entry,cover,bw/2,bw/ratio/2,0f,0f)
+                    closedBox(entry,cover,bw/2,bw/ratio/2,16f+148f*(if(pos==index) turn else 0f),10f,true)
                 }
                 restore()
             }
@@ -1047,7 +1171,9 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
             val name=TextUtils.ellipsize(g.title,ink,w*.61f,TextUtils.TruncateAt.END).toString()
             drawText(name,w/2,486f,ink)
             label("A–Z",w*.085f,484f,22f,mint,w*.15f)
-            label("R3 Details",w*.91f,484f,21f,mint,w*.16f)
+            label("R3 Details",w*.91f,478f,20f,mint,w*.16f)
+            if(!(multi() && mode==LayoutMode.CARTS))
+                label(if(backFacing) "R2 Front" else "R2 Flip",w*.91f,523f,21f,mint,w*.16f)
             if(starred) label("♥",w/2+ink.measureText(name)/2+28f,485f,32f,0xffffca37.toInt(),45f)
             label(systems.getValue(g.system).name+"     ·     $pos / $total",w/2,522f,21f,white,w-40)
             save()
