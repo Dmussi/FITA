@@ -1,4 +1,4 @@
-package app.mussi.shelf
+package app.mussi.fita
 
 import android.content.Context
 import android.graphics.*
@@ -29,6 +29,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
             start()
         }
     }
+    private val mascot = context.getDrawable(context.applicationInfo.icon)?.apply { setBounds(30,10,92,76) }
     private val ink = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val white = Color.rgb(246,244,255)
     private val mint = Color.rgb(102,249,203)
@@ -163,7 +164,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         drawRect(0f,0f,w,600f,ink); ink.shader=null
         val g=items.getOrNull(index)
         if(secondary) {
-            if(g==null) { label("Open Shelf on the main screen",w/2,300f,24f,white,w-40); return@with }
+            if(g==null) { label("Open FITA on the main screen",w/2,300f,24f,white,w-40); return@with }
             val images=listOf(g.cover,g.shot,g.label)
             label(listOf("COVER","SCREENSHOT","CARTRIDGE")[page],w/2,46f,19f,mint,w-40)
             val b=Pictures.get(this@ShelfView,images[page])
@@ -173,7 +174,8 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
             label("Tap to change view   ·   "+(page+1)+" / 3",w/2,570f,18f,muted,w-40)
             return@with
         }
-        label("S H E L F",40f,57f,24f,mint,160f,Paint.Align.LEFT)
+        mascot?.draw(this)
+        label("F I T A",104f,59f,30f,mint,160f,Paint.Align.LEFT)
         label("Library settings   +",w-40,57f,21f,white,225f,Paint.Align.RIGHT)
         if(g==null) {
             label(message,w/2,270f,32f,white,w-60)

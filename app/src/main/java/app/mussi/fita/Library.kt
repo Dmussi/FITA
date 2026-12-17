@@ -1,4 +1,4 @@
-package app.mussi.shelf
+package app.mussi.fita
 
 import android.content.Context
 import android.graphics.*

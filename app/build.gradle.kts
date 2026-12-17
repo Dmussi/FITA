@@ -3,10 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.0.21"
 }
 android {
-    namespace = "app.mussi.shelf"
+    namespace = "app.mussi.fita"
     compileSdk = 35
     defaultConfig {
-        applicationId = "app.mussi.shelf"
+        applicationId = "app.mussi.fita"
         minSdk = 28
         targetSdk = 35
         versionCode = 1

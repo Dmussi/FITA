@@ -1,6 +1,12 @@
-# Shelf
+<p align="center"><img src="app/src/main/res/drawable-nodpi/capybara.png" width="180" alt="FITA capybara holding a cartridge"></p>
 
-A standalone Android frontend in Kotlin, with an original Canvas shelf and hinged game cases. The package app.mussi.shelf installs beside D-Slot. No emulator, games or game art are bundled.
+# FITA
+
+**Open a case. Pick a game. Play.**
+
+In Brazil, a game cartridge is a *fita*. FITA brings the ritual of opening a game box to Android handhelds.
+
+A standalone Android frontend in Kotlin, with an original Canvas shelf and hinged game cases. The package app.mussi.fita installs beside D-Slot. No emulator, games or game art are bundled.
 
 ## Build
 

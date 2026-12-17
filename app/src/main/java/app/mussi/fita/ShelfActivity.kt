@@ -1,5 +1,5 @@
 @file:Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-package app.mussi.shelf
+package app.mussi.fita
 
 import android.app.*
 import android.os.Bundle
@@ -100,7 +100,7 @@ class ShelfActivity:Panel() {
         val options=mutableListOf("Choose ROMs parent folder","Choose ES-DE downloaded_media","Rescan library",
             if(dual) "Turn off companion" else "Start second-screen companion","Disconnect artwork folder")
         if(g!=null) { options.add("Emulator for "+g.system.uppercase()); options.add("Emulator for this game") }
-        AlertDialog.Builder(this).setTitle("Shelf  /  Library").setItems(options.toTypedArray()) { _,i ->
+        AlertDialog.Builder(this).setTitle("FITA  /  Library").setItems(options.toTypedArray()) { _,i ->
             when(i) {
                 0,1 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),100+i)
                 2 -> reload()

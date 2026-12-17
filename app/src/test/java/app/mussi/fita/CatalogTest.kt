@@ -1,4 +1,4 @@
-package app.mussi.shelf
+package app.mussi.fita
 
 import org.junit.Test
 import org.junit.Assert.*

@@ -1,4 +1,4 @@
-package app.mussi.shelf
+package app.mussi.fita
 
 data class Platform(val name:String, val core:String, val extensions:Set<String>)
 val systems = mapOf(
