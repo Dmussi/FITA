@@ -1,0 +1,16 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+    <queries>
+        <package android:name="com.retroarch"/>
+        <package android:name="com.retroarch.aarch64"/>
+    </queries>
+    <application android:label="Shelf" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:resizeableActivity="true">
+        <activity android:name=".ShelfActivity" android:exported="true" android:screenOrientation="sensorLandscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:name=".CompanionActivity" android:exported="false" android:launchMode="singleTask" android:taskAffinity="app.mussi.shelf.companion"/>
+    </application>
+</manifest>
