@@ -34,6 +34,12 @@ internal class LibraryDialog(
     private val status=TextView(owner)
     private val empty=TextView(owner)
     private var collection=CollectionTab.ALL
+    /** The player's collection shown instead of a tab (Collections), or null. */
+    private var chosen:String?=null
+    private val prefs=owner.getSharedPreferences("shelf",0)
+    private var groups=Collections.decode(prefs.getString(Collections.KEY,null))
+    private fun keep(next:Collections) { groups=next; prefs.edit().putString(Collections.KEY,next.encode()).apply() }
+    private lateinit var collectionsButton:TextView
     private var platform:String?=null
     private var matches=games.indices.toList()
     private val buttons=mutableListOf<TextView>()
@@ -109,10 +115,13 @@ internal class LibraryDialog(
         root.addView(top,-1,dp(46))
         val bar=line()
         for(tab in CollectionTab.values()) {
-            val button=control(tab.caption) { collection=tab; refresh() }
+            val button=control(tab.caption) { collection=tab; chosen=null; refresh() }
             buttons.add(button)
             bar.addView(button)
         }
+        // The player's own collections (ported from D-Slot).
+        collectionsButton=control("Collections ▾") { pickCollection() }
+        bar.addView(collectionsButton)
         val systemButton=control("Systems ▾") {}
         systemButton.setOnClickListener {
             val options=listOf<String?>(null)+catalog.platforms
@@ -151,7 +160,7 @@ internal class LibraryDialog(
         content.addView(grid,-1,-1)
         root.addView(content,LinearLayout.LayoutParams(-1,0,1f))
         root.addView(TextView(owner).apply {
-            text="A  Select      Y / Hold  Favorite      B  Back"
+            text="A  Select      Y / Hold  Favorite      X  Collections      B  Back"
             gravity=Gravity.CENTER
             setTextColor(secondaryText); textSize=12f
         },-1,dp(30))
@@ -166,20 +175,84 @@ internal class LibraryDialog(
         grid.requestFocus()
     }
     private fun refresh(position:Int=0) {
-        matches=catalog.results(search.text.toString(),platform,collection,favorites,recent)
+        val shown=chosen?.let { groups.of(it) }
+        if(chosen!=null && shown==null) chosen=null
+        matches=catalog.results(search.text.toString(),platform,if(shown!=null) CollectionTab.ALL else collection,favorites,recent)
+        if(shown!=null) { val ids=shown.games.toSet(); matches=matches.filter { games[it].id in ids } }
+        collectionsButton.text=(shown?.name ?: "Collections")+" ▾"
+        collectionsButton.isSelected=shown!=null
+        collectionsButton.setTextColor(if(shown!=null) accent else paper)
         status.text=matches.size.toString()
         buttons.last().text=platform?.uppercase()?.plus(" ▾") ?: "Systems ▾"
         buttons.forEachIndexed { i,b ->
-            b.isSelected=i==collection.ordinal || (i==buttons.lastIndex && platform!=null)
+            b.isSelected=(chosen==null && i==collection.ordinal) || (i==buttons.lastIndex && platform!=null)
             b.setTextColor(if(b.isSelected) accent else paper)
         }
         empty.text=when {
             search.text.isNotBlank() || platform!=null -> "No matches. Clear the search or change systems."
+            shown!=null -> "Press X on a game to add it to ${shown.name}."
             collection==CollectionTab.FAVORITES -> "Hold a cover or press Y to save a favorite."
             else -> "Games you launch will appear here."
         }
         adapter.notifyDataSetChanged()
         if(matches.isNotEmpty()) grid.setSelection(position.coerceIn(0,matches.lastIndex))
+    }
+    /** Collections ▾: show one, make one, rename or delete one. */
+    private fun pickCollection() {
+        val names=groups.names()
+        val labels=(names.map { n -> n+"  ·  "+(groups.of(n)?.games?.size ?: 0) }+listOf("New collection…")).toTypedArray()
+        android.app.AlertDialog.Builder(owner).setTitle("Collections")
+            .setItems(labels) { _,i ->
+                if(i==names.size) askName("New collection","") { typed -> keep(groups.create(typed)); chosen=Collections.clean(typed); refresh() }
+                else { chosen=names[i]; refresh() }
+            }
+            .apply { if(chosen!=null) setNeutralButton("Rename or delete") { _,_ -> manage(chosen!!) } }
+            .show()
+    }
+    private fun manage(name:String) {
+        android.app.AlertDialog.Builder(owner).setTitle(name)
+            .setItems(arrayOf("Rename","Delete")) { _,i ->
+                if(i==0) askName("Rename",name) { typed -> keep(groups.rename(name,typed)); chosen=Collections.clean(typed); refresh() }
+                else android.app.AlertDialog.Builder(owner).setTitle("Delete $name?")
+                    .setMessage("The collection goes; its games stay in your library.")
+                    .setPositiveButton("Delete") { _,_ -> keep(groups.delete(name)); chosen=null; refresh() }
+                    .setNegativeButton("Keep",null).show()
+            }.show()
+    }
+    private fun askName(title:String,now:String,done:(String)->Unit) {
+        val field=EditText(owner).apply {
+            setText(now); setSingleLine(); hint="RPGs, Couch co-op, Finished…"
+            filters=arrayOf<InputFilter>(InputFilter.LengthFilter(Collections.MAX_NAME))
+        }
+        android.app.AlertDialog.Builder(owner).setTitle(title).setView(field)
+            .setPositiveButton("Save") { _,_ ->
+                val clean=Collections.clean(field.text.toString())
+                val taken=groups.of(clean)
+                if(clean.isNotEmpty() && (taken==null || taken.name.equals(now,true))) done(clean)
+            }
+            .setNegativeButton("Cancel",null).show()
+    }
+    /** X on a game: tick the collections it belongs in. */
+    private fun gameCollections(index:Int) {
+        val game=games[index]
+        val names=groups.names()
+        if(names.isEmpty()) {
+            askName("New collection with ${game.title}","") { typed ->
+                keep(groups.create(typed).toggle(typed,game.id)); refresh(grid.selectedItemPosition)
+            }
+            return
+        }
+        val ticked=names.map { groups.holds(it,game.id) }.toBooleanArray()
+        android.app.AlertDialog.Builder(owner).setTitle(game.title)
+            .setMultiChoiceItems(names.toTypedArray(),ticked) { _,i,_ -> keep(groups.toggle(names[i],game.id)) }
+            .setPositiveButton("Done") { _,_ -> refresh(grid.selectedItemPosition) }
+            .setNeutralButton("New collection…") { _,_ ->
+                askName("New collection with ${game.title}","") { typed ->
+                    keep(groups.create(typed).toggle(typed,game.id)); refresh(grid.selectedItemPosition)
+                }
+            }
+            .setOnCancelListener { refresh(grid.selectedItemPosition) }
+            .show()
     }
     private fun toggleAt(position:Int) {
         val target=matches.getOrNull(position) ?: return
@@ -194,6 +267,11 @@ internal class LibraryDialog(
         }
         if(key==KeyEvent.KEYCODE_BUTTON_Y && grid.hasFocus()) {
             if(event.action==KeyEvent.ACTION_DOWN && event.repeatCount==0) toggleAt(grid.selectedItemPosition)
+            return true
+        }
+        if(key==KeyEvent.KEYCODE_BUTTON_X && grid.hasFocus()) {
+            if(event.action==KeyEvent.ACTION_DOWN && event.repeatCount==0)
+                matches.getOrNull(grid.selectedItemPosition)?.let { gameCollections(it) }
             return true
         }
         if(key==KeyEvent.KEYCODE_BUTTON_A) {

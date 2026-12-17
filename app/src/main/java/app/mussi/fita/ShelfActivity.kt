@@ -40,7 +40,8 @@ open class Panel:Activity() {
             KeyEvent.KEYCODE_DPAD_CENTER,KeyEvent.KEYCODE_ENTER,KeyEvent.KEYCODE_BUTTON_A ->
                 if(e.repeatCount==0) { shelf.performClick() }
             KeyEvent.KEYCODE_BUTTON_B -> onBackPressed()
-            KeyEvent.KEYCODE_BUTTON_START -> shelf.settings()
+            // Start: the menu on release; held, Quick Settings (QuickPanel).
+            KeyEvent.KEYCODE_BUTTON_START -> { if(e.repeatCount==0) { startHeld=false; e.startTracking() } }
             KeyEvent.KEYCODE_BUTTON_X -> if(e.repeatCount==0) { if(shelf.opened) shelf.manual() else shelf.browse() }
             KeyEvent.KEYCODE_BUTTON_Y -> if(e.repeatCount==0) shelf.favorite()
             KeyEvent.KEYCODE_BUTTON_L1,KeyEvent.KEYCODE_BUTTON_R1 ->
@@ -49,6 +50,21 @@ open class Panel:Activity() {
         }
         return true
     }
+    override fun onKeyLongPress(code:Int,e:KeyEvent):Boolean {
+        if(code==KeyEvent.KEYCODE_BUTTON_START) { startHeld=true; quickSettings(); return true }
+        return super.onKeyLongPress(code,e)
+    }
+    override fun onKeyUp(code:Int,e:KeyEvent):Boolean {
+        if(code==KeyEvent.KEYCODE_BUTTON_START) {
+            if(!startHeld && !e.isCanceled && !shelf.launching) shelf.settings()
+            startHeld=false
+            return true
+        }
+        return super.onKeyUp(code,e)
+    }
+    private var startHeld=false
+    /** Quick Settings, ported from D-Slot (QuickPanel). */
+    open fun quickSettings() {}
     private var lastTrigger=-1000L
     private var triggerHeld=false
     private fun triggerFlip(time:Long) {
@@ -179,6 +195,9 @@ class ShelfActivity:Panel() {
             if(away>0 && elapsed in 3000L..86400000L) {
                 val key="played:"+id
                 prefs.edit().putLong(key,prefs.getLong(key,0)+elapsed).apply()
+                // When it played, for the week graph and Screenshots (PlayLog).
+                val now=System.currentTimeMillis()
+                runCatching { PlayLog.add(filesDir,PlayLog.Session(id,now-elapsed,now)) }
                 CompanionActivity.listener?.invoke(CompanionActivity.current)
             }
         }
@@ -324,6 +343,8 @@ class ShelfActivity:Panel() {
         options.add("Box size · "+sizes[shelf.sizeChoice])
         val info=options.size
         options.add("Game details and media")
+        val shotsIndex=options.size
+        options.add("Screenshots")
         val updateIndex=options.size
         options.add("Check for updates")
         val scrapeIndex=options.size
@@ -339,6 +360,7 @@ class ShelfActivity:Panel() {
                     shelf.sizeChoice=n; prefs.edit().putInt("size",n).apply(); shelf.showTab(2)
                 }.show()
                 info -> if(g!=null) shelf.details() else toast("Select a game first")
+                shotsIndex -> if(g!=null) Screenshots.open(this,g.title,g.id,::toast) else toast("Select a game first")
                 motion,navigation,sounds,haptics -> {
                     val key=when(i) { motion->"motion"; navigation->"navigation"; sounds->"caseSounds"; else->"haptics" }
                     val enabled=!prefs.getBoolean(key,i!=navigation && i!=sounds)
@@ -355,16 +377,7 @@ class ShelfActivity:Panel() {
                 updateIndex -> updater.check(true)
                 0,1 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),100+i)
                 2 -> reload()
-                3 -> if(dual) {
-                    attempted=null
-                    prefs.edit().putBoolean("dual",false).apply()
-                    getSystemService(ActivityManager::class.java).appTasks.filter {
-                        it.taskInfo.baseIntent.component?.className==CompanionActivity::class.java.name
-                    }.forEach { it.finishAndRemoveTask() }
-                } else {
-                    prefs.edit().putBoolean("dual",true).apply()
-                    companionScreen(true)
-                }
+                3 -> toggleCompanion()
                 4 -> { prefs.edit().remove("media").apply(); reload() }
                 else -> choose(g!!,if(i==5) g.system else g.uri.toString(),false)
             }
@@ -375,11 +388,18 @@ class ShelfActivity:Panel() {
             "Sound & touch" to listOf(navigation,sounds,haptics),
             "Second screen" to listOf(3)
         )
-        if(g!=null) categories["Game & emulators"]=listOf(info,5,6)
-        val titles=categories.keys.toList()+listOf("Get Apps","Community",options[updateIndex])
+        if(g!=null) categories["Game & emulators"]=listOf(info,shotsIndex,5,6)
+        val titles=listOf("Quick settings","Random game")+categories.keys.toList()+listOf("Get Apps","Community",options[updateIndex])
         AlertDialog.Builder(this).setTitle("FITA  /  v"+updater.version).setItems(titles.toTypedArray()) { _,row ->
             val title=titles[row]
             if(title=="Get Apps") { AppStore.openWindow(this) {}; return@setItems }
+            if(title=="Quick settings") { quickSettings(); return@setItems }
+            // Ported from D-Slot: a game at random from the whole library.
+            if(title=="Random game") {
+                if(shelf.items.isEmpty()) toast("Choose your ROMs folder first")
+                else { shelf.showTab(2); shelf.select(kotlin.random.Random.nextInt(shelf.items.size)) }
+                return@setItems
+            }
             if(title=="Community") { community(); return@setItems }
             val indices=categories[title]
             if(indices==null) select(updateIndex)
@@ -401,6 +421,27 @@ class ShelfActivity:Panel() {
             reload()
         } catch(_:SecurityException) { toast("Choose a folder that allows persistent read access") }
     }
+    /** Start > Second screen, and Quick Settings' Companion tile. */
+    internal fun toggleCompanion() {
+        if(prefs.getBoolean("dual",true)) {
+            attempted=null
+            prefs.edit().putBoolean("dual",false).apply()
+            getSystemService(ActivityManager::class.java).appTasks.filter {
+                it.taskInfo.baseIntent.component?.className==CompanionActivity::class.java.name
+            }.forEach { it.finishAndRemoveTask() }
+        } else {
+            prefs.edit().putBoolean("dual",true).apply()
+            companionScreen(true)
+        }
+    }
+    internal fun companionOn()=prefs.getBoolean("dual",true)
+    internal fun hasSecondScreen():Boolean {
+        val primary=windowManager.defaultDisplay.displayId
+        return displays.displays.any {
+            it.displayId!=primary && it.isValid && it.state==Display.STATE_ON && it.flags and Display.FLAG_PRIVATE==0
+        }
+    }
+    override fun quickSettings() { if(!shelf.launching) QuickPanel.open(this) {} }
     private fun companionScreen(manual:Boolean=false) {
         val primary=windowManager.defaultDisplay.displayId
         val other=displays.displays.firstOrNull {

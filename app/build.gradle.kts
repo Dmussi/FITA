@@ -11,8 +11,8 @@ android {
         applicationId = "app.mussi.fita.launcher"
         minSdk = 28
         targetSdk = 35
-        versionCode = 17
-        versionName = "0.8.8"
+        versionCode = 18
+        versionName = "0.9.0"
     }
     buildTypes.getByName("debug") { applicationIdSuffix = ".debug" }
     buildTypes.all {
@@ -30,4 +30,6 @@ android {
 dependencies {
     implementation("androidx.core:core:1.13.1")
     testImplementation("junit:junit:4.13.2")
+    // Android's own org.json is a stub in unit tests; PlayLogTest needs the real one.
+    testImplementation("org.json:json:20240303")
 }

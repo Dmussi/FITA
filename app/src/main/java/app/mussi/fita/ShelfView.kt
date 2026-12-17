@@ -77,6 +77,11 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         date=if(time==0L) "No recorded launch" else java.text.DateFormat.getDateInstance().format(java.util.Date(time))
         starred=g.id in prefs.getStringSet("favorites",emptySet()).orEmpty()
         hasHistory=prefs.getString("recent","[]")!="[]"
+        if(secondary) {
+            val file=java.io.File(context.filesDir,PlayLog.FILE)
+            if(file.lastModified()!=sessionsStamp) { sessionsStamp=file.lastModified(); sessions=PlayLog.all(context.filesDir) }
+            weekBars=PlayLog.week(sessions,g.id,java.time.LocalDate.now(),java.time.ZoneId.systemDefault())
+        }
         invalidate()
     }
     fun showTab(next:Int) {
@@ -1073,14 +1078,39 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
             } else {
                 val rank=if(recentPosition>0) "Recent #$recentPosition" else "Outside recent games"
                 label(rank+if(starred) "    ·    Favorite" else "",w/2,386f,20f,mint,w*.73f)
-                label("LAUNCHES   ·   "+timing(prefs.getLong("played:"+g.id,0))+" estimated",w/2,187f,20f,mint,w*.75f)
-                label(launches.toString(),w/2,279f,78f,white,w*.75f)
-                label(if(launches>0)"Last launched   ·   $date" else date,w/2,345f,22f,muted,w*.75f)
+                // Launches on the left, the last seven days' play on the right.
+                label("LAUNCHES",w*.3f,177f,20f,mint,w*.32f)
+                label(launches.toString(),w*.3f,268f,74f,white,w*.32f)
+                week(w)
+                val total=timing(prefs.getLong("played:"+g.id,0))
+                label((if(launches>0)"Last launched   ·   $date" else date)+"   ·   $total total",w/2,345f,21f,muted,w*.75f)
             }
         }
         label(g.title,w/2,499f,40f,white,w-48)
         label(systems.getValue(g.system).name,w/2,539f,24f,mint,w-40)
     }
+    /** The selected game's play over the seven days ending today (PlayLog),
+     *  ported from D-Slot's THIS WEEK bars: a bar a day, today's mint. */
+    private var weekBars=LongArray(7)
+    private var sessions=emptyList<PlayLog.Session>()
+    private var sessionsStamp=-1L
+    private fun Canvas.week(w:Float) {
+        val left=w*.5f; val right=w*.86f; val bottom=300f; val tall=86f
+        val sum=weekBars.sum()
+        label("THIS WEEK   ·   "+(if(sum>0) timing(sum) else "not played"),(left+right)/2,177f,20f,mint,right-left+20)
+        val most=weekBars.maxOrNull()?.coerceAtLeast(1L) ?: 1L
+        val step=(right-left)/7
+        val today=java.time.LocalDate.now()
+        for(d in 0 until 7) {
+            val x=left+d*step
+            val h=if(weekBars[d]>0) (tall*weekBars[d]/most).coerceAtLeast(6f) else 3f
+            box(RectF(x+step*.18f,bottom-h,x+step*.82f,bottom),5f,
+                if(d==6) mint else if(weekBars[d]>0) 0xff3fa98a.toInt() else 0x55b4b6d2)
+            val day=today.minusDays((6-d).toLong()).dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW,java.util.Locale.getDefault())
+            label(day,x+step/2,324f,17f,if(d==6) mint else muted,step)
+        }
+    }
+
     private val consoleRects=mapOf(
         "gb" to Rect(73,10,360,431), "gbc" to Rect(446,10,737,431),
         "gba" to Rect(758,88,1185,389), "nds" to Rect(1186,5,1590,433),
