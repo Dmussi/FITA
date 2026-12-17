@@ -19,6 +19,18 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
     var pageChanged:(Int)->Unit = {}
     var tabChanged:()->Unit={}
     var motion=true
+    var details:()->Unit={}
+    var enlarge:()->Unit={}
+    var alphabet:()->Unit={}
+    var mode=LayoutMode.CLASSIC
+    var sizeChoice=1
+    fun multi()=!secondary && tab==2 && mode!=LayoutMode.CLASSIC && !opened
+    fun vertical(dir:Int) {
+        if(!multi()) { changeTab(dir); return }
+        val n=columns(width/unit,sizeChoice)
+        if(index/n==(if(dir<0) 0 else items.lastIndex/n)) return
+        select((index+dir*n).coerceIn(0,items.lastIndex))
+    }
     private val bedroom by lazy { Bedroom() }
     private var bounceAt=-1000L
     private var oldConsole:String?=null
@@ -214,13 +226,14 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
     private val bold = Typeface.create("sans-serif",Typeface.BOLD)
     private val normal = Typeface.create("sans-serif-medium",Typeface.NORMAL)
     fun move(by:Int) {
-        if(secondary) { if(tab!=0) { changeTab(by); return }; page = Math.floorMod(page+by,3); pageChanged(page); invalidate(); return }
+        if(secondary) { if(tab!=0) { changeTab(by); return }; page = Math.floorMod(page+by,5); pageChanged(page); invalidate(); return }
         if(items.isEmpty()) return
         if(tab!=2) { tabStep(by); return }
         if(opened) { reveal(false); return }
         if(angle>0f) return
         val next = (index+by).coerceIn(0,items.lastIndex)
         if(next==index) return
+        if(multi()) { select(next); return }
         navigate()
         slide?.cancel()
         val distance = (offset + (next-index).coerceIn(-1,1)).coerceIn(-1.35f,1.35f)
@@ -245,14 +258,19 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
                 val hit=targets.lastOrNull { it.first.contains(x,y) }?.second
                 when {
                     items.isEmpty() -> if(!secondary) settings()
-                    abs(dx)>40*unit -> move(if(dx<0) 1 else -1)
+                    abs(dx)>40*unit -> {
+                        val stride=if(multi()) columns(w,sizeChoice)*(if(sizeChoice==0) 3 else 2) else 1
+                        move(if(dx<0) stride else -stride)
+                    }
                     y<74 -> headerStep(x,w)
-                    secondary -> if(tab==0) move(if(x<w*.32f) -1 else 1) else if(tab==1) manual()
+                    secondary -> if(tab==0 && x in w*.23f..w*.77f && y<455) enlarge()
+                        else if(tab==0) move(if(x<w*.32f) -1 else 1) else if(tab==1) manual()
                     tab<2 && hit!=null -> if(hit==index || (tab==1 && hit==systemRange.first)) performClick() else select(hit)
                     tab==1 && y>528 -> if(x<w*.38f) tabStep(1) else if(x>w*.75f) showTab(0) else performClick()
                     tab<2 -> if(y<390) performClick()
                     opened && y>536 -> if(x<w/2) manual() else reveal(false)
                     opened -> if(y<465 && x<w/2) reveal(false) else performClick()
+                    y in 445f..537f -> if(x<w*.17f) alphabet() else details()
                     y>540 -> when {
                         x<w*.28f -> performClick()
                         x<w*.49f -> browse()
@@ -269,7 +287,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
     override fun performClick():Boolean {
         super.performClick()
         when {
-            secondary -> if(tab==1) manual() else if(tab==0) move(1)
+            secondary -> if(tab==1) manual() else if(tab==0) enlarge()
             items.isEmpty() -> settings()
             tab==0 -> activate()
             tab==1 -> showTab(2)
@@ -297,7 +315,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         drawBitmap(b,null,artBounds(b,area),ink)
     }
     // Draw a shell only when the library has no scan of the physical media.
-    private fun Canvas.cart(g:Entry) {
+    private fun Canvas.cart(g:Entry,small:Boolean=false) {
         val compact=g.system=="nds" || g.system=="3ds"
         val wide=wideCartridge(g.system)
         val x=if(compact) 71f else 96f
@@ -326,7 +344,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         }
         val panel=RectF(-x+14,-y+top,x-14,y-17)
         box(panel,6f,0xff171828.toInt())
-        val print=Pictures.get(this@ShelfView,g.cover ?: g.shot)
+        val print=Pictures.get(this@ShelfView,g.cover ?: g.shot,small)
         if(print!=null) {
             save()
             clipPath(Path().apply { addRoundRect(panel,6f,6f,Path.Direction.CW) })
@@ -372,13 +390,13 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         layer(1f,3f,80)
         layer(0f,1.5f,68)
     }
-    private fun Canvas.media(g:Entry,wideSlot:Boolean=false) {
-        Pictures.get(this@ShelfView,g.label)?.let {
+    private fun Canvas.media(g:Entry,wideSlot:Boolean=false,small:Boolean=false) {
+        Pictures.get(this@ShelfView,g.label,small)?.let {
             art(it,mediaBounds(wideSlot))
             return
         }
         if(g.system!="psx" && g.system!="psp") {
-            cart(g)
+            cart(g,small)
             return
         }
         if(g.system=="psp") box(RectF(-88f,-72f,88f,80f),38f,white)
@@ -643,7 +661,8 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         val maxW=min(425f,w*.43f)
         val paper=housing(g.system)==Housing.FOLDING_BOX
         val pose=casePose(angle,paper)
-        val hero=min(maxW,(328f+30*pose.lift)*ratio)
+        val height=listOf(252f,328f,344f)[sizeChoice]*(1-pose.lift)+358f*pose.lift
+        val hero=min(maxW,height*ratio)
         val openShift=hero*.5f*pose.shift
         for(i in ordered) {
             val game=items[i]
@@ -652,7 +671,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
             val d=i-index+offset
             val side=d.coerceIn(-1f,1f)
             val focus=1f-abs(side)
-            val bw=min(217f,228f*aspect)*(1-focus)+min(maxW,(328f+30*pose.lift)*aspect)*focus
+            val bw=min(217f,228f*aspect)*(1-focus)+min(maxW,height*aspect)*focus
             val bh=bw/aspect
             val t=if(i==index) pose.opening else 0f
             val cx=w/2+side*(hero/2+126f)+(d-side)*204f+
@@ -740,7 +759,16 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         }
     }
     private fun Canvas.console(id:String,cx:Float,base:Float,maxW:Float,maxH:Float) {
-        val src=consoleRects.getValue(id)
+        val src=consoleRects[id]
+        if(src==null) {
+            val h=min(maxH,maxW*.59f)
+            shadow(cx,base,h*.9f)
+            box(RectF(cx-h*.8f,base-h,cx+h*.8f,base),h*.12f,0xff17262f.toInt())
+            box(RectF(cx-h*.58f,base-h*.85f,cx+h*.58f,base-h*.76f),h*.03f,0xff03090e.toInt())
+            label(systems.getValue(id).name,cx,base-h*.37f,h*.19f,mint,h*1.46f)
+            box(RectF(cx-h*.58f,base-h*.16f,cx-h*.43f,base-h*.11f),2f,mint)
+            return
+        }
         val k=min(maxW/src.width(),maxH/src.height())
         val dx=src.width()*k/2
         shadow(cx,base,dx*1.16f)
@@ -781,19 +809,19 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
     }
     private fun Canvas.companion(w:Float,g:Entry) {
         if(tab==0) {
-            val current=Pictures.get(this@ShelfView,listOf(g.cover,g.shot,g.label)[page])
+            val current=Pictures.get(this@ShelfView,listOf(g.cover,g.shot,g.label,g.back,g.spine)[page])
             shadow(w/2,450f,min(w*.42f,255f))
             if(current!=null) art(current,RectF(72f,86f,w-72,444f))
             else if(page==2) {
                 save(); translate(w/2,266f)
                 val fit=min(1.6f,(w-32)/200)
                 scale(fit,fit); media(g); restore()
-            } else label(if(page==0) "No cover" else "No screenshot",w/2,270f,26f,white,w-40)
+            } else label(listOf("No cover","No screenshot","","No back cover","No spine")[page],w/2,270f,26f,white,w-40)
             label("‹",52f,285f,66f,white,58f)
             label("›",w-52,285f,66f,white,58f)
-            repeat(3) {
+            repeat(5) {
                 ink.color=if(it==page) mint else muted
-                drawCircle(w/2+(it-1)*26f,572f,if(it==page) 7f else 5f,ink)
+                drawCircle(w/2+(it-2)*26f,572f,if(it==page) 7f else 5f,ink)
             }
         } else {
             box(RectF(w*.1f,123f,w*.9f,407f),26f,0xe6081c21.toInt())
@@ -817,7 +845,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
             } else {
                 val rank=if(recentPosition>0) "Recent #$recentPosition" else "Outside recent games"
                 label(rank+if(starred) "    ·    Favorite" else "",w/2,386f,20f,mint,w*.73f)
-                label("LAUNCHES",w/2,187f,20f,mint,w*.75f)
+                label("LAUNCHES   ·   "+timing(prefs.getLong("played:"+g.id,0))+" estimated",w/2,187f,20f,mint,w*.75f)
                 label(launches.toString(),w/2,279f,78f,white,w*.75f)
                 label(if(launches>0)"Last launched   ·   $date" else date,w/2,345f,22f,muted,w*.75f)
             }
@@ -834,6 +862,44 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
     )
     private val years=mapOf("nes" to "1985","snes" to "1991","n64" to "1996","gb" to "1989",
         "gbc" to "1998","gba" to "2001","nds" to "2004","3ds" to "2011","psx" to "1995","psp" to "2005")
+    private fun Canvas.collection(w:Float) {
+        val cols=columns(w,sizeChoice)
+        val rows=if(sizeChoice==0) 3 else 2
+        val start=index/(cols*rows)*cols*rows
+        val step=(w-36)/cols
+        val cell=354f/rows
+        for(j in 0 until rows) {
+            val base=81f+(j+1)*cell
+            if(mode!=LayoutMode.GRID) {
+                box(RectF(12f,base-10,w-12,base),4f,0xff285758.toInt())
+                box(RectF(12f,base-10,w-12,base-8),1f,0xff72968b.toInt())
+            }
+            for(i in 0 until cols) {
+                val pos=start+j*cols+i
+                val entry=items.getOrNull(pos) ?: break
+                val x=18+step*(i+.5f)
+                val area=RectF(x-step/2+3,base-cell+3,x+step/2-3,base-11)
+                targets.add(area to pos)
+                if(pos==index) box(area,8f,mint)
+                area.inset(4f,4f)
+                if(pos==index || mode==LayoutMode.GRID) box(area,6f,0xdd0d2028.toInt())
+                save()
+                if(mode==LayoutMode.CARTS) {
+                    translate(x,area.centerY())
+                    val wide=wideCartridge(entry.system)
+                    val k=min(area.width()/215f,area.height()/if(wide) 150f else 240f)
+                    scale(k,k); media(entry,wide,true)
+                } else {
+                    val cover=Pictures.get(this@ShelfView,entry.cover,true)
+                    val ratio=boxRatio(entry.system,cover?.let { it.width.toFloat()/it.height })
+                    val bw=min(area.width()-4,(area.height()-5)*ratio)
+                    translate(x,if(mode==LayoutMode.GRID) area.centerY() else area.bottom-bw/ratio/2-3)
+                    gameBox(entry,cover,bw/2,bw/ratio/2,0f,0f)
+                }
+                restore()
+            }
+        }
+    }
     override fun onDraw(c:Canvas):Unit = with(c) {
         if(height<=0 || width<=0) return@with
         unit=height/600f
@@ -852,12 +918,14 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         if(secondary) { companion(w,g); return@with }
         if(tab==0) { home(w,g); return@with }
         if(tab==1) { systemPicker(w,g); return@with }
+        if(multi() && angle==0f) collection(w) else {
         val b=Pictures.get(this@ShelfView,g.cover)
         box(RectF(8f,386f,w-8,441f),21f,0xff052123.toInt())
         box(RectF(8f,383f,w-8,423f),20f,0xff235151.toInt())
         fade(RectF(22f,384f,w-22,421f),LinearGradient(0f,384f,0f,421f,0xff123332.toInt(),0xff447675.toInt(),Shader.TileMode.CLAMP))
         box(RectF(24f,421f,w-24,423f),1f,0x887dfadc.toInt())
         row(w,g,b)
+        }
         val showPlay=angle>.8f
         val opacity=if(showPlay) (angle-.8f)*5f else 1f-angle*4f
         if(opacity<=0f) return@with
@@ -869,8 +937,10 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
             val pos=index-systemRange.first+1
             val total=systemRange.last-systemRange.first+1
             ink.textSize=43f; ink.typeface=heavy; ink.color=white; ink.textAlign=Paint.Align.CENTER
-            val name=TextUtils.ellipsize(g.title,ink,w-132,TextUtils.TruncateAt.END).toString()
+            val name=TextUtils.ellipsize(g.title,ink,w*.61f,TextUtils.TruncateAt.END).toString()
             drawText(name,w/2,486f,ink)
+            label("A–Z",w*.085f,484f,22f,mint,w*.15f)
+            label("R3 Details",w*.91f,484f,21f,mint,w*.16f)
             if(starred) label("♥",w/2+ink.measureText(name)/2+28f,485f,32f,0xffffca37.toInt(),45f)
             label(systems.getValue(g.system).name+"     ·     $pos / $total",w/2,522f,21f,white,w-40)
             save()

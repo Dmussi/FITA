@@ -26,6 +26,12 @@ fun boxRatio(system:String, aspect:Float?):Float {
 
 data class Platform(val name:String, val core:String, val extensions:Set<String>)
 val systems = mapOf(
+    "megadrive" to Platform("Mega Drive","genesis_plus_gx",setOf("md","gen","bin","smd","zip")),
+    "genesis" to Platform("Genesis","genesis_plus_gx",setOf("md","gen","bin","smd","zip")),
+    "mastersystem" to Platform("Master System","genesis_plus_gx",setOf("sms","zip")),
+    "gamegear" to Platform("Game Gear","genesis_plus_gx",setOf("gg","zip")),
+    "atari2600" to Platform("Atari 2600","stella",setOf("a26","bin","zip")),
+    "pcengine" to Platform("PC Engine","mednafen_pce_fast",setOf("pce","zip")),
     "gba" to Platform("Game Boy Advance","mgba",setOf("gba","zip","7z")),
     "gb" to Platform("Game Boy","gambatte",setOf("gb","zip","7z")),
     "gbc" to Platform("Game Boy Color","gambatte",setOf("gbc","zip","7z")),

@@ -20,7 +20,7 @@ FITA checks GitHub on launch or resume at most once a day after a successful che
 
 Home uses the handheld's local clock to warm the window at dawn and bring up the lamp at dusk. The curtains, CRT and dust move on the bedroom backdrop. Press Start for separate **Room motion**, **Navigation sounds**, **Case sounds** and **Touch feedback** controls. If fan art is enabled, choose **Always show the ’90s bedroom** to see the room for every game.
 
-The companion uses local media. For a game named `snes/Orbit.sfc`, place a matching clip in `downloaded_media/snes/videos/Orbit.mp4`. Tap through Media to the middle dot. A supported clip loops silently, with a screenshot as fallback. MP4, WebM, MKV and M4V playback depends on the device's codecs.
+The companion uses local media. For a game named `snes/Orbit.sfc`, place a matching clip in `downloaded_media/snes/videos/Orbit.mp4`. Swipe to the second dot on Media and tap the center for full screen. FITA also checks the trailers folder when videos has no match. A supported clip loops silently, with a screenshot as fallback. MP4, WebM, MKV and M4V playback depends on the device's codecs.
 
 Guide shows a short description when the system's ROM folder contains a `gamelist.xml` with a matching game path and description. For example, put this in `snes/gamelist.xml` for Orbit.
 
@@ -45,7 +45,7 @@ Open this directory in Android Studio with JDK 17, SDK 35 and Gradle 8.9, or run
 
 ## First run
 
-1. Press A and choose the parent of your system folders. Use immediate subfolders named gba, gb, gbc, nes, snes, n64, nds, 3ds, psx or psp. The first version reads files directly inside each system folder.
+1. Press A and choose the parent of your system folders. Use immediate subfolders named gba, gb, gbc, nes, snes, n64, nds, 3ds, psx, psp, megadrive, genesis, mastersystem, gamegear, atari2600 or pcengine. The first version reads files directly inside each system folder.
 2. Press Start and select the ES-DE downloaded_media directory. Match the ROM filename without its extension under each system's covers, physicalmedia and screenshots folders. For example, gba/Orbit.gba pairs with gba/covers/Orbit.png. Missing art uses title-based placeholders.
 3. Browse with left and right or swipe. L1 and R1 change systems. A opens the box, then A launches. B or a tap on the inside lid closes it.
 4. Select an emulator on first launch. Start also offers per-system and per-game choices. The Android picker relies on apps accepting ACTION_VIEW with a content URI. Standalone emulators that require custom intents still need dedicated adapters.
@@ -57,7 +57,7 @@ FITA opens in a Brazilian ’90s bedroom. When a screenshot is available, Home s
 
 Tap the header tabs or use Up, Down or Select to change views. Home lists recently launched games, or a first selection from your library. Choose a cover with Left or Right, then press A to launch. In Systems, select a console and press A to open its shelf. From Library, press A to open a case, then A to play or B to close.
 
-The companion tabs are Media, Guide and Stats. To open a PDF with an Android PDF reader, put a matching file in the system's manuals directory under downloaded_media. For example, gba/Orbit.gba uses gba/manuals/Orbit.pdf. Press X inside a case or open the Guide tab on the companion. Stats records launch requests and the last launch date, not time spent playing.
+The companion tabs are Media, Guide and Stats. To open a PDF in FITA, put a matching file in the system's manuals directory under downloaded_media. For example, gba/Orbit.gba uses gba/manuals/Orbit.pdf. Press X inside a case or open the Guide tab on the companion. Stats estimates playtime from the time FITA loses focus after a game launch until it resumes. Menus and other apps can count. Deep sleep, sessions shorter than three seconds, sessions over 24 hours and sessions interrupted by FITA restarting are excluded.
 
 ## Finding games
 
@@ -77,10 +77,19 @@ Tap **Library** or the center of the top bar for touch browsing. Hold a cover in
 
 The lower screen remembers its last view. When a physical media image is missing, FITA can use your cover to illustrate a cartridge or disc. If your media folder becomes unavailable, the library can still open with placeholder art. Reconnect downloaded_media in Settings to restore artwork.
 
+## Collection controls
+
+- Press Start and choose Library view or Box size. Select cycles tabs. In multi-row views the D-pad moves between games and swiping changes pages.
+- Press L3 or tap A–Z to jump within the current system. Press R3 or tap the title to inspect a game. Tap the box or use Left and Right to turn it. Add matching images in backcovers and spines under each system in downloaded_media.
+- Add developer, genre, releasedate and rating (0 to 1) alongside desc in gamelist.xml. Rescan after adding files. FITA uses local artwork and descriptions.
+- Swipe through cover, screenshot or video, cartridge, back and spine on the second display. Tap the center to inspect media. Tap a full-screen video to close it.
+- In a manual, swipe or use L1 and R1 to turn pages. Tap Zoom and drag to pan.
+- Start offers emulator choices for the current system or just the current game. Game choices take priority. Android handlers are apps registered for the file type and may include non-emulators. RetroArch core choices are suggestions. FITA cannot enumerate the installed cores.
+
 ## RetroArch
 
-Install the core matching the system in Catalog.kt first and grant RetroArch access to the ROM folder. The two direct choices use standard RetroArch or AArch64 package names and default paths on the primary Android user. Custom paths and cloud providers are not supported. The frontend does not alter saves or emulator settings.
+Install the core selected in FITA first and grant RetroArch access to the ROM folder. The two direct choices use standard RetroArch or AArch64 package names and default paths on the primary Android user. Custom paths and cloud providers are not supported. The frontend does not alter saves or emulator settings.
 
 ## Device checks still needed
 
-Check physical button mapping, case perspective, art alignment, ROM launches, display assignment, returning from gameplay and process recreation on real hardware. No scrape service or offline guide reader is included in this first build.
+Check physical button mapping, case perspective, art alignment, ROM launches, display assignment, returning from gameplay and process recreation on real hardware. No online scraping is required.

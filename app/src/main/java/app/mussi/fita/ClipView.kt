@@ -11,6 +11,8 @@ import kotlin.math.min
 // The shelf underneath remains visible until the decoder delivers its first frame.
 class ClipView(context:Context):TextureView(context),TextureView.SurfaceTextureListener {
     private var source:Uri?=null
+    var full=false
+    var failed:()->Unit={}
     private var player:MediaPlayer?=null
     private var videoWidth=0
     private var videoHeight=0
@@ -32,11 +34,12 @@ class ClipView(context:Context):TextureView(context),TextureView.SurfaceTextureL
         val frame=parent as? FrameLayout ?: return
         if(videoWidth<=0 || videoHeight<=0 || frame.height==0) return
         val unit=frame.height/600f
-        val k=min((frame.width-144*unit)/videoWidth,358*unit/videoHeight)
+        val k=if(full) min(frame.width.toFloat()/videoWidth,frame.height.toFloat()/videoHeight)
+            else min((frame.width-144*unit)/videoWidth,358*unit/videoHeight)
         if(k<=0) return
         val h=(videoHeight*k).toInt()
         layoutParams=FrameLayout.LayoutParams((videoWidth*k).toInt(),h,Gravity.TOP or Gravity.CENTER_HORIZONTAL)
-            .apply { topMargin=(265*unit-h/2).toInt() }
+            .apply { topMargin=((if(full) 300 else 265)*unit-h/2).toInt() }
     }
     private val prepare=Runnable {
         val uri=source ?: return@Runnable
@@ -49,7 +52,7 @@ class ClipView(context:Context):TextureView(context),TextureView.SurfaceTextureL
             try { p.setSurface(output) } finally { output.release() }
             p.setVolume(0f,0f)
             p.isLooping=true
-            p.setOnErrorListener { mp,_,_ -> if(player===mp) release(); true }
+            p.setOnErrorListener { mp,_,_ -> if(player===mp) { release(); failed() }; true }
             p.setOnVideoSizeChangedListener { mp,w,h ->
                 if(player===mp) { videoWidth=w; videoHeight=h; fit() }
             }
@@ -60,7 +63,7 @@ class ClipView(context:Context):TextureView(context),TextureView.SurfaceTextureL
             }
             p.setDataSource(context,uri)
             p.prepareAsync()
-        } catch(_:Exception) { release() }
+        } catch(_:Exception) { release(); failed() }
     }
     override fun onSurfaceTextureAvailable(surface:SurfaceTexture,w:Int,h:Int) { if(source!=null) postDelayed(prepare,350) }
     override fun onSurfaceTextureDestroyed(surface:SurfaceTexture):Boolean { release(); return true }

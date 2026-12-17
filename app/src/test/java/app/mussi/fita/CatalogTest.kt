@@ -4,6 +4,33 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class CatalogTest {
+    @Test fun newPlatformsHaveCoresAndRecognizeOnlyTheirExtensions() {
+        for((id,ext) in mapOf("genesis" to "gen","megadrive" to "md","mastersystem" to "sms",
+            "gamegear" to "gg","atari2600" to "a26","pcengine" to "pce")) {
+            assertTrue(accepts(id,"Orbit.$ext"))
+            assertFalse(accepts(id,"Orbit.pdf"))
+            assertEquals(systems.getValue(id).core,cores(id).first())
+        }
+        assertTrue("sameboy" in cores("gb"))
+        assertTrue(cores("3ds").isEmpty())
+    }
+    @Test fun metadataUsesEsDeDatesAndRatings() {
+        assertEquals("Studio  ·  Puzzle  ·  1996  ·  85%",facts(mapOf("developer" to "Studio",
+            "genre" to "Puzzle","releasedate" to "19960901T000000","rating" to "0.85")))
+        assertEquals("",facts(mapOf("rating" to "NaN","releasedate" to "unknown")))
+    }
+    @Test fun librarySizesAndLetters() {
+        assertTrue(columns(1066f,0)>columns(1066f,1))
+        assertTrue(columns(1066f,1)>columns(1066f,2))
+        assertEquals('#',letter("1942"))
+        assertEquals('P',letter(" puzzle"))
+        assertTrue(isUpgrade("0.7.1","v0.8.0"))
+    }
+    @Test fun estimatedTime() {
+        assertEquals("<1 min",timing(14000))
+        assertEquals("0 min",timing(0))
+        assertEquals("1h 2m",timing(3720000))
+    }
     @Test fun bedroomLightRampsAcrossDawnAndDusk() {
         assertEquals(0f,daylight(0f),0f)
         assertEquals(1f,daylight(12f),0f)

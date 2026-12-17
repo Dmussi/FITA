@@ -8,7 +8,7 @@ import android.util.LruCache
 import java.util.concurrent.Executors
 import java.lang.ref.WeakReference
 
-data class Entry(val system:String, val file:String, val uri:Uri, val path:String?, val label:Uri?, val cover:Uri?, val shot:Uri?, val fan:Uri?, val logo:Uri?, val manual:Uri?, val clip:Uri?=null, val description:String="") {
+data class Entry(val system:String, val file:String, val uri:Uri, val path:String?, val label:Uri?, val cover:Uri?, val shot:Uri?, val fan:Uri?, val logo:Uri?, val manual:Uri?, val clip:Uri?=null, val description:String="",val back:Uri?=null,val spine:Uri?=null,val details:String="") {
     val title = displayTitle(file)
     val id = uri.toString()
 }
@@ -23,8 +23,9 @@ private fun Context.children(tree:Uri,id:String = Docs.getTreeDocumentId(tree)):
         }
     } ?: error("Could not read the selected folder")
 }
-private fun Context.descriptions(uri:Uri):Map<String,String> = runCatching {
-    val result=mutableMapOf<String,String>()
+private fun Context.descriptions(uri:Uri):Map<String,Pair<String,String>> = runCatching {
+    val result=mutableMapOf<String,Pair<String,String>>()
+    val fields=mutableMapOf<String,String>()
     contentResolver.openInputStream(uri)?.use { input ->
         val xml=android.util.Xml.newPullParser()
         xml.setFeature(org.xmlpull.v1.XmlPullParser.FEATURE_PROCESS_DOCDECL,false)
@@ -35,12 +36,16 @@ private fun Context.descriptions(uri:Uri):Map<String,String> = runCatching {
         while(xml.next()!=org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
             if(xml.eventType==org.xmlpull.v1.XmlPullParser.START_TAG) {
                 when(xml.name) {
-                    "game" -> { inGame=true; path=""; desc="" }
+                    "game" -> { inGame=true; path=""; desc=""; fields.clear() }
+                    "developer","genre","releasedate","rating" -> if(inGame) {
+                        val name=xml.name
+                        fields[name]=xml.nextText().trim().take(120)
+                    }
                     "path" -> if(inGame) path=xml.nextText().trim().substringAfterLast('/').lowercase()
                     "desc" -> if(inGame) desc=synopsis(xml.nextText())
                 }
             } else if(xml.eventType==org.xmlpull.v1.XmlPullParser.END_TAG && xml.name=="game") {
-                if(path.isNotEmpty() && desc.isNotEmpty()) result[path]=desc
+                if(path.isNotEmpty()) result[path]=desc to facts(fields)
                 inGame=false
             }
         }
@@ -62,11 +67,14 @@ fun Context.scan(root:Uri, media:Uri?):List<Entry> {
         }
         val labels = images("physicalmedia")
         val covers = images("covers")
+        val backs=images("backcovers")
+        val spines=images("spines")
         val shots = images("screenshots")
         val fans = images("fanart")
         val logos = images("marquees")
         val manuals = images("manuals",setOf("pdf"))
-        val clips=images("videos",setOf("mp4","webm","mkv","m4v"))
+        val formats=setOf("mp4","webm","mkv","m4v")
+        val clips=images("trailers",formats)+images("videos",formats)
         val files=children(root,dir.id)
         val info=files.firstOrNull { !it.folder && it.name.equals("gamelist.xml",true) }
             ?.let { descriptions(root.document(it.id)) }.orEmpty()
@@ -74,7 +82,8 @@ fun Context.scan(root:Uri, media:Uri?):List<Entry> {
             if (f.folder || !accepts(sys,f.name)) continue
             val k = key(f.name)
             val path = if(root.authority=="com.android.externalstorage.documents") storagePath(f.id) else null
-            games.add(Entry(sys,f.name,root.document(f.id),path,labels[k],covers[k],shots[k],fans[k],logos[k],manuals[k],clips[k],info[f.name.lowercase()].orEmpty()))
+            val metadata=info[f.name.lowercase()]
+            games.add(Entry(sys,f.name,root.document(f.id),path,labels[k],covers[k],shots[k],fans[k],logos[k],manuals[k],clips[k],metadata?.first.orEmpty(),backs[k],spines[k],metadata?.second.orEmpty()))
         }
     }
     return games.sortedWith(compareBy({it.system},{it.title.lowercase()}))

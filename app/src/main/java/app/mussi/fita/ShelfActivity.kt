@@ -18,21 +18,21 @@ open class Panel:Activity() {
         shelf=ShelfView(this,this is CompanionActivity)
         setContentView(shelf)
         window.decorView.systemUiVisibility=5894
+        shelf.details={ shelf.items.getOrNull(shelf.index)?.let { inspect(it) } }
         shelf.manual={
             val pdf=shelf.items.getOrNull(shelf.index)?.manual
             if(pdf==null) Toast.makeText(this,"Add a matching PDF in downloaded_media / system / manuals",Toast.LENGTH_LONG).show()
-            else runCatching {
-                val view=Intent(Intent.ACTION_VIEW).setDataAndType(pdf,"application/pdf")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                startActivity(view,ActivityOptions.makeBasic().setLaunchDisplayId(windowManager.defaultDisplay.displayId).toBundle())
-            }.onFailure { Toast.makeText(this,"Install a PDF viewer to open this manual",Toast.LENGTH_SHORT).show() }
+            else readManual(pdf)
         }
     }
     override fun onKeyDown(code:Int,e:KeyEvent):Boolean {
         if(shelf.launching && code!=KeyEvent.KEYCODE_BUTTON_B && code!=KeyEvent.KEYCODE_BACK) return true
         when(code) {
-            KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN,KeyEvent.KEYCODE_BUTTON_SELECT ->
-                if(e.repeatCount==0) shelf.changeTab(if(code==KeyEvent.KEYCODE_DPAD_UP) -1 else 1)
+            KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN ->
+                if(e.repeatCount==0 || shelf.multi()) shelf.vertical(if(code==KeyEvent.KEYCODE_DPAD_UP) -1 else 1)
+            KeyEvent.KEYCODE_BUTTON_SELECT -> if(e.repeatCount==0) shelf.changeTab(1)
+            KeyEvent.KEYCODE_BUTTON_THUMBR -> if(e.repeatCount==0) shelf.details()
+            KeyEvent.KEYCODE_BUTTON_THUMBL -> if(e.repeatCount==0) shelf.alphabet()
             KeyEvent.KEYCODE_DPAD_LEFT -> shelf.move(-1)
             KeyEvent.KEYCODE_DPAD_RIGHT -> shelf.move(1)
             KeyEvent.KEYCODE_DPAD_CENTER,KeyEvent.KEYCODE_ENTER,KeyEvent.KEYCODE_BUTTON_A ->
@@ -59,7 +59,16 @@ class CompanionActivity:Panel() {
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
         val prefs=getSharedPreferences("shelf",MODE_PRIVATE)
-        shelf.page=prefs.getInt("companionPage",2).coerceIn(0,2)
+        shelf.page=prefs.getInt("companionPage",2).coerceIn(0,4)
+        shelf.enlarge={
+            current?.let { g ->
+                if(shelf.page==1 && g.clip!=null) {
+                    clip.select(null)
+                    movie(g.clip) { refreshClip() }
+                }
+                else inspect(g,listOf(0,3,4,1,2)[shelf.page])
+            }
+        }
         clip=ClipView(this)
         addContentView(clip,android.widget.FrameLayout.LayoutParams(2,2))
         shelf.pageChanged={ prefs.edit().putInt("companionPage",it).apply(); refreshClip() }
@@ -97,6 +106,8 @@ class CompanionActivity:Panel() {
 }
 
 class ShelfActivity:Panel() {
+    private var session:String?=null
+    private var away=0L
     private val updater by lazy { Updates(this) }
     private val displays by lazy { getSystemService(DisplayManager::class.java) }
     private var attempted:Int?=null
@@ -119,11 +130,21 @@ class ShelfActivity:Panel() {
     override fun onResume() {
         super.onResume()
         foreground=true
+        val elapsed=android.os.SystemClock.uptimeMillis()-away
+        session?.let { id ->
+            if(away>0 && elapsed in 3000L..86400000L) {
+                val key="played:"+id
+                prefs.edit().putLong(key,prefs.getLong(key,0)+elapsed).apply()
+                CompanionActivity.listener?.invoke(CompanionActivity.current)
+            }
+        }
+        session=null; away=0L
         displays.registerDisplayListener(displayListener,null)
         shelf.post(checkDisplay)
         updater.resume()
     }
     override fun onPause() {
+        if(session!=null) away=android.os.SystemClock.uptimeMillis()
         foreground=false
         displays.unregisterDisplayListener(displayListener)
         shelf.removeCallbacks(checkDisplay)
@@ -161,6 +182,15 @@ class ShelfActivity:Panel() {
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
         shelf.settings=::settings
+        shelf.mode=LayoutMode.values()[prefs.getInt("layout",0).coerceIn(0,3)]
+        shelf.sizeChoice=prefs.getInt("size",1).coerceIn(0,2)
+        shelf.alphabet={
+            val letters=shelf.systemRange.filter { it in shelf.items.indices }.distinctBy { letter(shelf.items[it].title) }
+            if(letters.isNotEmpty()) AlertDialog.Builder(this).setTitle("Jump to letter")
+                .setItems(letters.map { letter(shelf.items[it].title).toString() }.toTypedArray()) { _,i ->
+                    shelf.showTab(2); shelf.select(letters[i])
+                }.show()
+        }
         val history=runCatching { JSONArray(prefs.getString("recent","[]")) }.getOrNull() ?: JSONArray()
         recent=List(history.length()) { history.optString(it) }
         shelf.browse=::browseLibrary
@@ -239,10 +269,25 @@ class ShelfActivity:Panel() {
         options.add("Case sounds · "+if(prefs.getBoolean("caseSounds",false)) "On" else "Off")
         val haptics=options.size
         options.add("Touch feedback · "+if(prefs.getBoolean("haptics",true)) "On" else "Off")
+        val layout=options.size
+        options.add("Library view · "+shelf.mode.caption)
+        val size=options.size
+        val sizes=arrayOf("Small","Medium","Large")
+        options.add("Box size · "+sizes[shelf.sizeChoice])
+        val info=options.size
+        options.add("Game details and media")
         val updateIndex=options.size
         options.add("Check for updates")
         AlertDialog.Builder(this).setTitle("FITA  /  v"+updater.version).setItems(options.toTypedArray()) { _,i ->
             when(i) {
+                layout -> AlertDialog.Builder(this).setTitle("Library view")
+                    .setItems(LayoutMode.values().map { it.caption }.toTypedArray()) { _,n ->
+                        shelf.mode=LayoutMode.values()[n]; prefs.edit().putInt("layout",n).apply(); shelf.showTab(2)
+                    }.show()
+                size -> AlertDialog.Builder(this).setTitle("Box size").setItems(sizes) { _,n ->
+                    shelf.sizeChoice=n; prefs.edit().putInt("size",n).apply(); shelf.showTab(2)
+                }.show()
+                info -> if(g!=null) shelf.details() else toast("Select a game first")
                 motion,navigation,sounds,haptics -> {
                     val key=when(i) { motion->"motion"; navigation->"navigation"; sounds->"caseSounds"; else->"haptics" }
                     val enabled=!prefs.getBoolean(key,i!=navigation && i!=sounds)
@@ -304,25 +349,49 @@ class ShelfActivity:Panel() {
         } catch(_:RuntimeException) { if(manual) toast("Android refused the second display") }
     }
     private fun choose(g:Entry,id:String,play:Boolean) {
-        val choices=mutableListOf("Android app picker")
-        if(systems[g.system]!!.core.isNotEmpty() && g.path!=null) choices.addAll(listOf("com.retroarch","com.retroarch.aarch64"))
-        if(!play) choices.add("Reset choice")
-        AlertDialog.Builder(this).setTitle("Launch with").setItems(choices.toTypedArray()) { _,i ->
-            prefs.edit().putString(id,choices[i].takeUnless { it=="Reset choice" }).apply()
+        val choices=mutableListOf<Pair<String,String?>>()
+        val retro=listOf("com.retroarch","com.retroarch.aarch64")
+        if(cores(g.system).isNotEmpty() && g.path!=null) for(pkg in retro) {
+            if(runCatching { packageManager.getApplicationInfo(pkg,0).enabled }.getOrDefault(false))
+                choices.add(("RetroArch · "+if(pkg.endsWith("64")) "64-bit" else "Standard") to pkg)
+        }
+        val handlers=packageManager.queryIntentActivities(Intent(Intent.ACTION_VIEW,g.uri),android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+        handlers.distinctBy { it.activityInfo.packageName }.forEach {
+            val pkg=it.activityInfo.packageName
+            if(pkg !in retro && pkg!=packageName && it.activityInfo.exported)
+                choices.add(it.loadLabel(packageManager).toString()+" · Android handler" to pkg)
+        }
+        choices.add("Android app picker" to "Android app picker")
+        if(!play) choices.add((if(id==g.id) "Use system default" else "Reset choice") to null)
+        fun save(pkg:String?,core:String?=null) {
+            prefs.edit().putString(id,pkg).putString("core:"+id,core).apply()
             if(play) launch(g)
+        }
+        AlertDialog.Builder(this).setTitle("Launch with").setItems(choices.map { it.first }.toTypedArray()) { _,i ->
+            val pkg=choices[i].second
+            if(pkg!=null && pkg in retro) {
+                val available=cores(g.system)
+                AlertDialog.Builder(this).setTitle("Choose a core installed in RetroArch")
+                    .setItems(available.toTypedArray()) { _,n -> save(pkg,available[n]) }.show()
+            } else save(pkg)
         }.show()
     }
     private fun launch(g:Entry) {
         val pkg=prefs.getString(g.uri.toString(),prefs.getString(g.system,null)) ?: return choose(g,g.system,true)
         val intent=if(pkg.startsWith("com.retroarch")) {
             val path=g.path ?: return toast("RetroArch requires a local storage path")
-            val core=systems[g.system]!!.core
+            val owner=if(prefs.contains(g.id)) g.id else g.system
+            val core=prefs.getString("core:"+owner,null)?.takeIf { it in cores(g.system) }
+                ?: cores(g.system).firstOrNull() ?: return toast("Choose a standalone emulator")
             Intent(Intent.ACTION_MAIN).setClassName(pkg,"com.retroarch.browser.retroactivity.RetroActivityFuture")
                 .putExtra("ROM",path).putExtra("LIBRETRO","/data/data/$pkg/cores/${core}_libretro_android.so")
                 .putExtra("CONFIGFILE","/storage/emulated/0/Android/data/$pkg/files/retroarch.cfg")
-        } else Intent(Intent.ACTION_VIEW,g.uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } else Intent(Intent.ACTION_VIEW,g.uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply {
+            if(pkg!="Android app picker") setPackage(pkg)
+        }
         try {
             startActivity(intent,ActivityOptions.makeBasic().setLaunchDisplayId(windowManager.defaultDisplay.displayId).toBundle())
+            session=g.id
             recent=rememberLaunch(recent,g.id)
             val key="launches:"+g.id
             prefs.edit().putString("recent",JSONArray(recent).toString())
