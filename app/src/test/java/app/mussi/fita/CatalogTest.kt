@@ -4,6 +4,53 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class CatalogTest {
+    @Test fun homeSelection() {
+        val ids=listOf("a","b","c","d","e","f")
+        assertEquals(listOf(5,2),homeOrder(ids,listOf("gone","f","c","f")))
+        assertEquals(listOf(0,1,2,3,4),homeOrder(ids,listOf("removed")))
+        assertTrue(homeOrder(emptyList(),listOf("old")).isEmpty())
+    }
+    private val index=GameIndex(listOf(
+        IndexedGame("a","gb","Ação! (Brazil).gb"),
+        IndexedGame("b","gb","Orbit (Japan).gb"),
+        IndexedGame("c","gb","Orbit (USA).gb"),
+        IndexedGame("d","gba","Orbit (USA).gba"),
+        IndexedGame("e","psx","Disc.cue")
+    ))
+    @Test fun search() {
+        fun find(s:String) = index.results(s,null,CollectionTab.ALL,emptySet(),emptyList())
+        assertEquals(listOf(0),find("ACAO"))
+        assertEquals(listOf(2,3),find("usa ORBIT"))
+        assertEquals(listOf(3),find("advance orbit"))
+        assertEquals(listOf(1),find("Orbit Japan"))
+        assertEquals(listOf(4),find("playstation"))
+        assertEquals(emptyList<Int>(),find("nothing like this"))
+    }
+    @Test fun filteredCollections() {
+        val stars=setOf("b","d")
+        val recent=listOf("gone","d","c","d")
+        assertEquals(listOf(1),index.results("orbit","gb",CollectionTab.FAVORITES,stars,recent))
+        assertEquals(listOf(3,2),index.results("",null,CollectionTab.RECENT,stars,recent))
+        assertEquals(listOf(2),index.results("usa","gb",CollectionTab.RECENT,stars,recent))
+    }
+    @Test fun systemsWrap() {
+        assertEquals(4,index.systemStep(1,-1))
+        assertEquals(3,index.systemStep(2,1))
+        assertEquals(0,index.systemStep(4,1))
+        assertEquals(0..2,index.range(2))
+        assertEquals(4..4,index.range(4))
+        assertEquals(0,GameIndex(emptyList()).systemStep(0,-1))
+        assertTrue(GameIndex(emptyList()).range(0).isEmpty())
+    }
+    @Test fun launchHistory() {
+        val recent=(1..50).fold(emptyList<String>()) { ids,i -> rememberLaunch(ids,"$i") }
+        assertEquals(30,recent.size)
+        assertEquals("50",recent.first())
+        assertEquals("21",recent.last())
+        val repeated=rememberLaunch(recent,"31")
+        assertEquals(listOf("31","50","49"),repeated.take(3))
+        assertEquals(30,repeated.distinct().size)
+    }
     @Test fun upgrades() {
         assertTrue(isUpgrade("0.3.0","v0.10.0"))
         assertTrue(isUpgrade("0.3.0","v1.0.0"))

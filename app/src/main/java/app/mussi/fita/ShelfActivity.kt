@@ -2,6 +2,7 @@
 package app.mussi.fita
 
 import android.app.*
+import org.json.JSONArray
 import android.os.Bundle
 import android.content.*
 import android.view.*
@@ -17,39 +18,54 @@ open class Panel:Activity() {
         shelf=ShelfView(this,this is CompanionActivity)
         setContentView(shelf)
         window.decorView.systemUiVisibility=5894
+        shelf.manual={
+            val pdf=shelf.items.getOrNull(shelf.index)?.manual
+            if(pdf==null) Toast.makeText(this,"Add a matching PDF in downloaded_media / system / manuals",Toast.LENGTH_LONG).show()
+            else runCatching {
+                val view=Intent(Intent.ACTION_VIEW).setDataAndType(pdf,"application/pdf")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                startActivity(view,ActivityOptions.makeBasic().setLaunchDisplayId(windowManager.defaultDisplay.displayId).toBundle())
+            }.onFailure { Toast.makeText(this,"Install a PDF viewer to open this manual",Toast.LENGTH_SHORT).show() }
+        }
     }
     override fun onKeyDown(code:Int,e:KeyEvent):Boolean {
         when(code) {
+            KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN,KeyEvent.KEYCODE_BUTTON_SELECT ->
+                if(e.repeatCount==0) shelf.changeTab(if(code==KeyEvent.KEYCODE_DPAD_UP) -1 else 1)
             KeyEvent.KEYCODE_DPAD_LEFT -> shelf.move(-1)
             KeyEvent.KEYCODE_DPAD_RIGHT -> shelf.move(1)
             KeyEvent.KEYCODE_DPAD_CENTER,KeyEvent.KEYCODE_ENTER,KeyEvent.KEYCODE_BUTTON_A ->
-                if(e.repeatCount==0) { if(shelf.secondary) shelf.move(1) else shelf.performClick() }
+                if(e.repeatCount==0) { shelf.performClick() }
             KeyEvent.KEYCODE_BUTTON_B -> onBackPressed()
             KeyEvent.KEYCODE_BUTTON_START -> shelf.settings()
-            KeyEvent.KEYCODE_BUTTON_L1,KeyEvent.KEYCODE_BUTTON_R1 -> {
-                val list=shelf.items
-                if(list.isNotEmpty()) {
-                    val starts=list.indices.filter { it==0 || list[it].system!=list[it-1].system }
-                    val next=if(code==KeyEvent.KEYCODE_BUTTON_R1) starts.firstOrNull { it>shelf.index } ?: 0
-                        else starts.lastOrNull { it<shelf.index && list[it].system!=list[shelf.index].system } ?: starts.last()
-                    shelf.move(next-shelf.index)
-                }
-            }
+            KeyEvent.KEYCODE_BUTTON_X -> if(e.repeatCount==0) { if(shelf.opened) shelf.manual() else shelf.browse() }
+            KeyEvent.KEYCODE_BUTTON_Y -> if(e.repeatCount==0) shelf.favorite()
+            KeyEvent.KEYCODE_BUTTON_L1,KeyEvent.KEYCODE_BUTTON_R1 ->
+                shelf.systemStep(if(code==KeyEvent.KEYCODE_BUTTON_R1) 1 else -1)
             else -> return super.onKeyDown(code,e)
         }
         return true
     }
-    override fun onBackPressed() { if(shelf.opened) shelf.reveal(false) else super.onBackPressed() }
+    override fun onBackPressed() { if(shelf.opened) shelf.reveal(false) else if(shelf.tab!=0) shelf.showTab(0) else super.onBackPressed() }
 }
 
 class CompanionActivity:Panel() {
+    override fun onCreate(state:Bundle?) {
+        super.onCreate(state)
+        val prefs=getSharedPreferences("shelf",MODE_PRIVATE)
+        shelf.page=prefs.getInt("companionPage",2).coerceIn(0,2)
+        shelf.pageChanged={ prefs.edit().putInt("companionPage",it).apply() }
+    }
     companion object {
         var listener:((Entry?)->Unit)?=null
         var current:Entry?=null
             set(value) { field=value; listener?.invoke(value) }
     }
     private val update:(Entry?)->Unit = {
-        shelf.items=listOfNotNull(it); shelf.invalidate()
+        shelf.items=listOfNotNull(it)
+        shelf.showFanart=getSharedPreferences("shelf",MODE_PRIVATE).getBoolean("fanart",false)
+        shelf.syncStats()
+        shelf.invalidate()
     }
     override fun onStart() { super.onStart(); listener=update; update(current) }
     override fun onStop() { if(listener===update) listener=null; super.onStop() }
@@ -66,16 +82,51 @@ class ShelfActivity:Panel() {
         super.onPause()
     }
     private val prefs by lazy { getSharedPreferences("shelf",MODE_PRIVATE) }
+    private val favorites by lazy { prefs.getStringSet("favorites",emptySet()).orEmpty().toMutableSet() }
+    private var recent=listOf<String>()
+    private var catalog=GameIndex(emptyList())
+    private var picker:LibraryDialog?=null
+    private fun toggleFavorite(i:Int) {
+        val game=shelf.items.getOrNull(i) ?: return
+        val added=favorites.add(game.id)
+        if(!added) favorites.remove(game.id)
+        prefs.edit().putStringSet("favorites",favorites.toSet()).apply()
+        shelf.starred=shelf.items.getOrNull(shelf.index)?.id in favorites
+        shelf.invalidate()
+        CompanionActivity.listener?.invoke(shelf.items.getOrNull(shelf.index))
+        toast(if(added) "Added to favorites" else "Removed from favorites")
+    }
+    private fun browseLibrary() {
+        if(shelf.items.isEmpty()) { settings(); return }
+        if(picker!=null) return
+        picker=LibraryDialog(this,shelf.items,catalog,shelf.index,favorites,recent,::toggleFavorite) { i ->
+            shelf.showTab(2)
+            shelf.select(i)
+        }.apply { setOnDismissListener { picker=null }; show() }
+    }
     private val worker=Executors.newSingleThreadExecutor()
     private var generation=0
     private fun toast(s:String) = Toast.makeText(this,s,Toast.LENGTH_LONG).show()
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
         shelf.settings=::settings
+        val history=runCatching { JSONArray(prefs.getString("recent","[]")) }.getOrNull() ?: JSONArray()
+        recent=List(history.length()) { history.optString(it) }
+        shelf.browse=::browseLibrary
+        shelf.favorite={ toggleFavorite(shelf.index) }
+        shelf.showFanart=prefs.getBoolean("fanart",false)
+        shelf.systemStep={ dir ->
+            if(shelf.tab==0) shelf.showTab(1)
+            val next=catalog.systemStep(shelf.index,dir)
+            if(next!=shelf.index) shelf.move(next-shelf.index)
+        }
         shelf.activate={ shelf.items.getOrNull(shelf.index)?.let { launch(it) } ?: settings() }
         shelf.jump={ i ->
             shelf.index=i
             val game=shelf.items[i]
+            shelf.starred=game.id in favorites
+            shelf.systemRange=catalog.range(i)
+            shelf.syncStats()
             CompanionActivity.current=game
             prefs.edit().putString("last",game.uri.toString()).apply()
             shelf.invalidate()
@@ -83,23 +134,39 @@ class ShelfActivity:Panel() {
         reload()
         if(prefs.getBoolean("dual",false)) shelf.post { companionScreen() }
     }
-    override fun onDestroy() { updater.close(); worker.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() { picker?.dismiss(); updater.close(); worker.shutdownNow(); super.onDestroy() }
     private fun reload() {
         val root=prefs.getString("roms",null) ?: return
         val media=prefs.getString("media",null)
         val token=++generation
-        shelf.reveal(false)
+        shelf.reset()
+        Pictures.refresh()
+        catalog=GameIndex(emptyList())
         shelf.items=emptyList(); shelf.message="Reading library…"; shelf.invalidate()
         worker.execute {
+            var missingArtwork=false
             val result=runCatching { scan(Uri.parse(root),media?.let(Uri::parse)) }
+                .recoverCatching { error ->
+                    if(media==null) throw error
+                    scan(Uri.parse(root),null).also { missingArtwork=true }
+                }
+            val prepared=GameIndex(result.getOrDefault(emptyList()).map { IndexedGame(it.id,it.system,it.file) })
             runOnUiThread {
                 if(isDestroyed || token!=generation) return@runOnUiThread
+                catalog=prepared
+                shelf.starts=prepared.starts
+                shelf.homeGames=homeOrder(shelf.items.map { it.id },recent)
+                if(shelf.homeGames.isEmpty()) shelf.showTab(0)
+                if(missingArtwork) toast("Artwork unavailable. Reconnect downloaded_media in Settings.")
                 shelf.items=result.getOrDefault(emptyList())
                 if(shelf.items.isEmpty()) {
                     CompanionActivity.current=null
                     shelf.message=if(result.isFailure) "Check folder access in settings" else "No games found in system folders"
                     shelf.invalidate()
-                } else shelf.jump(shelf.items.indexOfFirst { it.uri.toString()==prefs.getString("last",null) }.coerceAtLeast(0))
+                } else {
+                    val saved=shelf.items.indexOfFirst { it.id==prefs.getString("last",null) }.coerceAtLeast(0)
+                    shelf.jump(if(shelf.tab==0) shelf.homeGames.firstOrNull() ?: saved else saved)
+                }
             }
         }
     }
@@ -109,10 +176,18 @@ class ShelfActivity:Panel() {
         val options=mutableListOf("Choose ROMs parent folder","Choose ES-DE downloaded_media","Rescan library",
             if(dual) "Turn off companion" else "Start second-screen companion","Disconnect artwork folder")
         if(g!=null) { options.add("Emulator for "+g.system.uppercase()); options.add("Emulator for this game") }
+        val backgroundIndex=options.size
+        options.add(if(shelf.showFanart) "Always show the ’90s bedroom" else "Use game fan art when available")
         val updateIndex=options.size
         options.add("Check for updates")
         AlertDialog.Builder(this).setTitle("FITA  /  v"+updater.version).setItems(options.toTypedArray()) { _,i ->
             when(i) {
+                backgroundIndex -> {
+                    shelf.showFanart=!shelf.showFanart
+                    prefs.edit().putBoolean("fanart",shelf.showFanart).apply()
+                    shelf.invalidate()
+                    CompanionActivity.listener?.invoke(g)
+                }
                 updateIndex -> updater.check(true)
                 0,1 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),100+i)
                 2 -> reload()
@@ -170,6 +245,13 @@ class ShelfActivity:Panel() {
         } else Intent(Intent.ACTION_VIEW,g.uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         try {
             startActivity(intent,ActivityOptions.makeBasic().setLaunchDisplayId(windowManager.defaultDisplay.displayId).toBundle())
+            recent=rememberLaunch(recent,g.id)
+            val key="launches:"+g.id
+            prefs.edit().putString("recent",JSONArray(recent).toString())
+                .putInt(key,prefs.getInt(key,0)+1).putLong("date:"+g.id,System.currentTimeMillis()).apply()
+            shelf.homeGames=homeOrder(shelf.items.map { it.id },recent)
+            shelf.syncStats()
+            CompanionActivity.listener?.invoke(g)
         } catch(_:RuntimeException) { toast("No compatible emulator opened. Change emulator in settings.") }
     }
 }

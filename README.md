@@ -32,6 +32,32 @@ Open this directory in Android Studio with JDK 17, SDK 35 and Gradle 8.9, or run
 4. Select an emulator on first launch. Start also offers per-system and per-game choices. The Android picker relies on apps accepting ACTION_VIEW with a content URI. Standalone emulators that require custom intents still need dedicated adapters.
 5. Enable the companion from Start on a dual-screen handheld. Tap the companion to cycle media. Android must allow secondary activities. Another app taking over that display can still cover the companion.
 
+## Home, Systems and Library
+
+FITA opens in a Brazilian ’90s bedroom. When a screenshot is available, Home shows it on the CRT. To switch to game-specific backgrounds, open Start and choose **Use game fan art when available**. This reads the ES-DE fanart and marquees folders alongside covers, physicalmedia and screenshots. A missing background falls back to the room.
+
+Tap the header tabs or use Up, Down or Select to change views. Home lists recently launched games, or a first selection from your library. Choose a cover with Left or Right, then press A to launch. In Systems, select a console and press A to open its shelf. From Library, press A to open a case, then A to play or B to close.
+
+The companion tabs are Media, Guide and Stats. To open a PDF with an Android PDF reader, put a matching file in the system's manuals directory under downloaded_media. For example, gba/Orbit.gba uses gba/manuals/Orbit.pdf. Press X inside a case or open the Guide tab on the companion. Stats records launch requests and the last launch date, not time spent playing.
+
+## Finding games
+
+| Control | On the shelf | In the library |
+| --- | --- | --- |
+| X | Open the library grid | |
+| D-pad | Browse games | Move between covers and controls |
+| A | Open the case, then launch | Select a game and return to its case on the shelf |
+| B | Close the case | Return without changing games |
+| Y | Toggle a favorite | Toggle the highlighted favorite |
+| L1 / R1 | Previous or next system | |
+| Start | Settings and update checks | |
+
+Tap **Library** or the center of the top bar for touch browsing. Hold a cover in the grid to add or remove a favorite. Choose **Systems** to narrow the results. Search matches filenames and systems, so you can include a region or search for a title without accents. **Clear** clears both the search and the system filter.
+
+**Recent** lists the last 30 distinct games sent to an emulator or the Android app picker. It cannot tell whether a game subsequently loaded. Favorites and history stay on this device. Changing your ROM folder can change the file identifiers used by both lists.
+
+The lower screen remembers its last view. When a physical media image is missing, FITA can use your cover to illustrate a cartridge or disc. If your media folder becomes unavailable, the library can still open with placeholder art. Reconnect downloaded_media in Settings to restore artwork.
+
 ## RetroArch
 
 Install the core matching the system in Catalog.kt first and grant RetroArch access to the ROM folder. The two direct choices use standard RetroArch or AArch64 package names and default paths on the primary Android user. Custom paths and cloud providers are not supported. The frontend does not alter saves or emulator settings.

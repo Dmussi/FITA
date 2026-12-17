@@ -6,9 +6,11 @@ import android.net.Uri
 import android.provider.DocumentsContract as Docs
 import android.util.LruCache
 import java.util.concurrent.Executors
+import java.lang.ref.WeakReference
 
-data class Entry(val system:String, val file:String, val uri:Uri, val path:String?, val label:Uri?, val cover:Uri?, val shot:Uri?) {
+data class Entry(val system:String, val file:String, val uri:Uri, val path:String?, val label:Uri?, val cover:Uri?, val shot:Uri?, val fan:Uri?, val logo:Uri?, val manual:Uri?) {
     val title = displayTitle(file)
+    val id = uri.toString()
 }
 private data class Node(val name:String, val id:String, val folder:Boolean)
 private fun Uri.document(id:String) = Docs.buildDocumentUriUsingTree(this,id)
@@ -28,48 +30,76 @@ fun Context.scan(root:Uri, media:Uri?):List<Entry> {
         val sys = dir.name.lowercase()
         if (sys !in systems) continue
         val folders = art[sys]?.let { children(media!!,it.id).filter { f -> f.folder }.associateBy { f -> f.name } }.orEmpty()
-        fun images(type:String):Map<String,Uri> {
+        fun images(type:String,extensions:Set<String> = setOf("jpg","jpeg","png","webp")):Map<String,Uri> {
             val id = folders[type]?.id ?: return emptyMap()
-            return children(media!!,id).filter { !it.folder && it.name.substringAfterLast('.').lowercase() in setOf("jpg","jpeg","png","webp") }
+            return children(media!!,id).filter { !it.folder && it.name.substringAfterLast('.').lowercase() in extensions }
                 .associate { key(it.name) to media.document(it.id) }
         }
         val labels = images("physicalmedia")
         val covers = images("covers")
         val shots = images("screenshots")
+        val fans = images("fanart")
+        val logos = images("marquees")
+        val manuals = images("manuals",setOf("pdf"))
         for (f in children(root,dir.id)) {
             if (f.folder || !accepts(sys,f.name)) continue
             val k = key(f.name)
             val path = if(root.authority=="com.android.externalstorage.documents") storagePath(f.id) else null
-            games.add(Entry(sys,f.name,root.document(f.id),path,labels[k],covers[k],shots[k]))
+            games.add(Entry(sys,f.name,root.document(f.id),path,labels[k],covers[k],shots[k],fans[k],logos[k],manuals[k]))
         }
     }
     return games.sortedWith(compareBy({it.system},{it.title.lowercase()}))
 }
 
 object Pictures {
+    private val covers = Decoder(768,24)
+    private val thumbnails = Decoder(240,12)
+    fun get(view:android.view.View,uri:Uri?,small:Boolean=false):Bitmap? =
+        (if(small) thumbnails else covers).get(view,uri)
+    fun refresh() {
+        covers.reset()
+        thumbnails.reset()
+    }
+}
+
+private class Decoder(private val limit:Int,megabytes:Int) {
     private val pool = Executors.newFixedThreadPool(2)
-    private val cache = object:LruCache<Uri,Bitmap>(24*1024*1024) {
+    private val cache = object:LruCache<Uri,Bitmap>(megabytes*1024*1024) {
         override fun sizeOf(key:Uri,value:Bitmap) = value.allocationByteCount
     }
-    private val pending = mutableMapOf<Uri,MutableList<android.view.View>>()
+    private val pending = mutableMapOf<Uri,MutableList<WeakReference<android.view.View>>>()
     private val failed = mutableSetOf<Uri>()
+    private val main=android.os.Handler(android.os.Looper.getMainLooper())
+    @Volatile private var generation=0
+    fun reset() {
+        generation++
+        pending.clear()
+        cache.evictAll()
+        failed.clear()
+    }
     fun get(view:android.view.View,uri:Uri?):Bitmap? {
         if(uri==null || uri in failed) return null
         cache.get(uri)?.let { return it }
-        pending[uri]?.let { if(view !in it) it.add(view); return null }
-        pending[uri] = mutableListOf(view)
+        pending[uri]?.let { list ->
+            if(list.none { it.get()===view }) list.add(WeakReference(view))
+            return null
+        }
+        val token=generation
+        pending[uri] = mutableListOf(WeakReference(view))
         val resolver = view.context.contentResolver
         pool.execute {
+            if(token!=generation) return@execute
             val bmp = runCatching {
                 ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver,uri)) { d,info,_ ->
                     d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                     val edge = maxOf(info.size.width,info.size.height)
-                    d.setTargetSampleSize(maxOf(1,(edge+767)/768))
+                    d.setTargetSampleSize(maxOf(1,(edge+limit-1)/limit))
                 }
             }.getOrNull()
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
+            main.post {
+                if(token!=generation) return@post
                 if(bmp!=null) cache.put(uri,bmp) else failed.add(uri)
-                pending.remove(uri)?.forEach { it.invalidate() }
+                pending.remove(uri)?.forEach { it.get()?.invalidate() }
             }
         }
         return null
