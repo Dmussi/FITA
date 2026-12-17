@@ -27,25 +27,24 @@ private fun Entry.artId()=MessageDigest.getInstance("SHA-256").digest(id.toByteA
     .joinToString("") { (it.toInt() and 255).toString(16).padStart(2,'0') }
 
 fun Entry.withDownloads(root:File,files:Set<String>):Entry {
-    if(cover!=null && shot!=null) return this
+    if(cover!=null && shot!=null && label!=null) return this
     val prefix=artId()
     fun local(type:String)=("$prefix-$type.png").takeIf { it in files }?.let { Uri.fromFile(File(root,"art/$it")) }
-    return copy(cover=cover ?: local("Boxarts"),shot=shot ?: local("Snaps"))
+    return copy(cover=cover ?: local("Boxarts"),shot=shot ?: local("Snaps"),label=label ?: local("Media"))
 }
 
-private fun fetchArt(repo:String,type:String,file:String,target:File,stop:AtomicBoolean):Boolean {
+private fun fetchArt(urls:List<String>,target:File,stop:AtomicBoolean):Boolean {
     if(target.isFile) return false
-    for(name in artNames(file)) {
+    for(url in urls) {
         if(stop.get()) return false
         Thread.sleep(250)
-        val url="https://raw.githubusercontent.com/libretro-thumbnails/$repo/master/Named_$type/${Uri.encode(name)}.png"
         val connection=URL(url).openConnection() as HttpURLConnection
         val temp=File(target.path+".part")
         try {
             connection.connectTimeout=7000
             connection.readTimeout=10000
             connection.instanceFollowRedirects=false
-            connection.setRequestProperty("User-Agent","FITA/0.8.3")
+            connection.setRequestProperty("User-Agent","FITA/0.8.4")
             if(connection.responseCode==404) continue
             check(connection.responseCode==200)
             connection.inputStream.use { input ->
@@ -64,7 +63,7 @@ private fun fetchArt(repo:String,type:String,file:String,target:File,stop:Atomic
             }
             val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
             BitmapFactory.decodeFile(temp.path,bounds)
-            check(bounds.outMimeType=="image/png" && bounds.outWidth in 1..8192 && bounds.outHeight in 1..8192)
+            check(bounds.outMimeType in listOf("image/png","image/jpeg","image/webp") && bounds.outWidth in 1..8192 && bounds.outHeight in 1..8192)
             check(temp.renameTo(target))
             return true
         } finally {
@@ -76,29 +75,38 @@ private fun fetchArt(repo:String,type:String,file:String,target:File,stop:Atomic
 }
 
 private val scraping=AtomicBoolean()
-fun Activity.scrapeMenu(games:List<Entry>,selected:Entry?,refresh:()->Unit) {
+fun Activity.scrapeScope(games:List<Entry>,selected:Entry?,provider:Provider,refresh:()->Unit) {
+    val supported=if(provider.name==LR) artRepos.keys else screenIds.keys
     val groups=mutableListOf<Pair<String,List<Entry>>>()
-    if(selected!=null && selected.system in artRepos) {
+    if(selected!=null && selected.system in supported) {
         groups.add("This game" to listOf(selected))
         groups.add(systems.getValue(selected.system).name to games.filter { it.system==selected.system })
     }
-    groups.add("All supported systems" to games.filter { it.system in artRepos })
+    groups.add("All supported systems" to games.filter { it.system in supported })
     AlertDialog.Builder(this).setTitle("Download missing artwork")
         .setItems(groups.map { it.first }.toTypedArray()) { _,index ->
-            val queue=groups[index].second.filter { it.cover==null || it.shot==null }
+            val queue=groups[index].second.filter { it.cover==null || it.shot==null || (provider.name==SS && it.label==null) }
             if(queue.isEmpty()) {
-                AlertDialog.Builder(this).setMessage("No missing covers or screenshots for supported games. Switch is not in this archive.")
+                AlertDialog.Builder(this).setMessage("No missing artwork for supported games."+if(provider.name==LR) " Libretro excludes Switch." else "")
                     .setPositiveButton("OK",null).show()
                 return@setItems
             }
-            AlertDialog.Builder(this).setTitle("Libretro Thumbnails")
-                .setMessage("Check ${queue.size} games for missing covers and screenshots? FITA requests game names from GitHub and saves matches privately on this device. Existing art is kept. Switch is unavailable. Keep FITA open.")
+            val custom=if(queue.size==1 && provider.name!=LR) android.widget.EditText(this).apply {
+                setSingleLine()
+                setText(searchTitle(queue.first().file))
+                hint="Game title"
+            } else null
+            AlertDialog.Builder(this).setTitle(provider.name)
+                .apply { if(custom!=null) setView(custom) }
+                .setMessage("Check ${queue.size} games for missing artwork? Existing art is kept. Keep FITA open. "+
+                    if(provider.name==LR) "Game names go to GitHub. Switch is excluded."
+                    else "Titles go to ${provider.name} and use your API allowance. Only matching titles are downloaded.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Download") { _,_ ->
-                    downloadArt(queue,refresh)
+                    downloadArt(queue,provider,custom?.text?.toString()?.trim(),refresh)
                 }.show()
         }.show()
 }
-private fun Activity.downloadArt(queue:List<Entry>,refresh:()->Unit) {
+private fun Activity.downloadArt(queue:List<Entry>,provider:Provider,custom:String?,refresh:()->Unit) {
     if(!scraping.compareAndSet(false,true)) return
     val stop=AtomicBoolean()
     val dialog=AlertDialog.Builder(this).setTitle("Downloading artwork").setMessage("Connecting…")
@@ -115,12 +123,19 @@ private fun Activity.downloadArt(queue:List<Entry>,refresh:()->Unit) {
                 if(stop.get() || isDestroyed || isFinishing) break
                 val message="${checked+1} / ${queue.size}    ·    $count images saved\n${g.title}"
                 runOnUiThread { if(dialog.isShowing) dialog.setMessage(message) }
-                for((type,existing) in listOf("Boxarts" to g.cover,"Snaps" to g.shot)) {
-                    if(existing==null && fetchArt(artRepos.getValue(g.system),type,g.file,File(dir,"${g.artId()}-$type.png"),stop)) count++
+                val links=provider.links(g,custom ?: searchTitle(g.file))
+                for((type,existing) in listOf("Boxarts" to g.cover,"Snaps" to g.shot,"Media" to g.label)) {
+                    if(existing!=null || stop.get()) continue
+                    val urls=if(provider.name==LR && type!="Media") artNames(g.file).map { name ->
+                        "https://raw.githubusercontent.com/libretro-thumbnails/${artRepos.getValue(g.system)}/master/Named_$type/${Uri.encode(name)}.png"
+                    } else listOfNotNull(links[type])
+                    if(fetchArt(urls,File(dir,"${g.artId()}-$type.png"),stop)) count++
                 }
                 if(!stop.get()) checked++
             }
             if(stop.get()) status="Stopped"
+        } catch(e:ProviderError) {
+            status=e.reason
         } catch(_:Exception) {
             status="Interrupted. Check your connection or storage and try again."
         } finally {

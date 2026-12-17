@@ -4,6 +4,16 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class CatalogTest {
+    @Test fun providerMatches() {
+        assertEquals(systems.keys,screenIds.keys)
+        assertEquals(systems.keys,aliases.keys)
+        assertEquals(225,screenIds["switch"])
+        assertTrue(platformMatch("switch","Nintendo Switch"))
+        assertFalse(platformMatch("gb","Nintendo Game Boy Advance"))
+        assertEquals("Adventure",searchTitle("Adventure (USA) [v0].nup"))
+        assertEquals(matchKey("Zelda, The"),matchKey("The Zelda"))
+        assertNotEquals(matchKey("Adventure"),matchKey("Adventure 2"))
+    }
     @Test fun peanutsAndMediaMatching() {
         assertTrue(accepts(systemFolder("Peanuts Native"),"Game.NUP"))
         assertTrue(isNativeSwitch("switch","Game.NUP"))

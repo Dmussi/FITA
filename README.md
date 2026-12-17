@@ -104,6 +104,10 @@ Check physical button mapping, case perspective, art alignment, ROM launches, di
 
 ## Optional artwork downloads
 
-Start → Library & folders → Download missing artwork. Choose a game, the selected system or all supported systems. FITA checks [Libretro Thumbnails](https://github.com/libretro-thumbnails) on GitHub for missing box art and screenshots. No API key is required. Requests include the platform and filename stem. ROM contents and directory paths stay local. Switch is excluded. Region-tagged names are matched directly. Untagged names also try USA and World.
+Choose Start > Library & folders > Download missing artwork. Select a source, then one game, one system or all supported games. Keep FITA open. Stop retains completed files. Existing local artwork takes priority.
 
-Keep FITA open during downloads. Stop retains completed images. Run again to resume. Files are stored privately in FITA and removed when you clear app data or uninstall. Local ES-DE media takes priority.
+- [Libretro](https://github.com/libretro-thumbnails) needs no key. It checks covers and screenshots by filename and excludes Switch.
+- [ScreenScraper](https://www.screenscraper.fr/webapi2.php) uses a developer ID, developer password and registered software name. Personal credentials are optional and do not replace developer access. Searches include Switch and can return a cover, screenshot and physical media scan.
+- [TheGamesDB](https://api.thegamesdb.net/) needs your API key. Searches include Switch and can return a front cover and screenshot. A batch requests a platform list, a search per game and an image list per match.
+
+The two account-based providers use your quota. Start with one game and edit its title if necessary. FITA sends the title and platform to your chosen service over HTTPS. Game files and paths stay on the device. Credentials are encrypted using Android Keystore. Use Manage credentials to change or forget them. Clearing app data or uninstalling removes credentials and downloaded artwork.
