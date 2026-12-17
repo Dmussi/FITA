@@ -1,0 +1,34 @@
+name: Verify Switch artwork
+on:
+  push:
+    branches: [checks/switch-art-088]
+permissions: {}
+jobs:
+  artwork:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check TheGamesDB allowance
+        env:
+          KEY: ${{ secrets.THEGAMESDB_API_KEY }}
+        run: |
+          set -eu
+          test -n "$KEY"
+          curl -fsS -G https://api.thegamesdb.net/v1/API/Limit --data-urlencode "apikey=$KEY" | jq -e '.remaining_monthly_allowance > 0' >/dev/null
+      - name: Search one Switch title
+        env:
+          KEY: ${{ secrets.THEGAMESDB_API_KEY }}
+        run: |
+          set -eu
+          curl -fsS -G https://api.thegamesdb.net/v1.1/Games/ByGameName --data-urlencode "apikey=$KEY" --data-urlencode "name=Super Mario Odyssey" --data-urlencode "filter[platform]=4971" --data-urlencode "fields=platform" --data-urlencode "include=boxart" -o response.json
+          jq -e '.data.games[] | select((.platform|tonumber)==4971 and .game_title=="Super Mario Odyssey")' response.json >/dev/null
+      - name: Verify front cover match
+        run: |
+          jq -er '(.data.games | map(select((.platform|tonumber)==4971 and .game_title=="Super Mario Odyssey"))[0].id | tostring) as $id | .include.boxart.data[$id][] | select(.side=="front" and .type=="boxart") | .filename' response.json > covers.txt
+      - name: Download and check image
+        run: |
+          set -eu
+          path=$(head -1 covers.txt)
+          [[ "$path" =~ ^boxart/front/[a-zA-Z0-9._-]+$ ]]
+          curl -fsS "https://cdn.thegamesdb.net/images/large/$path" -o cover
+          file --mime-type -b cover | grep -E '^image/(jpeg|png|webp)$'
