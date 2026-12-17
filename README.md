@@ -30,7 +30,7 @@ Open this directory in Android Studio with JDK 17, SDK 35 and Gradle 8.9, or run
 2. Press Start and select the ES-DE downloaded_media directory. Match the ROM filename without its extension under each system's covers, physicalmedia and screenshots folders. For example, gba/Orbit.gba pairs with gba/covers/Orbit.png. Missing art uses title-based placeholders.
 3. Browse with left and right or swipe. L1 and R1 change systems. A opens the box, then A launches. B or a tap on the inside lid closes it.
 4. Select an emulator on first launch. Start also offers per-system and per-game choices. The Android picker relies on apps accepting ACTION_VIEW with a content URI. Standalone emulators that require custom intents still need dedicated adapters.
-5. Enable the companion from Start on a dual-screen handheld. Tap the companion to cycle media. Android must allow secondary activities. Another app taking over that display can still cover the companion.
+5. On a dual-screen handheld the companion opens automatically when FITA finds an active public second display. Press Start and select **Automatic companion** to switch it off or back on. FITA remembers your choice. Tap the companion to cycle media. Android must allow secondary activities. Another app taking over that display can still cover the companion.
 
 ## Home, Systems and Library
 

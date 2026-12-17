@@ -29,6 +29,7 @@ open class Panel:Activity() {
         }
     }
     override fun onKeyDown(code:Int,e:KeyEvent):Boolean {
+        if(shelf.launching && code!=KeyEvent.KEYCODE_BUTTON_B && code!=KeyEvent.KEYCODE_BACK) return true
         when(code) {
             KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN,KeyEvent.KEYCODE_BUTTON_SELECT ->
                 if(e.repeatCount==0) shelf.changeTab(if(code==KeyEvent.KEYCODE_DPAD_UP) -1 else 1)
@@ -57,6 +58,8 @@ class CompanionActivity:Panel() {
         shelf.pageChanged={ prefs.edit().putInt("companionPage",it).apply() }
     }
     companion object {
+        var visibleDisplay:Int?=null
+            private set
         var listener:((Entry?)->Unit)?=null
         var current:Entry?=null
             set(value) { field=value; listener?.invoke(value) }
@@ -67,20 +70,56 @@ class CompanionActivity:Panel() {
         shelf.syncStats()
         shelf.invalidate()
     }
-    override fun onStart() { super.onStart(); listener=update; update(current) }
-    override fun onStop() { if(listener===update) listener=null; super.onStop() }
+    override fun onStart() {
+        super.onStart()
+        val id=windowManager.defaultDisplay.displayId
+        if(id==intent.getIntExtra("primary",-1)) { finish(); return }
+        visibleDisplay=id
+        listener=update
+        update(current)
+    }
+    override fun onStop() {
+        if(listener===update) { listener=null; visibleDisplay=null }
+        super.onStop()
+    }
 }
 
 class ShelfActivity:Panel() {
     private val updater by lazy { Updates(this) }
+    private val displays by lazy { getSystemService(DisplayManager::class.java) }
+    private var attempted:Int?=null
+    private var foreground=false
+    private val checkDisplay=Runnable {
+        if(foreground && !isFinishing && prefs.getBoolean("dual",true)) companionScreen()
+    }
+    private val displayListener=object:DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id:Int) = schedule()
+        override fun onDisplayChanged(id:Int) = schedule()
+        override fun onDisplayRemoved(id:Int) {
+            if(id==attempted) attempted=null
+            schedule()
+        }
+        private fun schedule() {
+            shelf.removeCallbacks(checkDisplay)
+            shelf.postDelayed(checkDisplay,180)
+        }
+    }
     override fun onResume() {
         super.onResume()
+        foreground=true
+        displays.registerDisplayListener(displayListener,null)
+        shelf.post(checkDisplay)
         updater.resume()
     }
     override fun onPause() {
+        foreground=false
+        displays.unregisterDisplayListener(displayListener)
+        shelf.removeCallbacks(checkDisplay)
+        shelf.cancelLaunch()
         updater.pause()
         super.onPause()
     }
+    override fun onStop() { attempted=null; super.onStop() }
     private val prefs by lazy { getSharedPreferences("shelf",MODE_PRIVATE) }
     private val favorites by lazy { prefs.getStringSet("favorites",emptySet()).orEmpty().toMutableSet() }
     private var recent=listOf<String>()
@@ -132,7 +171,6 @@ class ShelfActivity:Panel() {
             shelf.invalidate()
         }
         reload()
-        if(prefs.getBoolean("dual",false)) shelf.post { companionScreen() }
     }
     override fun onDestroy() { picker?.dismiss(); updater.close(); worker.shutdownNow(); super.onDestroy() }
     private fun reload() {
@@ -171,17 +209,27 @@ class ShelfActivity:Panel() {
         }
     }
     private fun settings() {
-        val dual=prefs.getBoolean("dual",false)
+        val dual=prefs.getBoolean("dual",true)
         val g=shelf.items.getOrNull(shelf.index)
         val options=mutableListOf("Choose ROMs parent folder","Choose ES-DE downloaded_media","Rescan library",
-            if(dual) "Turn off companion" else "Start second-screen companion","Disconnect artwork folder")
+            if(dual) "Automatic companion · On" else "Automatic companion · Off","Disconnect artwork folder")
         if(g!=null) { options.add("Emulator for "+g.system.uppercase()); options.add("Emulator for this game") }
         val backgroundIndex=options.size
         options.add(if(shelf.showFanart) "Always show the ’90s bedroom" else "Use game fan art when available")
+        val sounds=options.size
+        options.add("Case sounds · "+if(prefs.getBoolean("caseSounds",true)) "On" else "Off")
+        val haptics=options.size
+        options.add("Touch feedback · "+if(prefs.getBoolean("haptics",true)) "On" else "Off")
         val updateIndex=options.size
         options.add("Check for updates")
         AlertDialog.Builder(this).setTitle("FITA  /  v"+updater.version).setItems(options.toTypedArray()) { _,i ->
             when(i) {
+                sounds,haptics -> {
+                    val key=if(i==sounds) "caseSounds" else "haptics"
+                    val enabled=!prefs.getBoolean(key,true)
+                    prefs.edit().putBoolean(key,enabled).apply()
+                    toast(if(enabled) "Enabled" else "Disabled")
+                }
                 backgroundIndex -> {
                     shelf.showFanart=!shelf.showFanart
                     prefs.edit().putBoolean("fanart",shelf.showFanart).apply()
@@ -192,11 +240,15 @@ class ShelfActivity:Panel() {
                 0,1 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),100+i)
                 2 -> reload()
                 3 -> if(dual) {
+                    attempted=null
                     prefs.edit().putBoolean("dual",false).apply()
                     getSystemService(ActivityManager::class.java).appTasks.filter {
                         it.taskInfo.baseIntent.component?.className==CompanionActivity::class.java.name
                     }.forEach { it.finishAndRemoveTask() }
-                } else companionScreen()
+                } else {
+                    prefs.edit().putBoolean("dual",true).apply()
+                    companionScreen(true)
+                }
                 4 -> { prefs.edit().remove("media").apply(); reload() }
                 else -> choose(g!!,if(i==5) g.system else g.uri.toString(),false)
             }
@@ -212,18 +264,24 @@ class ShelfActivity:Panel() {
             reload()
         } catch(_:SecurityException) { toast("Choose a folder that allows persistent read access") }
     }
-    private fun companionScreen() {
-        val other=getSystemService(DisplayManager::class.java).displays.firstOrNull {
-            it.displayId!=windowManager.defaultDisplay.displayId && it.state!=Display.STATE_OFF && it.flags and Display.FLAG_PRIVATE==0
+    private fun companionScreen(manual:Boolean=false) {
+        val primary=windowManager.defaultDisplay.displayId
+        val other=displays.displays.firstOrNull {
+            it.displayId!=primary && it.isValid && it.state==Display.STATE_ON && it.flags and Display.FLAG_PRIVATE==0
         }
         if(other==null || !packageManager.hasSystemFeature("android.software.activities_on_secondary_displays")) {
-            toast("No available second display"); return
+            attempted=null
+            if(manual) toast("Companion enabled. Waiting for a second display.")
+            return
         }
+        if(CompanionActivity.visibleDisplay==other.displayId) { attempted=null; return }
+        if(!manual && attempted==other.displayId) return
+        attempted=other.displayId
         try {
-            startActivity(Intent(this,CompanionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            startActivity(Intent(this,CompanionActivity::class.java).putExtra("primary",primary)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 ActivityOptions.makeBasic().setLaunchDisplayId(other.displayId).toBundle())
-            prefs.edit().putBoolean("dual",true).apply()
-        } catch(_:RuntimeException) { toast("Android refused the second display") }
+        } catch(_:RuntimeException) { if(manual) toast("Android refused the second display") }
     }
     private fun choose(g:Entry,id:String,play:Boolean) {
         val choices=mutableListOf("Android app picker")

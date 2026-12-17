@@ -4,6 +4,76 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class CatalogTest {
+    @Test fun contactShadowFadesAsCartridgeClearsTheInsert() {
+        assertEquals(1f,contactStrength(0f),0f)
+        assertEquals(.25f,contactStrength(.175f),.001f)
+        assertEquals(0f,contactStrength(.35f),0f)
+        assertEquals(0f,contactStrength(1f),0f)
+    }
+    @Test fun landscapeInsertUsesTheFullWidthWithoutClipping() {
+        for(system in listOf("n64","snes","gba")) {
+            assertTrue(wideCartridge(system))
+            val x=212.5f
+            for(ratio in listOf(1.25f,1.38f,1.65f)) {
+                val y=x/ratio
+                val scale=fittedScale(x,y,housing(system),wideCartridge(system))
+                assertTrue(scale>1.4f*fittedScale(x,y,housing(system)))
+                assertTrue(scale*105<x-12 && scale*73<y-18)
+            }
+        }
+        assertFalse(wideCartridge("gb"))
+    }
+    @Test fun largerCartridgeFitsWithinFoldedEdges() {
+        for(x in listOf(95f,140f,179f,212f)) {
+            val y=179f
+            val scale=fittedScale(x,y,Housing.FOLDING_BOX)
+            val previous=minOf((x-12)/108,(y-14)/126)*.86f
+            assertTrue(scale>previous*1.17f)
+            assertTrue(105*scale<x-12)
+            assertTrue(116*scale<y-18)
+        }
+    }
+    @Test fun caseSettlesBeforeOpeningAndStaysCentered() {
+        for(paper in listOf(true,false)) {
+            assertEquals(0f,casePose(.2f,paper).opening,0f)
+            assertEquals(1f,casePose(.4f,paper).lift,0f)
+            assertEquals(CasePose(1f,1f,1f),casePose(1f,paper))
+            var previous=casePose(0f,paper)
+            for(i in 1..100) {
+                val pose=casePose(i/100f,paper)
+                assertTrue(pose.shift-previous.shift in 0f..0.03f)
+                assertTrue(pose.opening-previous.opening in 0f..0.021f)
+                if(paper) assertTrue(pose.shift<=pose.opening)
+                previous=pose
+            }
+        }
+    }
+    @Test fun hingedLidTurnsEdgeOnAndLandsFlat() {
+        assertEquals(1f,hingeProjection(0f).first,.001f)
+        assertEquals(0f,hingeProjection(.5f).first,.001f)
+        assertTrue(hingeProjection(.5f).second in 1f..1.14f)
+        assertEquals(-1f,hingeProjection(1f).first,.001f)
+        assertEquals(1f,hingeProjection(1f).second,.001f)
+    }
+    @Test fun packagingBySystem() {
+        for(id in listOf("gb","gbc","gba")) assertEquals(Housing.FOLDING_BOX,housing(id))
+        for(id in listOf("nds","3ds")) assertEquals(Housing.CARD_CASE,housing(id))
+        assertEquals(Housing.JEWEL_CASE,housing("psx"))
+        assertEquals(Housing.UMD_CASE,housing("psp"))
+    }
+    @Test fun mediaLeavesTrayAndCenters() {
+        for(kind in Housing.values()) {
+            val start=mediaLift(0f,kind)
+            assertEquals(0f,start.x,.001f)
+            assertEquals(0f,start.y,.001f)
+            assertEquals(1f,start.zoom,.001f)
+            assertTrue(mediaLift(.35f,kind).y < 0f)
+            val end=mediaLift(1f,kind)
+            assertEquals(-1f,end.x,.001f)
+            assertEquals(1.1f,end.zoom*kind.scale,.001f)
+            assertEquals(end,mediaLift(2f,kind))
+        }
+    }
     @Test fun homeSelection() {
         val ids=listOf("a","b","c","d","e","f")
         assertEquals(listOf(5,2),homeOrder(ids,listOf("gone","f","c","f")))

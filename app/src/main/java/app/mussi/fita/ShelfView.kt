@@ -64,7 +64,60 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         else showTab((((x-w/2)/step).roundToInt()+1).coerceIn(0,2))
     }
     var starred=false
+    private var sounds:android.media.SoundPool?=null
+    private var cues=emptyList<Int>()
+    private var lift=0f
+    private var launchAnimation:ValueAnimator?=null
+    val launching get()=launchAnimation!=null
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if(secondary) return
+        val pool=android.media.SoundPool.Builder().setMaxStreams(3).build()
+        sounds=pool
+        cues=listOf("latch","snap","slide").map { name ->
+            runCatching { context.assets.openFd("$name.wav").use { pool.load(it,1) } }.getOrDefault(0)
+        }
+    }
+    override fun onDetachedFromWindow() {
+        cancelLaunch()
+        sounds?.release()
+        sounds=null
+        super.onDetachedFromWindow()
+    }
+    private fun feedback(id:Int) {
+        if(prefs.getBoolean("haptics",true)) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        if(!prefs.getBoolean("caseSounds",true)) return
+        val pitch=housing(items.getOrNull(index)?.system ?: return).pitch
+        cues.getOrNull(id)?.takeIf { it>0 }?.let { sounds?.play(it,.48f,.48f,1,0,pitch) }
+    }
+    fun cancelLaunch() {
+        val pending=launchAnimation
+        launchAnimation=null
+        pending?.cancel()
+        lift=0f
+        invalidate()
+    }
+    private fun takeOut() {
+        if(launching) return
+        val selected=items.getOrNull(index) ?: return
+        feedback(2)
+        val animator=ValueAnimator.ofFloat(0f,1f)
+        launchAnimation=animator
+        animator.duration=400
+        animator.addUpdateListener { lift=it.animatedValue as Float; invalidate() }
+        animator.addListener(object:android.animation.AnimatorListenerAdapter(){
+            override fun onAnimationEnd(animation:android.animation.Animator) {
+                if(launchAnimation!==animation) return
+                launchAnimation=null
+                lift=0f
+                invalidate()
+                if(isAttachedToWindow && opened && items.getOrNull(index)===selected) activate()
+            }
+        })
+        animator.start()
+    }
     fun reset() {
+        cancelLaunch()
         slide?.cancel()
         animation?.cancel()
         opened=false
@@ -83,12 +136,28 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
     private var angle = 0f
     private var animation:android.animation.ValueAnimator? = null
     fun reveal(show:Boolean) {
+        cancelLaunch()
         animation?.cancel()
+        val slideOffset=offset
+        slide?.cancel()
         opened=show
         val target=if(show) 1f else 0f
+        val initial=angle
+        var sounded=false
         animation=android.animation.ValueAnimator.ofFloat(angle,target).apply {
-            duration=(520*abs(target-angle)).toLong()
-            addUpdateListener { angle=it.animatedValue as Float; invalidate() }
+            val sleeve=housing(items.getOrNull(index)?.system.orEmpty())==Housing.FOLDING_BOX
+            duration=((if(show && sleeve) 760 else if(show) 620 else 480)*abs(target-initial)).toLong()
+            interpolator=android.view.animation.LinearInterpolator()
+            addUpdateListener {
+                angle=it.animatedValue as Float
+                val remaining=(1f-it.animatedFraction*5f).coerceAtLeast(0f)
+                offset=slideOffset*remaining*remaining
+                if(!sounded && (if(show) angle>=.24f else angle<=.26f)) {
+                    sounded=true
+                    feedback(if(show) 0 else 1)
+                }
+                invalidate()
+            }
             start()
         }
     }
@@ -109,6 +178,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         if(items.isEmpty()) return
         if(tab!=2) { tabStep(by); return }
         if(opened) { reveal(false); return }
+        if(angle>0f) return
         val next = (index+by).coerceIn(0,items.lastIndex)
         if(next==index) return
         slide?.cancel()
@@ -123,6 +193,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         invalidate()
     }
     override fun onTouchEvent(e:MotionEvent):Boolean {
+        if(launching) return true
         when(e.actionMasked) {
             MotionEvent.ACTION_DOWN -> start=e.x
             MotionEvent.ACTION_UP -> {
@@ -162,7 +233,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
             tab==0 -> activate()
             tab==1 -> showTab(2)
             !opened -> reveal(true)
-            angle==1f -> activate()
+            angle==1f -> takeOut()
         }
         return true
     }
@@ -175,16 +246,19 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         ink.color=color
         drawRoundRect(rect,r,r,ink)
     }
-    private fun Canvas.art(b:Bitmap,area:RectF) {
+    private fun artBounds(b:Bitmap,area:RectF):RectF {
         val scale=min(area.width()/b.width,area.height()/b.height)
         val x=b.width*scale/2; val y=b.height*scale/2
+        return RectF(area.centerX()-x,area.centerY()-y,area.centerX()+x,area.centerY()+y)
+    }
+    private fun Canvas.art(b:Bitmap,area:RectF) {
         ink.color=white
-        drawBitmap(b,null,RectF(area.centerX()-x,area.centerY()-y,area.centerX()+x,area.centerY()+y),ink)
+        drawBitmap(b,null,artBounds(b,area),ink)
     }
     // Draw a shell only when the library has no scan of the physical media.
     private fun Canvas.cart(g:Entry) {
         val compact=g.system=="nds" || g.system=="3ds"
-        val wide=g.system in setOf("gba","snes","n64")
+        val wide=wideCartridge(g.system)
         val x=if(compact) 71f else 96f
         val y=when { wide -> 62f; compact -> 78f; else -> 108f }
         val graphite=g.system in setOf("gba","nds","gbc")
@@ -226,9 +300,40 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         box(RectF(-20f,y-10,20f,y-7),1.5f,0x55000000)
         restore()
     }
-    private fun Canvas.media(g:Entry) {
+    private fun mediaBounds(wide:Boolean)=if(wide) RectF(-93f,-65f,93f,65f) else RectF(-88f,-106f,88f,106f)
+    private val contactPaint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter=PorterDuffColorFilter(0xff170f0a.toInt(),PorterDuff.Mode.SRC_IN)
+    }
+    private fun Canvas.contactShadow(g:Entry,wide:Boolean) {
+        val strength=contactStrength(lift)
+        if(strength<=0f) return
+        val scan=Pictures.get(this@ShelfView,g.label)
+        val compact=g.system=="nds" || g.system=="3ds"
+        val rect=when {
+            scan!=null -> artBounds(scan,mediaBounds(wide))
+            compact -> RectF(-71f,-78f,71f,83f)
+            wide -> RectF(-96f,-62f,96f,67f)
+            else -> RectF(-96f,-108f,96f,113f)
+        }
+        // Trace the scan's alpha, concentrating the darkest band at the point of contact.
+        fun layer(dx:Float,dy:Float,alpha:Int) {
+            contactPaint.alpha=(alpha*strength).roundToInt()
+            save()
+            translate(dx,dy)
+            if(scan!=null) drawBitmap(scan,null,rect,contactPaint)
+            else drawRoundRect(rect,10f,10f,contactPaint)
+            restore()
+        }
+        layer(-1f,2f,30)
+        layer(3f,2f,40)
+        layer(1f,7f,25)
+        layer(1f,5f,50)
+        layer(1f,3f,80)
+        layer(0f,1.5f,68)
+    }
+    private fun Canvas.media(g:Entry,wideSlot:Boolean=false) {
         Pictures.get(this@ShelfView,g.label)?.let {
-            art(it,RectF(-88f,-106f,88f,106f))
+            art(it,mediaBounds(wideSlot))
             return
         }
         if(g.system!="psx" && g.system!="psp") {
@@ -310,42 +415,127 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         fade(RectF(-1f,-1f,1f,1f),RadialGradient(0f,0f,1f,0xba000000.toInt(),0,Shader.TileMode.CLAMP))
         restore()
     }
-    private fun Canvas.gameBox(g:Entry,b:Bitmap?,x:Float,y:Float,t:Float,side:Float) {
+    // Generate once in sleeve coordinates so the fibers stay put during movement.
+    private val kraft by lazy {
+        val random=kotlin.random.Random(1994)
+        val size=192
+        val tile=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)
+        val grain=IntArray(size*size) {
+            val n=random.nextInt(-40,33)
+            if(n<0) Color.argb(-n,43,41,38) else Color.argb(n,236,233,226)
+        }
+        tile.setPixels(grain,0,size,0,0,size,size)
+        val canvas=Canvas(tile)
+        val fiber=Paint(Paint.ANTI_ALIAS_FLAG)
+        repeat(1350) {
+            val x=random.nextFloat()*size
+            val y=random.nextFloat()*size
+            fiber.strokeWidth=.35f+random.nextFloat()*.8f
+            fiber.color=if(random.nextBoolean()) 0x50403d39 else 0x48e8e5dd
+            canvas.drawLine(x,y,x+random.nextFloat()*5f-2.5f,y+random.nextFloat()*3f,fiber)
+        }
+        BitmapShader(tile,Shader.TileMode.REPEAT,Shader.TileMode.REPEAT)
+    }
+    private fun Canvas.cardboard(r:RectF) {
+        box(r,0f,0xffa49d92.toInt())
+        fade(r,kraft)
+        val d=min(8f,min(r.width(),r.height())*.04f)
+        for(i in 0..3) {
+            val vertical=i%2==0
+            val w=if(vertical) r.height() else r.width()
+            save()
+            translate(if(i<2) r.left else r.right,if(i==0 || i==3) r.top else r.bottom)
+            rotate(90f-i*90f)
+            val crease=Path().apply {
+                moveTo(0f,0f); lineTo(w,0f); lineTo(w-d,-d); lineTo(d,-d); close()
+            }
+            clipPath(crease)
+            fade(RectF(0f,-d,w,0f),LinearGradient(0f,0f,0f,-d,
+                if(i==0 || i==3) 0x1636322f else 0x3036322f,0x5034302c,Shader.TileMode.CLAMP))
+            restore()
+        }
+    }
+    private fun Canvas.gameBox(g:Entry,b:Bitmap?,x:Float,y:Float,t:Float,side:Float,flap:Float=0f) {
         val face=RectF(-x,-y,x,y)
+        val kind=housing(g.system)
+        val paper=kind==Housing.FOLDING_BOX
+        val wide=wideCartridge(g.system)
         val dark=0xff181925.toInt()
         val edge=10f*side
-        box(RectF(-x+edge,-y+2,x+edge,y+4),5f,0xff090a13.toInt())
-        box(RectF(-x+edge,-y+2,x+edge,y+1),5f,0xff4d5262.toInt())
-        box(face,4f,dark)
+        if(!paper || t==0f) {
+            box(RectF(-x+edge,-y+2,x+edge,y+4),5f,0xff090a13.toInt())
+            box(RectF(-x+edge,-y+2,x+edge,y+1),5f,0xff4d5262.toInt())
+            box(face,4f,dark)
+        }
         if(t>0f) {
-            box(RectF(-x+7,-y+7,x-7,y-7),6f,0xff303242.toInt())
-            val k=min((x-12)/100,(y-14)/122)*when(g.system) {
-                "nds","3ds" -> .46f
-                "gba" -> .69f
-                "gb","gbc" -> .71f
-                else -> 1f
+            val tray=RectF(-x+7,-y+7,x-7,y-7)
+            when(kind) {
+                Housing.FOLDING_BOX -> {
+                    val rim=RectF(-x+6,-y+12,x-6,y-12)
+                    box(RectF(rim).apply { offset(2f,5f) },5f,0xff45423e.toInt())
+                    box(rim,5f,0xff827d74.toInt())
+                    rim.inset(2f,2f)
+                    cardboard(rim)
+                }
+                Housing.JEWEL_CASE -> fade(tray,LinearGradient(-x,-y,x,y,intArrayOf(0xffc8d5df.toInt(),0xff495464.toInt(),0xffc1cdd4.toInt()),null,Shader.TileMode.CLAMP))
+                Housing.UMD_CASE -> box(tray,5f,0xffe4e7ec.toInt())
+                Housing.CARD_CASE -> box(tray,6f,if(g.system=="3ds") 0xffdedde0.toInt() else 0xff303242.toInt())
             }
+            val k=fittedScale(x,y,kind,wide)
             save(); scale(k,k)
+            if(kind==Housing.JEWEL_CASE) {
+                ink.color=0xff101320.toInt(); drawCircle(0f,0f,99f,ink)
+                ink.color=0xff828a97.toInt(); drawCircle(0f,0f,14f,ink)
+            } else if(paper) {
+                val h=if(wide) 72f else 115f
+                box(RectF(-98f,-h,98f,h+1),10f,0xff8f897f.toInt())
+                box(RectF(-96f,-h,96f,h-3),9f,0xff494640.toInt())
+                for(px in listOf(-92f,92f)) drawCircle(px,0f,13f,ink)
+                box(RectF(-93f,-h+6,93f,h-4),8f,0xff726d65.toInt())
+                fade(RectF(-90f,-h+9,90f,h-7),kraft)
+            } else {
             box(RectF(-106f,-123f,106f,126f),15f,0xff53545b.toInt())
             box(RectF(-105f,-124f,105f,123f),14f,0xff111319.toInt())
             box(RectF(-99f,-119f,99f,117f),12f,0xff222328.toInt())
-            media(g)
             for(px in listOf(-106f,94f)) {
                 box(RectF(px,-28f,px+13,28f),4f,0xff080a0e.toInt())
                 box(RectF(px,-27f,px+11,24f),4f,0xff43454c.toInt())
             }
+            }
+            if(paper || kind==Housing.CARD_CASE) contactShadow(g,wide)
+            if(lift==0f) media(g,wide)
             restore()
         }
-        if(abs(t-.5f)<.003f) return
         save()
-        translate(-x,0f)
-        val camera=Camera()
-        camera.setLocation(0f,0f,-19f)
-        camera.rotateY(180f*t)
-        val matrix=Matrix()
-        camera.getMatrix(matrix); concat(matrix)
-        translate(x,0f)
-        if(t>.5f) {
+        if(paper) {
+            translate(-2*x*t,0f)
+            box(face,4f,dark)
+            if(flap>0f) {
+                val depth=x*.13f*flap
+                val bevel=depth*.42f
+                val fold=Path().apply {
+                    moveTo(x,-y); lineTo(x+depth,-y+bevel)
+                    lineTo(x+depth,y-bevel); lineTo(x,y); close()
+                }
+                save()
+                clipPath(fold)
+                box(RectF(x,-y,x+depth,y),0f,0xff827c73.toInt())
+                fade(RectF(x,-y,x+depth,y),kraft)
+                restore()
+                fade(RectF(x+depth,-y+bevel,x+depth+14,y-bevel),LinearGradient(x+depth,0f,x+depth+14,0f,
+                    0x65000000,0,Shader.TileMode.CLAMP))
+            }
+        } else if(t>0f) {
+            val (span,zoom)=hingeProjection(t)
+            val right=-x+2*x*span
+            box(RectF(-x-2,-y,-x+2,y),2f,0xff616676.toInt())
+            if(abs(right+x)<2f) { restore(); return }
+            val matrix=Matrix()
+            matrix.setPolyToPoly(floatArrayOf(-x,-y,x,-y,x,y,-x,y),0,
+                floatArrayOf(-x,-y,right,-y*zoom,right,y*zoom,-x,y),0,4)
+            concat(matrix)
+        }
+        if(t>.5f && !paper) {
             scale(-1f,1f)
             box(face,4f,0xff323444.toInt())
             val shot=b ?: Pictures.get(this@ShelfView,g.shot)
@@ -361,7 +551,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
                 label(g.title.take(2).uppercase(),0f,15f,58f,white,2*x-20)
                 label(g.title,0f,y-24,17f,white,2*x-16)
             }
-            fade(face,LinearGradient(-x,-y,x,y,intArrayOf(0x46ffffff,0x08ffffff,0x00ffffff,0x22000000),
+            fade(face,LinearGradient(-x,-y,x,y,intArrayOf(if(paper) 0x15ffffff else 0x46ffffff,0x08ffffff,0x00ffffff,0x22000000),
                 floatArrayOf(0f,.32f,.33f,1f),Shader.TileMode.CLAMP))
             fade(RectF(-x,-y,-x+12,y),LinearGradient(-x,0f,-x+12,0f,
                 intArrayOf(0x66000000,0x45ffffff,0x2a000000,0),null,Shader.TileMode.CLAMP))
@@ -369,6 +559,17 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
             box(face,0f,Color.argb((abs(side)*100).toInt(),6,8,20))
         }
         restore()
+        if(t==1f && lift>0f) {
+            val motion=mediaLift(lift,kind)
+            val k=fittedScale(x,y,kind,wide)*motion.zoom
+            save()
+            translate(motion.x*x,motion.y*y)
+            shadow(0f,(if(wide) 66f else 100f)*k,104f*k)
+            rotate(motion.rotation)
+            scale(k,k)
+            media(g,wide)
+            restore()
+        }
     }
     private fun Canvas.row(w:Float,g:Entry,b:Bitmap?) {
         targets.clear()
@@ -376,8 +577,10 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         val ordered=(max(0,index-count)..min(items.lastIndex,index+count)).sortedByDescending { abs(it-index+offset) }
         val ratio=boxRatio(g.system,b?.let { it.width.toFloat()/it.height })
         val maxW=min(425f,w*.43f)
-        val hero=min(maxW,(328f+36*angle)*ratio)
-        val openShift=min(hero,w*.44f)*.5f*angle
+        val paper=housing(g.system)==Housing.FOLDING_BOX
+        val pose=casePose(angle,paper)
+        val hero=min(maxW,(328f+30*pose.lift)*ratio)
+        val openShift=hero*.5f*pose.shift
         for(i in ordered) {
             val game=items[i]
             val cover=Pictures.get(this@ShelfView,game.cover)
@@ -385,22 +588,26 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
             val d=i-index+offset
             val side=d.coerceIn(-1f,1f)
             val focus=1f-abs(side)
-            val bw=min(217f,228f*aspect)*(1-focus)+min(maxW,(328f+36*angle)*aspect)*focus
+            val bw=min(217f,228f*aspect)*(1-focus)+min(maxW,(328f+30*pose.lift)*aspect)*focus
             val bh=bw/aspect
-            val t=if(i==index) angle else 0f
+            val t=if(i==index) pose.opening else 0f
             val cx=w/2+side*(hero/2+126f)+(d-side)*204f+
-                if(i==index) openShift else sign(d)*(openShift+w*.34f*angle)
-            val cy=422f-bh/2-10f*focus+28f*t
+                if(i==index) openShift else sign(d)*(w*.36f*pose.lift)
+            val cy=422f-bh/2-10f*focus+12f*focus*pose.lift
             if(cx+bw<0 || cx-bw>w) continue
             shadow(cx,426f,bw*.69f)
-            if(t>0) shadow(cx-bw*t,426f,max(.1f,bw*.65f*t))
+            if(t>0) {
+                val extent=if(paper) t else max(0f,-hingeProjection(t).first)
+                if(extent>0f) shadow(cx-bw*extent,426f,bw*.65f*extent)
+            }
             targets.add(RectF(cx-bw/2,cy-bh/2,cx+bw/2,cy+bh/2) to i)
             save(); translate(cx,cy)
             val cam=Camera()
             cam.setLocation(0f,0f,-16f)
             cam.rotateY(-side*30f)
             val m=Matrix(); cam.getMatrix(m); concat(m)
-            gameBox(game,cover,bw/2,bh/2,t,side)
+            val flap=if(i==index && paper) ((angle-.12f)/.15f).coerceIn(0f,1f)*(1f-.65f*t) else 0f
+            gameBox(game,cover,bw/2,bh/2,t,side,flap)
             restore()
         }
 
@@ -566,7 +773,11 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         fade(RectF(22f,384f,w-22,421f),LinearGradient(0f,384f,0f,421f,0xff123332.toInt(),0xff447675.toInt(),Shader.TileMode.CLAMP))
         box(RectF(24f,421f,w-24,423f),1f,0x887dfadc.toInt())
         row(w,g,b)
-        if(opened) {
+        val showPlay=angle>.8f
+        val opacity=if(showPlay) (angle-.8f)*5f else 1f-angle*4f
+        if(opacity<=0f) return@with
+        if(opacity<1f) saveLayerAlpha(0f,445f,w,600f,(255*opacity).roundToInt())
+        if(showPlay) {
             action("Play "+g.title,w/2,488f,min(486f,w*.78f))
             label("X   Manual                 B   Close case",w/2,568f,22f,white,w-44)
         } else {
@@ -586,5 +797,6 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
             hint(195f,"L / R","System",true)
             restore()
         }
+        if(opacity<1f) restore()
     }
 }
