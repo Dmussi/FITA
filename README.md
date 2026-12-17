@@ -6,7 +6,19 @@
 
 In Brazil, a game cartridge is a *fita*. FITA brings the ritual of opening a game box to Android handhelds.
 
-A standalone Android frontend in Kotlin, with an original Canvas shelf and hinged game cases. The package app.mussi.fita installs beside D-Slot. No emulator, games or game art are bundled.
+[Download the latest signed FITA.apk](https://github.com/Dmussi/FITA/releases/latest/download/FITA.apk) · [Release notes and checksums](https://github.com/Dmussi/FITA/releases/latest)
+
+FITA is an Android frontend with a shelf of hinged game cases. It uses your own emulators, games and artwork.
+
+## Install and update
+
+Open FITA.apk on Android. Stable FITA uses `app.mussi.fita.launcher` and installs beside D-Slot and the early FITA prototypes. Choose your folders once in the new app. You can keep the prototype until you have checked your library.
+
+FITA checks GitHub on launch or resume at most once a day after a successful check. Press Start and choose **Check for updates** anytime. Confirm the download, allow installs from FITA if prompted, then tap Update in Android. The updater validates the release checksum, package, version and signing certificate. It sends no game list to GitHub. If a check fails, use the direct download above.
+
+## Maintainers
+
+Increase versionCode and versionName together and push a matching vX.Y.Z tag. The release job signs with the existing FITA_SIGNING_KEY and FITA_SIGNING_PASSWORD Actions secrets. Preserve this signing key for future releases. Never commit it to source control.
 
 ## Build
 

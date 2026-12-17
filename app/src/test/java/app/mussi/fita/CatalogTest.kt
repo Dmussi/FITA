@@ -4,6 +4,12 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class CatalogTest {
+    @Test fun upgrades() {
+        assertTrue(isUpgrade("0.3.0","v0.10.0"))
+        assertTrue(isUpgrade("0.3.0","v1.0.0"))
+        for(tag in listOf("v0.2.9","v0.3.0","v0.4.0-beta","../bad","v999999999999.0.0"))
+            assertFalse(isUpgrade("0.3.0",tag))
+    }
     @Test fun displayNames() {
         assertEquals("Orbit (Disc 2)", displayTitle("Orbit (USA, Europe) (Disc 2).chd"))
         assertEquals("Dr. Orbit",displayTitle("Dr. Orbit (Brazil).gb"))

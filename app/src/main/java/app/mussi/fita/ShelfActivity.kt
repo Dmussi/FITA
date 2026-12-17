@@ -56,6 +56,15 @@ class CompanionActivity:Panel() {
 }
 
 class ShelfActivity:Panel() {
+    private val updater by lazy { Updates(this) }
+    override fun onResume() {
+        super.onResume()
+        updater.resume()
+    }
+    override fun onPause() {
+        updater.pause()
+        super.onPause()
+    }
     private val prefs by lazy { getSharedPreferences("shelf",MODE_PRIVATE) }
     private val worker=Executors.newSingleThreadExecutor()
     private var generation=0
@@ -74,7 +83,7 @@ class ShelfActivity:Panel() {
         reload()
         if(prefs.getBoolean("dual",false)) shelf.post { companionScreen() }
     }
-    override fun onDestroy() { worker.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() { updater.close(); worker.shutdownNow(); super.onDestroy() }
     private fun reload() {
         val root=prefs.getString("roms",null) ?: return
         val media=prefs.getString("media",null)
@@ -100,8 +109,11 @@ class ShelfActivity:Panel() {
         val options=mutableListOf("Choose ROMs parent folder","Choose ES-DE downloaded_media","Rescan library",
             if(dual) "Turn off companion" else "Start second-screen companion","Disconnect artwork folder")
         if(g!=null) { options.add("Emulator for "+g.system.uppercase()); options.add("Emulator for this game") }
-        AlertDialog.Builder(this).setTitle("FITA  /  Library").setItems(options.toTypedArray()) { _,i ->
+        val updateIndex=options.size
+        options.add("Check for updates")
+        AlertDialog.Builder(this).setTitle("FITA  /  v"+updater.version).setItems(options.toTypedArray()) { _,i ->
             when(i) {
+                updateIndex -> updater.check(true)
                 0,1 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),100+i)
                 2 -> reload()
                 3 -> if(dual) {

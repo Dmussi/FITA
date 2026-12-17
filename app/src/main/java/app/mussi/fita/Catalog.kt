@@ -1,5 +1,14 @@
 package app.mussi.fita
 
+fun isUpgrade(installed:String,tag:String):Boolean {
+    val pattern=Regex("""[0-9]{1,8}\.[0-9]{1,8}\.[0-9]{1,8}""")
+    if(!tag.startsWith("v") || !pattern.matches(tag.drop(1)) || !pattern.matches(installed)) return false
+    val before=installed.split('.').map(String::toInt)
+    val after=tag.drop(1).split('.').map(String::toInt)
+    for(i in 0..2) if(after[i]!=before[i]) return after[i]>before[i]
+    return false
+}
+
 private val regionTag = Regex("""\s*\((?:USA|Europe|Japan|Brazil|World|Australia|Canada|UK|France|Germany|Spain|Italy|Korea|Asia|China)(?:, [A-Za-z ]+)*\)""", RegexOption.IGNORE_CASE)
 fun displayTitle(file:String):String {
     val original = file.substringBeforeLast('.')
