@@ -17,6 +17,20 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
     var jump:(Int)->Unit = {}
     var page = 0
     var pageChanged:(Int)->Unit = {}
+    var tabChanged:()->Unit={}
+    var motion=true
+    private val bedroom by lazy { Bedroom() }
+    private var bounceAt=-1000L
+    private var oldConsole:String?=null
+    private var transition=1f
+    private var switching:ValueAnimator?=null
+    private fun navigate() {
+        if(secondary) return
+        bounceAt=android.os.SystemClock.uptimeMillis()
+        if(prefs.getBoolean("navigation",true)) cues.getOrNull(3)?.takeIf { it>0 }?.let {
+            sounds?.play(it,.28f,.28f,0,0,if(tab==1) .86f else 1f)
+        }
+    }
     var systemStep:(Int)->Unit = {}
     var systemRange=IntRange.EMPTY
     var browse:()->Unit = {}
@@ -28,6 +42,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
     var manual:()->Unit={}
     var showFanart=false
     private var launches=0
+    private var recentPosition=0
     private var date=""
     private var hasHistory=false
     private val prefs=context.getSharedPreferences("shelf",Context.MODE_PRIVATE)
@@ -38,6 +53,10 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
     fun syncStats() {
         val g=items.getOrNull(index) ?: return
         launches=prefs.getInt("launches:"+g.id,0)
+        if(secondary) recentPosition=runCatching {
+            val recent=org.json.JSONArray(prefs.getString("recent","[]"))
+            (0 until recent.length()).indexOfFirst { recent.optString(it)==g.id }+1
+        }.getOrDefault(0)
         val time=prefs.getLong("date:"+g.id,0)
         date=if(time==0L) "No recorded launch" else java.text.DateFormat.getDateInstance().format(java.util.Date(time))
         starred=g.id in prefs.getStringSet("favorites",emptySet()).orEmpty()
@@ -47,6 +66,8 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
     fun showTab(next:Int) {
         reset()
         tab=Math.floorMod(next,3)
+        navigate()
+        tabChanged()
         if(!secondary && tab==0 && index !in homeGames) homeGames.firstOrNull()?.let { jump(it) }
         invalidate()
     }
@@ -74,11 +95,12 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         if(secondary) return
         val pool=android.media.SoundPool.Builder().setMaxStreams(3).build()
         sounds=pool
-        cues=listOf("latch","snap","slide").map { name ->
+        cues=listOf("latch","snap","slide","browse").map { name ->
             runCatching { context.assets.openFd("$name.wav").use { pool.load(it,1) } }.getOrDefault(0)
         }
     }
     override fun onDetachedFromWindow() {
+        switching?.cancel()
         cancelLaunch()
         sounds?.release()
         sounds=null
@@ -117,6 +139,9 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         animator.start()
     }
     fun reset() {
+        switching?.cancel()
+        transition=1f
+        oldConsole=null
         cancelLaunch()
         slide?.cancel()
         animation?.cancel()
@@ -127,8 +152,19 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
     }
     fun select(i:Int) {
         if(i !in items.indices) return
+        val previous=items.getOrNull(index)?.system
         reset()
+        if(i!=index) navigate()
         jump(i)
+        if(tab==1 && motion && previous!=null && previous!=items[i].system) {
+            oldConsole=previous
+            switching=ValueAnimator.ofFloat(0f,1f).apply {
+                duration=280
+                interpolator=android.view.animation.DecelerateInterpolator()
+                addUpdateListener { transition=it.animatedValue as Float; invalidate() }
+                start()
+            }
+        }
         invalidate()
     }
     var opened = false
@@ -181,6 +217,7 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         if(angle>0f) return
         val next = (index+by).coerceIn(0,items.lastIndex)
         if(next==index) return
+        navigate()
         slide?.cancel()
         val distance = (offset + (next-index).coerceIn(-1,1)).coerceIn(-1.35f,1.35f)
         slide=ValueAnimator.ofFloat(distance,0f).apply {
@@ -367,7 +404,13 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         val x=(w-wallpaper.width*k)/2
         val y=(600f-wallpaper.height*k)/2
         ink.color=Color.WHITE
-        drawBitmap(wallpaper,null,RectF(x,y,w-x,600-y),ink)
+        val animate=motion && !secondary && tab==0 && isShown && windowVisibility==VISIBLE && ValueAnimator.areAnimatorsEnabled()
+        val time=(android.os.SystemClock.uptimeMillis()%3600000L)/1000f
+        if(fan==null && !secondary && tab!=2) {
+            save(); translate(x,y); scale((w-2*x)/720f,(600-2*y)/405f)
+            bedroom.draw(this,wallpaper,time,animate)
+            restore()
+        } else drawBitmap(wallpaper,null,RectF(x,y,w-x,600-y),ink)
         if(fan==null && tab==0 && !secondary && g!=null) {
             Pictures.get(this@ShelfView,g.shot)?.let { shot ->
                 val screen=RectF(x+1071*k,y+290*k,x+1356*k,y+512*k)
@@ -382,6 +425,12 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
                 restore()
             }
         }
+        if(animate && fan==null) {
+            save(); translate(x,y); scale((w-2*x)/720f,(600-2*y)/405f)
+            bedroom.phosphor(this,time)
+            restore()
+        }
+        if(animate) postInvalidateDelayed(if(fan==null) 50L else 120L)
         val full=RectF(0f,0f,w,600f)
         fade(full,LinearGradient(0f,0f,0f,600f,
             intArrayOf(0xea031418.toInt(),0x28041219,0x3403151b,0xf9051519.toInt()),
@@ -396,7 +445,18 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         save()
         val k=min(1f,w/810f)
         scale(k,k)
+        save()
+        if(motion && !secondary && ValueAnimator.areAnimatorsEnabled()) {
+            val now=android.os.SystemClock.uptimeMillis()
+            val age=now-bounceAt
+            val hop=if(age in 0L..360L) sin(PI*age/360).toFloat() else 0f
+            if(age in 0L..360L) postInvalidateOnAnimation()
+            val idle=if(tab==0) sin((now%3200L)*PI/1600).toFloat() else 0f
+            translate(0f,-5f*hop-idle)
+            rotate(-10*hop+idle*2,44f,54f)
+        }
         mascot?.draw(this)
+        restore()
         ink.typeface=heavy; ink.textSize=38f; ink.textAlign=Paint.Align.LEFT; ink.color=white
         drawText("FITA",78f,48f,ink)
         restore()
@@ -690,11 +750,20 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         val count=systemRange.last-systemRange.first+1
         label("$count "+if(count==1)"game" else "games",left,309f,29f,mint,w*.46f,Paint.Align.LEFT)
         fade(RectF(0f,350f,w,546f),LinearGradient(0f,350f,0f,540f,0x65051c21,0xda072228.toInt(),Shader.TileMode.CLAMP))
-        console(g.system,w*.738f,377f,w*.435f,293f)
+        val center=w*.74f
+        val previous=oldConsole
+        if(previous!=null && transition<1f) {
+            saveLayerAlpha(w*.44f,68f,w,400f,((1-transition)*255).toInt())
+            console(previous,center-w*.055f*transition,375f,w*.49f,305f)
+            restore()
+        }
+        if(transition<1f) saveLayerAlpha(w*.44f,68f,w,400f,(transition*255).toInt())
+        console(g.system,center+w*.045f*(1-transition),375f,w*.49f,305f)
+        if(transition<1f) restore()
         val selected=starts.indexOf(systemRange.first)
         val n=min(5,starts.size)
         val start=(selected-2).coerceIn(0,starts.size-n)
-        val step=w*.92f/5
+        val step=w*.92f/max(3,n)
         repeat(n){ j ->
             val cx=w/2+(j-(n-1)*.5f)*step
             val i=starts[start+j]
@@ -725,13 +794,25 @@ class ShelfView(context:Context,val secondary:Boolean=false):View(context) {
         } else {
             box(RectF(w*.1f,123f,w*.9f,407f),26f,0xe6081c21.toInt())
             if(tab==1) {
-                label("Game manual",w/2,208f,38f,white,w*.7f)
-                if(g.manual!=null) action("Open PDF",w/2,302f,260f)
-                else {
+                if(g.description.isNotBlank()) {
+                    val body=TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color=white; textSize=23f; typeface=normal
+                    }
+                    val layout=android.text.StaticLayout.Builder.obtain(g.description,0,g.description.length,body,(w*.71f).toInt())
+                        .setMaxLines(if(g.manual==null) 8 else 6).setEllipsize(TextUtils.TruncateAt.END).build()
+                    save(); translate(w*.145f,143f); layout.draw(this); restore()
+                    if(g.manual!=null) action("Open PDF",w/2,359f,260f)
+                } else if(g.manual!=null) {
+                    label("Game manual",w/2,208f,38f,white,w*.7f)
+                    action("Open PDF",w/2,302f,260f)
+                } else {
+                    label("Game manual",w/2,208f,38f,white,w*.7f)
                     label("Add a matching PDF to",w/2,276f,23f,white,w*.72f)
                     label("downloaded_media/"+g.system+"/manuals",w/2,315f,22f,mint,w*.74f)
                 }
             } else {
+                val rank=if(recentPosition>0) "Recent #$recentPosition" else "Outside recent games"
+                label(rank+if(starred) "    ·    Favorite" else "",w/2,386f,20f,mint,w*.73f)
                 label("LAUNCHES",w/2,187f,20f,mint,w*.75f)
                 label(launches.toString(),w/2,279f,78f,white,w*.75f)
                 label(if(launches>0)"Last launched   ·   $date" else date,w/2,345f,22f,muted,w*.75f)

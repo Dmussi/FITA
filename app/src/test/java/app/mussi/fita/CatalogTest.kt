@@ -4,6 +4,29 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class CatalogTest {
+    @Test fun bedroomLightRampsAcrossDawnAndDusk() {
+        assertEquals(0f,daylight(0f),0f)
+        assertEquals(1f,daylight(12f),0f)
+        assertEquals(.5f,daylight(19f),.001f)
+        assertTrue(daylight(7f)>daylight(6f))
+        assertEquals(daylight(24f),daylight(0f),0f)
+    }
+    @Test fun curtainsLeaveTelevisionAndShelfFixed() {
+        for(t in 0..60) {
+            assertEquals(0f,curtainOffset(480f,180f,t.toFloat()),0f)
+            assertEquals(0f,curtainOffset(240f,300f,t.toFloat()),0f)
+        }
+        assertTrue(curtainOffset(240f,210f,0f)!=curtainOffset(240f,210f,1f))
+    }
+    @Test fun previewOnlyOnActiveMediaScreenshotPage() {
+        assertTrue(companionClip(true,0,1))
+        assertFalse(companionClip(false,0,1))
+        assertFalse(companionClip(true,0,2))
+        assertFalse(companionClip(true,1,1))
+        assertEquals("A short story",synopsis(" A   short\n story "))
+        assertEquals(1500,synopsis("z".repeat(2000)).length)
+        assertTrue(isUpgrade("0.6.0","v0.7.0"))
+    }
     @Test fun contactShadowFadesAsCartridgeClearsTheInsert() {
         assertEquals(1f,contactStrength(0f),0f)
         assertEquals(.25f,contactStrength(.175f),.001f)

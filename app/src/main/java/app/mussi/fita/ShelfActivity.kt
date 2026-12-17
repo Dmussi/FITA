@@ -51,11 +51,19 @@ open class Panel:Activity() {
 }
 
 class CompanionActivity:Panel() {
+    private lateinit var clip:ClipView
+    private var active=false
+    private fun refreshClip() {
+        clip.select(if(companionClip(active,shelf.tab,shelf.page)) current?.clip else null)
+    }
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
         val prefs=getSharedPreferences("shelf",MODE_PRIVATE)
         shelf.page=prefs.getInt("companionPage",2).coerceIn(0,2)
-        shelf.pageChanged={ prefs.edit().putInt("companionPage",it).apply() }
+        clip=ClipView(this)
+        addContentView(clip,android.widget.FrameLayout.LayoutParams(2,2))
+        shelf.pageChanged={ prefs.edit().putInt("companionPage",it).apply(); refreshClip() }
+        shelf.tabChanged=::refreshClip
     }
     companion object {
         var visibleDisplay:Int?=null
@@ -68,6 +76,7 @@ class CompanionActivity:Panel() {
         shelf.items=listOfNotNull(it)
         shelf.showFanart=getSharedPreferences("shelf",MODE_PRIVATE).getBoolean("fanart",false)
         shelf.syncStats()
+        refreshClip()
         shelf.invalidate()
     }
     override fun onStart() {
@@ -75,10 +84,13 @@ class CompanionActivity:Panel() {
         val id=windowManager.defaultDisplay.displayId
         if(id==intent.getIntExtra("primary",-1)) { finish(); return }
         visibleDisplay=id
+        active=true
         listener=update
         update(current)
     }
     override fun onStop() {
+        active=false
+        refreshClip()
         if(listener===update) { listener=null; visibleDisplay=null }
         super.onStop()
     }
@@ -154,10 +166,13 @@ class ShelfActivity:Panel() {
         shelf.browse=::browseLibrary
         shelf.favorite={ toggleFavorite(shelf.index) }
         shelf.showFanart=prefs.getBoolean("fanart",false)
+        shelf.motion=prefs.getBoolean("motion",true)
         shelf.systemStep={ dir ->
             if(shelf.tab==0) shelf.showTab(1)
             val next=catalog.systemStep(shelf.index,dir)
-            if(next!=shelf.index) shelf.move(next-shelf.index)
+            if(next!=shelf.index) {
+                if(shelf.tab==1) shelf.select(next) else shelf.move(next-shelf.index)
+            }
         }
         shelf.activate={ shelf.items.getOrNull(shelf.index)?.let { launch(it) } ?: settings() }
         shelf.jump={ i ->
@@ -193,10 +208,10 @@ class ShelfActivity:Panel() {
                 if(isDestroyed || token!=generation) return@runOnUiThread
                 catalog=prepared
                 shelf.starts=prepared.starts
+                shelf.items=result.getOrDefault(emptyList())
                 shelf.homeGames=homeOrder(shelf.items.map { it.id },recent)
                 if(shelf.homeGames.isEmpty()) shelf.showTab(0)
                 if(missingArtwork) toast("Artwork unavailable. Reconnect downloaded_media in Settings.")
-                shelf.items=result.getOrDefault(emptyList())
                 if(shelf.items.isEmpty()) {
                     CompanionActivity.current=null
                     shelf.message=if(result.isFailure) "Check folder access in settings" else "No games found in system folders"
@@ -216,6 +231,10 @@ class ShelfActivity:Panel() {
         if(g!=null) { options.add("Emulator for "+g.system.uppercase()); options.add("Emulator for this game") }
         val backgroundIndex=options.size
         options.add(if(shelf.showFanart) "Always show the ’90s bedroom" else "Use game fan art when available")
+        val motion=options.size
+        options.add("Room motion · "+if(shelf.motion) "On" else "Off")
+        val navigation=options.size
+        options.add("Navigation sounds · "+if(prefs.getBoolean("navigation",true)) "On" else "Off")
         val sounds=options.size
         options.add("Case sounds · "+if(prefs.getBoolean("caseSounds",true)) "On" else "Off")
         val haptics=options.size
@@ -224,10 +243,11 @@ class ShelfActivity:Panel() {
         options.add("Check for updates")
         AlertDialog.Builder(this).setTitle("FITA  /  v"+updater.version).setItems(options.toTypedArray()) { _,i ->
             when(i) {
-                sounds,haptics -> {
-                    val key=if(i==sounds) "caseSounds" else "haptics"
+                motion,navigation,sounds,haptics -> {
+                    val key=when(i) { motion->"motion"; navigation->"navigation"; sounds->"caseSounds"; else->"haptics" }
                     val enabled=!prefs.getBoolean(key,true)
                     prefs.edit().putBoolean(key,enabled).apply()
+                    if(i==motion) { shelf.motion=enabled; shelf.invalidate() }
                     toast(if(enabled) "Enabled" else "Disabled")
                 }
                 backgroundIndex -> {

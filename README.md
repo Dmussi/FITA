@@ -16,6 +16,25 @@ Open FITA.apk on Android. Stable FITA uses `app.mussi.fita.launcher` and install
 
 FITA checks GitHub on launch or resume at most once a day after a successful check. Press Start and choose **Check for updates** anytime. Confirm the download, allow installs from FITA if prompted, then tap Update in Android. The updater validates the release checksum, package, version and signing certificate. It sends no game list to GitHub. If a check fails, use the direct download above.
 
+## Bedroom and companion
+
+Home uses the handheld's local clock to warm the window at dawn and bring up the lamp at dusk. The curtains, CRT and dust move on the bedroom backdrop. Press Start for separate **Room motion**, **Navigation sounds**, **Case sounds** and **Touch feedback** controls. If fan art is enabled, choose **Always show the ’90s bedroom** to see the room for every game.
+
+The companion uses local media. For a game named `snes/Orbit.sfc`, place a matching clip in `downloaded_media/snes/videos/Orbit.mp4`. Tap through Media to the middle dot. A supported clip loops silently, with a screenshot as fallback. MP4, WebM, MKV and M4V playback depends on the device's codecs.
+
+Guide shows a short description when the system's ROM folder contains a `gamelist.xml` with a matching game path and description. For example, put this in `snes/gamelist.xml` for Orbit.
+
+```xml
+<gameList>
+  <game>
+    <path>./Orbit.sfc</path>
+    <desc>Explore a lost moon and guide the crew home.</desc>
+  </game>
+</gameList>
+```
+
+Choose **Rescan library** after adding files. Stats includes launch count, last launch date, recent position and favorite status.
+
 ## Maintainers
 
 Increase versionCode and versionName together and push a matching vX.Y.Z tag. The release job signs with the existing FITA_SIGNING_KEY and FITA_SIGNING_PASSWORD Actions secrets. Preserve this signing key for future releases. Never commit it to source control.
