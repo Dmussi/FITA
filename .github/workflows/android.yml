@@ -1,9 +1,7 @@
 name: Android
 on:
   push:
-    branches: ['**']
-    tags: ['v*']
-  workflow_dispatch:
+    branches: ['release/v0.8.6']
 permissions:
   contents: read
 jobs:
@@ -11,6 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: 4fbd479a732443c24f285fdd30c68c2b523e2ee7
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -25,13 +25,13 @@ jobs:
           gradle-version: '8.9'
       - run: gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
         env:
-          SCREENSCRAPER_DEV_ID: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.SCREENSCRAPER_DEV_ID || '' }}
-          SCREENSCRAPER_DEV_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.SCREENSCRAPER_DEV_PASSWORD || '' }}
-          SCREENSCRAPER_SOFTNAME: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.SCREENSCRAPER_SOFTNAME || '' }}
-          THEGAMESDB_API_KEY: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.THEGAMESDB_API_KEY || '' }}
+          SCREENSCRAPER_DEV_ID: ${{ github.ref == 'refs/heads/release/v0.8.6' && secrets.SCREENSCRAPER_DEV_ID || '' }}
+          SCREENSCRAPER_DEV_PASSWORD: ${{ github.ref == 'refs/heads/release/v0.8.6' && secrets.SCREENSCRAPER_DEV_PASSWORD || '' }}
+          SCREENSCRAPER_SOFTNAME: ${{ github.ref == 'refs/heads/release/v0.8.6' && secrets.SCREENSCRAPER_SOFTNAME || '' }}
+          THEGAMESDB_API_KEY: ${{ github.ref == 'refs/heads/release/v0.8.6' && secrets.THEGAMESDB_API_KEY || '' }}
       - name: Report provider availability
         id: provider
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.ref == 'refs/heads/release/v0.8.6'
         env:
           SS_READY: ${{ secrets.SCREENSCRAPER_DEV_ID != '' && secrets.SCREENSCRAPER_DEV_PASSWORD != '' && secrets.SCREENSCRAPER_SOFTNAME != '' }}
           DB_READY: ${{ secrets.THEGAMESDB_API_KEY != '' }}
@@ -51,14 +51,14 @@ jobs:
           name: FITA-debug
           path: app/build/outputs/apk/debug/*.apk
       - uses: actions/upload-artifact@v4
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.ref == 'refs/heads/release/v0.8.6'
         with:
           name: unsigned
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 1
   publish:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/release/v0.8.6'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -72,10 +72,10 @@ jobs:
           set -eu
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
           echo "TOOLS=$tools" >> "$GITHUB_ENV"
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "v0.8.6" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           "$tools/aapt" dump badging app-release-unsigned.apk > metadata
           grep -F "package: name='app.mussi.fita.launcher'" metadata
-          grep -F "versionName='${GITHUB_REF_NAME#v}'" metadata
+          grep -F "versionName='0.8.6'" metadata
           "$tools/zipalign" -f 4 app-release-unsigned.apk aligned.apk
       - name: Sign and verify
         env:
@@ -94,4 +94,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" FITA.apk FITA.apk.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --title "FITA $GITHUB_REF_NAME" --generate-notes --notes "Download FITA.apk directly below. Stable builds install beside the earlier prototype. Select your folders once, then use Settings > Check for updates."
+          gh release create "v0.8.6" FITA.apk FITA.apk.sha256 --repo "$GITHUB_REPOSITORY" --target 4fbd479a732443c24f285fdd30c68c2b523e2ee7 --title "FITA v0.8.6" --generate-notes --notes "Press Start for Get Apps and Community. Release builds now support shared provider configuration and personal ScreenScraper sign-in."
