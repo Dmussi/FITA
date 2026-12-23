@@ -3,7 +3,7 @@ P=app.mussi.fita.launcher.next
 O=/data/local/tmp/fita-check/out
 rm -rf $O; mkdir -p $O
 # What is on the main screen, and whether FITA still answers.
-front() { dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"; }
+front() { dumpsys activity activities | grep -E "ResumedActivity"; }
 save() {
   wait
   [ -n "$(pidof $P)" ] && logcat -d -v time --pid=$(pidof $P | cut -d' ' -f1) > $O/fita-log.txt
@@ -14,7 +14,7 @@ save() {
 }
 # Presses a button only while FITA is in front: never in another app.
 key() {
-  case "$(front)" in *$P*) ;; *) echo "  FITA closed before button $1"; front >> $O/stopped.txt; shot stopped; kill %1 2>/dev/null; save; echo "stopped early"; exit ;; esac
+  case "$(front)" in *$P*) ;; *) echo "  FITA closed before button $1"; front >> $O/stopped.txt; shot stopped; kill -2 $R 2>/dev/null; save; echo "stopped early"; exit ;; esac
   input keyevent $1; sleep ${2:-1}
 }
 shot() {
@@ -29,6 +29,7 @@ shot() {
 logcat -c
 am force-stop $P
 screenrecord --time-limit 55 --bit-rate 6000000 $O/tour.mp4 >/dev/null 2>&1 &
+R=$!
 sleep 1
 am start -W -n $P/app.mussi.fita.MainActivity > $O/start.txt 2>&1
 sleep 5;  shot 01-consoles
