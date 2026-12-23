@@ -140,6 +140,22 @@ class CoreTest {
         }
     }
 
+    @Test fun nothingPassesThroughTheShelf() {
+        for (sys in Systems.all) for (aspect in listOf(4 / 3f, 16 / 9f)) {
+            val s = shelf(sys.id)
+            s.press()
+            repeat(200) { step ->
+                if (step == 100) s.press()
+                s.step(1 / 60f)
+                for (d in s.frame(aspect).draws) for (i in 0 until d.part.mesh.corners.size / 8) {
+                    val c = d.part.mesh.corners
+                    val w = d.at.point(c[i * 8], c[i * 8 + 1], c[i * 8 + 2])
+                    assertFalse("${sys.id} at $aspect, frame $step: through the board at y ${w[1]}, z ${w[2]}", w[1] < -.02f && w[1] > -.17f && w[2] < Models.EDGE - .02f)
+                }
+            }
+        }
+    }
+
     @Test fun anEmptyShelfDrawsNothing() {
         val s = shelf()
         assertFalse(s.press()); s.run(.1f)

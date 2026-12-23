@@ -11,6 +11,8 @@ class Shade(val x: Float, val z: Float, val w: Float, val d: Float, val turn: Fl
 class Frame(
     val view: Mat4, val project: Mat4, val eye: FloatArray,
     val draws: List<Draw>, val shades: List<Shade>,
+    /** The wooden board everything stands on. */
+    val board: Draw,
     /** The console's slot, drawn last and with no reflection. */
     val slot: List<Draw>,
     /** 0 to 1: the screen going dark as the game starts. */
@@ -120,7 +122,8 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         val draws = ArrayList<Draw>()
         val shades = ArrayList<Shade>()
         val slot = ArrayList<Draw>()
-        if (count == 0) return Frame(view, project, eye, draws, shades, slot, 0f)
+        val board = Draw(Models.board, Mat4(), -1, 1f, 1f)
+        if (count == 0) return Frame(view, project, eye, draws, shades, board, slot, 0f)
 
         val half = ceil(EDGE * aspect / GAP).toInt() + 2
         val centre = place.value.roundToInt()
@@ -130,7 +133,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
             standing(i, i - place.value, apart, draws, shades)
         }
         if (opened > 0f) hero(aspect, draws, shades, slot)
-        return Frame(view, project, eye, draws, shades, slot, ease(inserted, .86f, 1f))
+        return Frame(view, project, eye, draws, shades, board, slot, ease(inserted, .86f, 1f))
     }
 
     /** A shut box in its place, [off] games from the front one. */
@@ -162,14 +165,17 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         val gone = ease(inserted, 0f, .55f)
 
         // Near enough to fill the screen, far enough for both halves.
-        val wide = if (book) box.width * k * 1.06f else box.width * k * .8f
-        val near = min(if (book) 1.25f else .35f, 6.3f - wide / (HALF * aspect) * 1.07f)
+        val wide = if (book) box.width * k * 1.06f else box.width * k * .60f
+        val near = min(if (book) 1.25f else 1.55f, 6.3f - wide / (HALF * aspect) * 1.07f)
         val x = if (book) box.width * k / 2f * swing else 0f
-        // A carton sinks as its cartridge rises, so both stay in sight.
-        val sunk = .74f - box.height * k / 2
+        // A carton comes out past the shelf's edge, then sinks in front of it
+        // as its cartridge rises, so both stay in sight.
+        val sunk = .66f - box.height * k / 2
         val rest = box.height * k / 2 + .03f
-        val y = if (book) rest + come * .10f else mix(rest, sunk, ease(opened, .36f, .9f))
-        val z = near * come - gone * 2.4f
+        val y = if (book) rest + come * .10f else mix(rest + .10f * come, sunk, ease(opened, .40f, .92f)) - gone * 1.7f
+        // Emptied, a case goes back over the shelf; a carton drops away.
+        val away = if (book) gone * 2.4f else 0f
+        val z = near * come - away
         val turn = sin(clock * .9f) * 2.2f * (1 - come) - (if (book) 0f else 16f * come * (1 - gone))
         val tip = if (book) 0f else 6f * come
         val light = mix(1f, .30f, gone)
@@ -185,10 +191,10 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
 
         // The media: in its seat, held up to you, then down into the slot.
         val seat = body.point(box.seat[0], box.seat[1], box.seat[2])
-        val big = min(1.12f / media.height, 1.45f / media.width) * (if (media.round) 1.06f else 1f)
+        val big = min((if (book) 1.12f else .98f) / media.height, 1.45f / media.width) * (if (media.round) 1.06f else 1f)
         val heldX = if (book) x + .02f else 0f
-        val heldY = if (book) y + .06f else 1.44f
-        val heldZ = z + gone * 2.4f + if (book) .75f * min(1f, aspect * .6f) else .25f
+        val heldY = if (book) y + .06f else 1.32f
+        val heldZ = z + away + if (book) .75f * min(1f, aspect * .6f) else .25f
         val drop = ease(inserted, .42f, .96f)
         val over = ease(inserted, 0f, .46f)
         val inZ = 1.9f

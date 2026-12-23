@@ -60,14 +60,14 @@ for name in names:
     ctx.disable(moderngl.DEPTH_TEST)
     glow = game(f["front"], f["games"][f["front"]])[1]; glow.use(0)
     v = f["view"]; floor = (v[9]*-1.2 + v[13]) / (v[11]*-1.2 + v[15])
-    for k, x in dict(uOld=0, uNew=0, uMix=1.0, uFloor=floor, uDim=1 - f["dark"]).items(): put(room, k, x)
+    for k, x in dict(uOld=0, uNew=0, uMix=1.0, uFloor=floor, uDim=1 - f["dark"], uAspect=f["aspect"], uTime=3.0).items(): put(room, k, x)
     room_va.render(moderngl.TRIANGLE_STRIP)
     ctx.enable(moderngl.DEPTH_TEST)
     avg = np.frombuffer(glow.read(), "u1").reshape(-1, 3).mean(0) / 255
     def draw(d, mirror):
         mat(solid, "uView", f["view"]); mat(solid, "uAt", d["at"]); c = d["colour"]
         for k, x in dict(uEye=tuple(f["eye"]), uColour=((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255), uGlow=tuple(avg), uAlpha=d["alpha"],
-                         uLight=d["light"] * (1 - f["dark"]), uMirror=mirror, uSurface=d["surface"], uHasPicture=d["picture"] != "NONE", uPicture=0).items(): put(solid, k, x)
+                         uLight=d["light"] * (1 - f["dark"]), uMirror=mirror, uEdge=f["edge"], uSurface=d["surface"], uHasPicture=d["picture"] != "NONE", uPicture=0).items(): put(solid, k, x)
         if d["picture"] != "NONE": game(d["game"], f["games"][d["game"]])[0][d["picture"]].use(0)
         meshes[d["mesh"]].render()
     # The reflection: its depth first, so nothing shows through a shut box.
@@ -76,6 +76,7 @@ for name in names:
     ms.color_mask = (True,) * 4; ms.use(); ctx.depth_func = "<="
     for d in f["draws"]: draw(d, -1.0)
     ctx.depth_func = "<"; ms.color_mask = (False,) * 4; ms.use(); ms.clear(depth=1.0); ms.color_mask = (True,) * 4; ms.use()
+    draw(f["board"], 1.0)
     mat(shade, "uView", f["view"]); ctx.disable(moderngl.DEPTH_TEST)
     for x, z, w, dd, turn, s in f["shades"]:
         a = math.radians(turn); shade["uBox"].value = (x, z, w, dd); shade["uTurn"].value = (math.cos(a), math.sin(a), s); shade_va.render(moderngl.TRIANGLE_STRIP)

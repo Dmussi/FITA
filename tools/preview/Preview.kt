@@ -31,7 +31,7 @@ fun main(args: Array<String>) {
             return """{"mesh":$id,"at":${nums(d.at.m)},"game":${d.game},"alpha":${d.alpha},"light":${d.light},"surface":${d.part.surface.id},"colour":${d.part.colour},"picture":"${d.part.picture}"}"""
         }
         File(out, "$name.json").writeText("""{"aspect":$aspect,"view":${nums((f.project * f.view).m)},"eye":${nums(f.eye)},"dark":${f.dark},"games":[${systems.joinToString(",") { "\"${it.id}\"" }}],"front":${shelf.index},
-"draws":[${f.draws.joinToString(",\n", transform = ::draw)}],"slot":[${f.slot.joinToString(",\n", transform = ::draw)}],
+"draws":[${f.draws.joinToString(",\n", transform = ::draw)}],"board":${draw(f.board)},"edge":${Models.EDGE},"slot":[${f.slot.joinToString(",\n", transform = ::draw)}],
 "shades":[${f.shades.joinToString(",") { "[${it.x},${it.z},${it.w},${it.d},${it.turn},${it.strength}]" }}]}""")
     }
     File(out, "meshes.json").writeText(meshes.keys.joinToString(",\n", "[", "]") { """{"v":${nums(it.corners)},"i":${it.order.joinToString(",", "[", "]")}}""" })

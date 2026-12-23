@@ -146,6 +146,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         private var tint = FloatArray(3) { .3f }
         private var aspect = 1.5f
         private var last = 0L
+        private var clock = 0f
         private var toldIndex = -1
         private var toldStage: Shelf.Stage? = null
 
@@ -194,6 +195,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             val dt = if (last == 0L) 0f else (now - last) / 1e9f
             last = now
             shelf.step(dt)
+            clock = (clock + min(dt, .05f)) % 3600f
             dress()
             glowMix = min(1f, glowMix + dt / .45f)
             tell()
@@ -289,13 +291,14 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, oldGlow)
             glUniform1i(room["uOld"], 0); glUniform1i(room["uNew"], 1)
             glUniform1f(room["uMix"], glowMix); glUniform1f(room["uFloor"], far[1] / far[3]); glUniform1f(room["uDim"], 1f - f.dark)
+            glUniform1f(room["uAspect"], aspect); glUniform1f(room["uTime"], clock)
             glBindVertexArray(quad); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
 
             glUseProgram(solid.id)
             glUniformMatrix4fv(solid["uView"], 1, false, see.m, 0)
             glUniform3f(solid["uEye"], f.eye[0], f.eye[1], f.eye[2])
             glUniform3f(solid["uGlow"], tint[0], tint[1], tint[2])
-            glUniform1i(solid["uPicture"], 0)
+            glUniform1i(solid["uPicture"], 0); glUniform1f(solid["uEdge"], Models.EDGE)
             glEnable(GL_DEPTH_TEST)
             // The reflection: its depth first, so nothing shows through a shut box.
             glUniform1f(solid["uMirror"], -1f)
@@ -304,6 +307,10 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glColorMask(true, true, true, true); glDepthFunc(GL_LEQUAL)
             for (d in f.draws) part(d, 1f - f.dark)
             glClear(GL_DEPTH_BUFFER_BIT)
+            // The varnish over it lets a little of the reflection through.
+            glDepthFunc(GL_LESS)
+            glUniform1f(solid["uMirror"], 1f)
+            part(f.board, 1f - f.dark)
 
             glDisable(GL_DEPTH_TEST)
             glUseProgram(shade.id)

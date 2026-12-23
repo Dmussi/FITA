@@ -3,7 +3,7 @@ package app.mussi.fita.core
 import kotlin.math.*
 
 /** How light meets a part. The numbers are the shader's. */
-enum class Surface(val id: Int) { MATTE(0), PLASTIC(1), PRINT(2), DISC(3), CLEAR(4) }
+enum class Surface(val id: Int) { MATTE(0), PLASTIC(1), PRINT(2), DISC(3), CLEAR(4), WOOD(5), CARD(6) }
 
 /** Which of the game's pictures a part wears. */
 enum class Picture { NONE, FRONT, SPINE, BACK, INSIDE, LABEL }
@@ -88,10 +88,10 @@ object Models {
         parts += Part(Shaper().ring(outer, inner, -h / 2, h / 2).turned(up).mesh(), Surface.MATTE, KRAFT)
         parts += Part(Shaper().solid(outer, -h / 2, -h / 2 + t).turned(up).mesh(), Surface.MATTE, KRAFT)
         val e = .0015f
-        parts += Part(Shaper().sheet(Outline.round(w, h, .004f, 1), d / 2 + e).mesh(), Surface.PRINT, 0xFFFFFF, Picture.FRONT)
-        parts += Part(Shaper().sheet(Outline.round(w, h, .004f, 1), -d / 2 - e, front = false).mesh(), Surface.PRINT, 0xFFFFFF, Picture.BACK)
-        parts += spine(w, h, d, 0f)
-        parts += Part(Shaper().sheet(Outline.round(d, h, .004f, 1), w / 2 + e).turned(Mat4.rotY(90f)).mesh(), Surface.PRINT, 0xFFFFFF, Picture.SPINE)
+        parts += Part(Shaper().sheet(Outline.round(w, h, .004f, 1), d / 2 + e).mesh(), Surface.CARD, 0xFFFFFF, Picture.FRONT)
+        parts += Part(Shaper().sheet(Outline.round(w, h, .004f, 1), -d / 2 - e, front = false).mesh(), Surface.CARD, 0xFFFFFF, Picture.BACK)
+        parts += spine(w, h, d, 0f, Surface.CARD)
+        parts += Part(Shaper().sheet(Outline.round(d, h, .004f, 1), w / 2 + e).turned(Mat4.rotY(90f)).mesh(), Surface.CARD, 0xFFFFFF, Picture.SPINE)
         // The top flap turns on the back edge, with a tongue that tucks in.
         val flap = Shaper().solid(outer, h / 2, h / 2 + t, .002f).turned(up)
         parts += Part(flap.mesh(), Surface.PRINT, INK, Picture.NONE, Joint.LID)
@@ -100,9 +100,18 @@ object Models {
         return BoxModel(Box.CARTON, w, h, d, parts, floatArrayOf(0f, 0f, 0f))
     }
 
-    private fun spine(w: Float, h: Float, d: Float, lip: Float) = Part(
+    private fun spine(w: Float, h: Float, d: Float, lip: Float, surface: Surface = Surface.PRINT) = Part(
         Shaper().sheet(Outline.round(d - lip, h - lip, .004f, 1), w / 2 + .0015f).turned(Mat4.rotY(-90f)).mesh(),
-        Surface.PRINT, 0xFFFFFF, Picture.SPINE)
+        surface, 0xFFFFFF, Picture.SPINE)
+
+    /** The shelf's board: thick wood with a rounded front edge. */
+    val board: Part by lazy {
+        // Drawn as its side, then turned so its length runs across.
+        val side = Outline.soften(listOf(P(EDGE, 0f), P(-1.9f, 0f), P(-1.9f, -.17f), P(EDGE, -.17f)), .035f, 5)
+        Part(Shaper().solid(side, -9f, 9f).turned(Mat4.rotY(-90f)).mesh(), Surface.WOOD, 0x8A5631)
+    }
+    /** How far the board comes towards you. */
+    const val EDGE = .92f
 
     // ---- Media ---------------------------------------------------------
 
