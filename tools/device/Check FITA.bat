@@ -2,7 +2,7 @@
 setlocal enabledelayedexpansion
 title Check FITA
 cd /d "%~dp0"
-rem Finds adb, installs the newest FITA-debug.zip from Downloads if you say so,
+rem Finds adb, gets and installs the newest FITA Next if you say so,
 rem takes a fixed tour of FITA Next on the handheld and saves pictures, a video
 rem and FITA's own log in the "check" folder here. It starts no game and
 rem changes no settings.
@@ -27,41 +27,28 @@ if errorlevel 1 (
   goto end
 )
 
-set "ZIP="
-for /f "delims=" %%F in ('dir /b /o-d "%USERPROFILE%\Downloads\FITA-debug*.zip" 2^>nul') do if not defined ZIP set "ZIP=%%F"
-if defined ZIP (
-  choice /m "Install !ZIP! first"
-  if not errorlevel 2 (
-    if exist "%TEMP%\fita-apk" rd /s /q "%TEMP%\fita-apk"
-    mkdir "%TEMP%\fita-apk"
-    tar -xf "%USERPROFILE%\Downloads\!ZIP!" -C "%TEMP%\fita-apk"
-    set "APK="
-    for %%A in ("%TEMP%\fita-apk\*.apk") do set "APK=%%A"
-    if not defined APK (
-      echo There is no app inside !ZIP!. Download it again.
-      goto end
-    )
-    "%ADB%" install -r "!APK!"
-    if errorlevel 1 (
-      echo.
-      echo It did not install over the FITA Next that is there now. That happens
-      echo once, because earlier previews were signed differently.
-      choice /m "Remove the old FITA Next and install the new one? You choose its folders again"
-      if errorlevel 2 goto end
-      "%ADB%" uninstall app.mussi.fita.launcher.next
-      "%ADB%" install "!APK!"
-      if errorlevel 1 (
-        echo It still did not install. Send Claude a photo of this window.
-        goto end
-      )
-    )
-    echo.
-    echo Installed. If FITA has no games yet, choose your ROMs folder on the
-    echo handheld now, wait until your consoles show, then come back here.
-    pause
-  )
+choice /m "Get the newest FITA Next and install it first"
+if errorlevel 2 goto tour
+set "APK=%TEMP%\FITA-next.apk"
+if exist "%APK%" del /q "%APK%"
+echo Downloading...
+curl.exe -fL --retry 2 -o "%APK%" https://github.com/Dmussi/FITA/releases/download/next/FITA-next.apk
+if errorlevel 1 (
+  echo It did not download. Is there internet? Try again in a minute.
+  goto end
 )
+"%ADB%" install -r "%APK%"
+if errorlevel 1 (
+  echo It did not install. Send Claude a photo of this window.
+  goto end
+)
+del /q "%APK%"
+echo.
+echo Installed. If FITA has no games yet, choose your ROMs folder on the
+echo handheld now, wait until your consoles show, then come back here.
+pause
 
+:tour
 echo.
 echo Version on the handheld:
 "%ADB%" shell "dumpsys package app.mussi.fita.launcher.next | grep -m1 versionName"
