@@ -72,6 +72,13 @@ object Art {
             // Shaped like the sticker already: it is one.
             if (scan.width / scan.height.toFloat() / shape in .8f..1.25f) return scan
         }
+        // A thin strip has no room for a cover: the title goes there.
+        if (shape > 3.4f) return canvas(768, (768 / shape).toInt()) { c ->
+            c.drawColor(tone(average(front), .8f))
+            val p = text(c.height * .56f).apply { textAlign = Paint.Align.CENTER }
+            while (p.measureText(game.title) > c.width * .92f && p.textSize > 12f) p.textSize -= 1f
+            c.drawText(game.title, c.width / 2f, c.height / 2f - (p.ascent() + p.descent()) / 2f, p)
+        }
         return cut(front, shape, 512)
     }
 

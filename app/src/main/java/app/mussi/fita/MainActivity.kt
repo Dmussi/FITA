@@ -285,7 +285,18 @@ class MainActivity : Activity() {
         menu.row("Scan for Games") { if (roms() == null) pick(ROMS) else scan() }
         menu.row("ROM Folder", name(roms())) { pick(ROMS) }
         menu.row("Artwork Folder", name(media())) { pick(MEDIA) }
+        menu.row("Credits") { credits() }
         menu.open()
+    }
+
+    private fun credits() {
+        GlassMenu(this, "Credits", "FITA is made by Diego Mussi, with ChatGPT and Claude.\n\n" +
+            "Cartridge art for Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, PC Engine, Lynx, " +
+            "Neo Geo Pocket and WonderSwan: slot. for Android by Baggio94, a port of slot. by Brandon Kowalski, with artwork by Markus. GPL-3.0.\n\n" +
+            "Some console photos: Evan Amos, public domain.\n\nConsole names and designs belong to their makers. FITA isn't connected with them.")
+            .row("FITA on GitHub", "Source and licences") { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Dmussi/FITA"))) } }
+            .row("Close") {}
+            .open(1)
     }
 
     private fun emulator(system: GameSystem) {

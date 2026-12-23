@@ -30,7 +30,8 @@ On a dual-screen handheld the second screen opens by itself: the box, screenshot
 
 - The bedroom, the capybara and the pictures of the Game Boy, Game Boy Color, Game Boy Advance, DS, 3DS, NES, Super Nintendo, Nintendo 64, PlayStation and PSP were made by Diego Mussi with ChatGPT.
 - The other consoles are photographs by [Evan Amos](https://commons.wikimedia.org/wiki/User:Evan-Amos), public domain (Neo Geo Pocket and WonderSwan: CC0).
-- The DS, 3DS, Nintendo 64, Switch, PSP and disc faces were made by Diego and Claude for D-Slot. The DS and 3DS ones were rendered from two Creative Commons models that need no credit. Every other cartridge is modelled in FITA's code.
+- The DS, 3DS, Nintendo 64, Switch, PSP and disc faces were made by Diego and Claude for D-Slot, the cards and cartridge from Diego's own photos.
+- **The Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, PC Engine, Lynx, Neo Geo Pocket and WonderSwan cartridges are from [slot. for Android](https://github.com/Baggio94/slot-for-android) by Baggio94**, a port of [slot.](https://slot-cfw.fyi/) by Brandon Kowalski, with artwork by [Markus](https://github.com/MarkusMaribu). They are used under the [GPL-3.0](art/carts/slot/LICENSE); see [art/carts/slot](art/carts/slot/README.md).
 - Console names and designs belong to their makers. FITA isn't connected with them.
 
 ## Build

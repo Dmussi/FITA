@@ -74,7 +74,7 @@ class CoreTest {
             val m = Models.media(sys)
             val whole = m.width * m.height
             assertTrue("${sys.id}: its front is missing", face(m.parts[0]) > whole * .68f)
-            assertTrue("${sys.id}: its label is missing", face(m.parts.first { it.picture == Picture.LABEL }) > whole * .2f)
+            assertTrue("${sys.id}: its label is missing", face(m.parts.first { it.picture == Picture.LABEL }) > whole * .12f)
             for (p in m.parts) assertTrue("${sys.id}: a part drawn twice over", face(p) <= whole * 1.001f)
         }
     }

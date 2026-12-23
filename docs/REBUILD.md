@@ -24,6 +24,9 @@ is a *fita*.
   It is run at the end of each step.
 - Facts aren't code: an emulator's package name or a file format is the same
   for everyone.
+- One exception, Diego's choice on 23 December 2026: slot.'s cartridge pictures,
+  under their GPL-3.0 licence and with credit, in `art/carts/slot` only. They
+  can be replaced one by one with FITA's own. This is for art, not code.
 - No console makers' names or logos drawn into our art, and no product photos,
   except the consoles on the system select, which today's FITA already has.
 - Third-party libraries and data are listed in the README with their licences.
