@@ -126,6 +126,8 @@ void main() {
     vec3 r = reflect(-v, n);
     float alpha = uAlpha;
     if (uSurface == 1) {
+        // Moulded plastic: a fine tooth that catches the light.
+        if (!uHasPicture) c *= 0.945 + 0.11 * noise(vUv * 190.0);
         c += room(r, 0.55) * (0.045 + 0.50 * graze);
     } else if (uSurface == 2) {
         c += room(r, 0.10) * (0.040 + 0.60 * graze);

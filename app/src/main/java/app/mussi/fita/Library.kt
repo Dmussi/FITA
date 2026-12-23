@@ -46,8 +46,9 @@ object Library {
         return found
     }
 
-    /** Reads everything again. Slow on a big card: never on the main thread. */
-    fun scan(context: Context, roms: Uri, media: Uri?): List<Game> {
+    /** Reads everything again. Slow on a big card: never on the main thread.
+     *  [tell] hears the system being read and the games found so far. */
+    fun scan(context: Context, roms: Uri, media: Uri?, tell: (String, Int) -> Unit): List<Game> {
         val root = DocumentsContract.getTreeDocumentId(roms)
         val own = Systems.ofFolder(root.substringAfterLast('/').substringAfterLast(':'))
         // The folder of all systems, or one system's folder on its own.
@@ -66,6 +67,7 @@ object Library {
         }
         val games = ArrayList<Game>()
         for ((system, folder) in folders) {
+            tell(system.name, games.size)
             val pictures = HashMap<String, Map<String, Uri>>()
             mediaFolders[system.id]?.let { id ->
                 val kinds = runCatching { list(context, media!!, id) }.getOrDefault(emptyList())
@@ -83,6 +85,7 @@ object Library {
             read(roms, folder)
             listFolders[system.id]?.let { read(media!!, it) }
             collect(context, roms, folder, system, pictures, facts, games, 0)
+            tell(system.name, games.size)
         }
         val order = Systems.all.withIndex().associate { it.value.id to it.index }
         return games.sortedWith(compareBy({ order[it.system.id] }, { Titles.sortKey(it.title) }, { it.file }))

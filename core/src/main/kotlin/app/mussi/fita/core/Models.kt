@@ -6,7 +6,9 @@ import kotlin.math.*
 enum class Surface(val id: Int) { MATTE(0), PLASTIC(1), PRINT(2), DISC(3), CLEAR(4), WOOD(5), CARD(6), PHOTO(7) }
 
 /** Which of the game's pictures a part wears. */
-enum class Picture { NONE, FRONT, SPINE, BACK, INSIDE, LABEL }
+enum class Picture { NONE, FRONT, SPINE, BACK, INSIDE, LABEL,
+    /** The cartridge's own face, one for all of a system's games. */
+    SHELL }
 
 /** What a part moves with. */
 enum class Joint { BODY, LID }
@@ -115,8 +117,25 @@ object Models {
 
     // ---- Media ---------------------------------------------------------
 
-    fun media(system: GameSystem): MediaModel = made.getOrPut(system.id) { build(system.media, system.cart) }
+    fun media(system: GameSystem): MediaModel = made.getOrPut(system.id) { skinned(system) ?: build(system.media, system.cart) }
     private val made = java.util.concurrent.ConcurrentHashMap<String, MediaModel>()
+
+    /** A cartridge or disc from its picture, at its real size. */
+    private fun skinned(system: GameSystem): MediaModel? {
+        val skin = Skins[system.id] ?: return null
+        val plain = build(system.media, system.cart)
+        if (plain.round) return disc(plain.width / 2, system.cart, skin)
+        val w = plain.width
+        val h = w / skin.aspect
+        val d = plain.depth
+        fun points(f: FloatArray) = List(f.size / 2) { P(f[it * 2] * w, f[it * 2 + 1] * h) }
+        val shape = points(skin.outline)
+        // The picture has its own moulded edge, so the solid's stays sharp.
+        return MediaModel(w, h, d, listOf(
+            Part(Shaper().solid(shape, -d / 2, d / 2).mesh(), Surface.PLASTIC, system.cart),
+            Part(Shaper().sheet(shape, d / 2 + .0015f).mesh(), Surface.PLASTIC, 0xFFFFFF, Picture.SHELL),
+            Part(Shaper().sheet(points(skin.label), d / 2 + .003f).mesh(), Surface.PRINT, 0xFFFFFF, Picture.LABEL)), false)
+    }
 
     private fun build(kind: Media, c: Int): MediaModel = when (kind) {
         // A step cut from the top right corner tells which way it goes in.
@@ -149,7 +168,7 @@ object Models {
 
     private fun cart(w: Float, h: Float, d: Float, colour: Int, shape: List<P>, corner: Float, label: List<P>, grips: List<Bar>): MediaModel {
         val soft = Outline.soften(shape, corner)
-        val body = Shaper().solid(soft, -d / 2, d / 2, min(.014f, d * .22f)).mesh()
+        val body = Shaper().solid(soft, -d / 2, d / 2, min(min(.014f, d * .22f), corner * .55f)).mesh()
         val raised = Shaper()
         for (g in grips) raised.solid(Outline.round(g.w, g.h, min(g.w, g.h) / 2f, 3, g.x, g.y), d / 2 - .004f, d / 2 + .007f, .003f)
         // The label sits in a shallow frame, so its edge catches the light.
@@ -164,12 +183,14 @@ object Models {
             Part(Shaper().sheet(label, d / 2 + .002f).mesh(), Surface.PRINT, 0xFFFFFF, Picture.LABEL)), false)
     }
 
-    private fun disc(r: Float, colour: Int): MediaModel {
+    private fun disc(r: Float, colour: Int, skin: Skin? = null): MediaModel {
         val d = .012f
         val steps = 96
         return MediaModel(2 * r, 2 * r, d, listOf(
-            Part(Shaper().ring(Outline.circle(r, steps), Outline.circle(.075f, steps), -d / 2, d / 2).mesh(), Surface.DISC, colour),
-            Part(Shaper().ring(Outline.circle(r * .975f, steps), Outline.circle(r * .28f, steps), d / 2, d / 2 + .0015f).mesh(), Surface.PRINT, 0xFFFFFF, Picture.LABEL)), true)
+            Part(Shaper().ring(Outline.circle(r, steps), Outline.circle(skin?.let { r * it.hole } ?: .075f, steps), -d / 2, d / 2).mesh(), Surface.DISC, colour),
+            // The clear hub and the print around it.
+            skin?.let { Part(Shaper().ring(Outline.circle(r, steps), Outline.circle(r * it.hole, steps), d / 2, d / 2 + .001f).mesh(), Surface.PLASTIC, 0xFFFFFF, Picture.SHELL) },
+            Part(Shaper().ring(Outline.circle(r * .982f, steps), Outline.circle(r * (skin?.hub ?: .28f), steps), d / 2, d / 2 + .002f).mesh(), Surface.PRINT, 0xFFFFFF, Picture.LABEL)).filterNotNull(), true)
     }
 
     private fun umd(colour: Int): MediaModel {

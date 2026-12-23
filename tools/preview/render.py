@@ -61,6 +61,9 @@ bedroom = picture(ART / "bedroom.webp"); consoles = {}
 def console(n):
     if n not in consoles: consoles[n] = picture(ART / f"consoles/{n}.webp")
     return consoles[n]
+def cart(n):
+    if "cart:" + n not in consoles: consoles["cart:" + n] = picture(ART / f"carts/{n}.webp")
+    return consoles["cart:" + n]
 for name in names:
     f = json.loads((src/f"{name}.json").read_text()); W = int(H * f["aspect"])
     ms = ctx.framebuffer(ctx.renderbuffer((W, H), samples=4), ctx.depth_renderbuffer((W, H), samples=4)); fb = ctx.simple_framebuffer((W, H))
@@ -77,6 +80,7 @@ for name in names:
         for k, x in dict(uEye=tuple(f["eye"]), uColour=((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255), uGlow=tuple(avg), uAlpha=d["alpha"],
                          uLight=d["light"] * (1 - f["dark"]), uMirror=mirror, uEdge=f["edge"], uSurface=d["surface"], uHasPicture=d["picture"] != "NONE", uPicture=0).items(): put(solid, k, x)
         if d["surface"] == 7: console(f["games"][d["game"]]).use(0)
+        elif d["picture"] == "SHELL": cart(f["games"][d["game"]]).use(0)
         elif d["picture"] != "NONE": game(d["game"], f["games"][d["game"]])[0][d["picture"]].use(0)
         meshes[d["mesh"]].render()
     # The reflection: its depth first, so nothing shows through a shut box.

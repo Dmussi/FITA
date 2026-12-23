@@ -2,6 +2,7 @@ package app.mussi.fita
 
 import android.app.Activity
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
@@ -13,6 +14,7 @@ import android.view.WindowInsetsController
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import app.mussi.fita.core.GameSystem
@@ -29,6 +31,10 @@ class MainActivity : Activity() {
     private lateinit var hints: TextView
     private lateinit var foot: View
     private lateinit var welcome: LinearLayout
+    /** Up while folders are read: what is being read, and how far it got. */
+    private lateinit var busy: LinearLayout
+    private lateinit var busyTitle: TextView
+    private lateinit var busyLine: TextView
     private var library: List<Game> = emptyList()
     private var systems: List<GameSystem> = emptyList()
     /** The console in front, in the lobby. */
@@ -60,8 +66,8 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             setShadowLayer(dp(6).toFloat(), 0f, dp(1).toFloat(), 0xB0000000.toInt())
         }
-        hints = Glass.text(this, 13f, Glass.MUTED).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0); setShadowLayer(dp(4).toFloat(), 0f, 0f, 0xB0000000.toInt()) }
-        foot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(32), 0, dp(32), dp(16)); addView(titleText); addView(hints) }
+        hints = Glass.text(this, 13f, Glass.MUTED).apply { gravity = Gravity.CENTER; setPadding(dp(14), dp(7), dp(14), dp(7)); setShadowLayer(dp(4).toFloat(), 0f, 0f, 0xB0000000.toInt()) }
+        foot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(32), 0, dp(32), dp(16)); addView(titleText); addView(hints, LinearLayout.LayoutParams(-2, -2)) }
         welcome = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             background = Glass.panel(context)
@@ -76,6 +82,20 @@ class MainActivity : Activity() {
         setContentView(root)
         // Start works from any touch screen too.
         head.setOnClickListener { menu() }
+        head.isFocusable = false
+        head.defaultFocusHighlightEnabled = false
+        busy = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = Glass.panel(context)
+            setPadding(dp(26), dp(20), dp(30), dp(20))
+            isClickable = true; isFocusable = false
+            addView(ProgressBar(context).apply { indeterminateTintList = ColorStateList.valueOf(Glass.MINT) }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(18) })
+            busyTitle = Glass.text(context, 19f, bold = true)
+            busyLine = Glass.text(context, 14f, Glass.MUTED).apply { setPadding(0, dp(6), 0, 0) }
+            addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; minimumWidth = dp(230); addView(busyTitle); addView(busyLine) })
+            visibility = View.GONE
+        }
+        root.addView(busy, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
 
         shelf.onChange = { i, s -> if (system != null) { index = i.coerceAtLeast(0); stage = s; label() } }
         shelf.onSystem = { i -> if (system == null && i >= 0) { front = i; label() } }
@@ -148,6 +168,11 @@ class MainActivity : Activity() {
             hints.text = if (stage == Shelf.Stage.BROWSING || stage == Shelf.Stage.CLOSING) "A  Open     B  Consoles     L1 R1  System     L2 R2  Letter"
                 else "A  Play     B  Put back"
         }
+        // With a box open its cover says the title, and words over it don't read.
+        val open = system != null && stage != Shelf.Stage.BROWSING
+        titleText.visibility = if (open) View.GONE else View.VISIBLE
+        hints.background = if (open) Glass.panel(this, 16) else null
+        hints.setTextColor(if (open) Glass.INK else Glass.MUTED)
         SecondActivity.showing = if (g != null) Showing.OneGame(g)
             else console?.let { c -> Showing.Console(c, library.count { it.system === c }) } ?: Showing.Nothing
         val away = stage == Shelf.Stage.INSERTING || stage == Shelf.Stage.INSIDE
@@ -224,6 +249,7 @@ class MainActivity : Activity() {
     }
 
     private fun press() {
+        if (busy.visibility == View.VISIBLE) return
         if (library.isEmpty()) pick(ROMS)
         else if (system == null) systems.getOrNull(front)?.let(::enter)
         else shelf.press()
@@ -251,6 +277,7 @@ class MainActivity : Activity() {
     private fun name(uri: Uri?) = uri?.let { runCatching { DocumentsContract.getTreeDocumentId(it).substringAfter(':') }.getOrNull() } ?: "Not set"
 
     private fun menu() {
+        if (busy.visibility == View.VISIBLE) return
         val at = system ?: systems.getOrNull(front)
         val menu = GlassMenu(this, "FITA")
         if (at != null) menu.row("Emulator for ${at.name}", Emulators.chosen(this, at.id)?.name ?: "None") { emulator(at) }
@@ -302,14 +329,22 @@ class MainActivity : Activity() {
         val from = roms() ?: return
         val art = media()
         val mine = ++scans
-        toast("Looking for games…")
+        welcome.visibility = View.GONE
+        busyTitle.text = if (library.isEmpty()) "Looking for games…" else "Reading your folders…"
+        busyLine.text = "This can take a minute on a big card."
+        busy.visibility = View.VISIBLE
         worker.execute {
-            val found = runCatching { Library.scan(this, from, art) }
+            val found = runCatching {
+                Library.scan(this, from, art) { system, games ->
+                    runOnUiThread { if (mine == scans) busyLine.text = if (games == 0) system else "$system  ·  $games ${if (games == 1) "game" else "games"} so far" }
+                }
+            }
             found.onSuccess { Library.keep(this, it) }
             runOnUiThread {
                 if (isDestroyed || mine != scans) return@runOnUiThread
+                busy.visibility = View.GONE
                 found.onSuccess { show(it); if (it.isNotEmpty() && media() == null) artwork(); toast("${it.size} ${if (it.size == 1) "game" else "games"}") }
-                    .onFailure { toast("The ROM folder can't be read. Choose it again.") }
+                    .onFailure { show(library); toast("The ROM folder can't be read. Choose it again.") }
             }
         }
     }

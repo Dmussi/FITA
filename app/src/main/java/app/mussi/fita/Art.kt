@@ -15,6 +15,8 @@ import android.net.Uri
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import app.mussi.fita.core.LabelBox
+import app.mussi.fita.core.LabelCrop
 import app.mussi.fita.core.Picture
 import kotlin.math.max
 import kotlin.math.min
@@ -50,10 +52,37 @@ object Art {
             Picture.SPINE to (load(context, game.art["spines"])?.takeIf { it.height > it.width } ?: spine(game.title, depth / h, mean)),
             Picture.BACK to (load(context, game.art["backcovers"]) ?: back(game, w / h, mean, shot)),
             Picture.INSIDE to booklet(game, w / h, shot ?: front),
-            // A disc's own scan is its face; a cartridge's shows the whole
-            // cartridge, so its label is cut from the cover for now.
-            Picture.LABEL to ((if (round) load(context, game.art["physicalmedia"], 512) else null) ?: cut(front, label.first / label.second, 512)))
+            Picture.LABEL to label(context, game, front, label.first / label.second, round))
         return GameArt(front, pictures, glow, aspect)
+    }
+
+    /**
+     * The sticker on the cartridge. ES-DE's physicalmedia is a scan of the
+     * whole cartridge or card, so the sticker is found on it and cut out. With
+     * no scan, the cover stands in.
+     */
+    private fun label(context: Context, game: Game, front: Bitmap, shape: Float, round: Boolean): Bitmap {
+        val scan = load(context, game.art["physicalmedia"], 900)?.let { if (it.config == Bitmap.Config.ARGB_8888) it else it.copy(Bitmap.Config.ARGB_8888, false) }
+        if (scan != null && (round || game.system.id == "psp")) return trimmed(scan)
+        if (scan != null) {
+            val px = IntArray(scan.width * scan.height).also { scan.getPixels(it, 0, scan.width, 0, 0, scan.width, scan.height) }
+            val box = (if (game.system.id == "switch") LabelCrop.sticker(px, scan.width, scan.height)?.let { intArrayOf(it[0], it[1], it[0] + it[2], it[1] + it[3]) } else null)
+                ?: LabelBox.find(px, scan.width, scan.height)
+            if (box != null) return Bitmap.createBitmap(scan, box[0], box[1], box[2] - box[0], box[3] - box[1])
+            // Shaped like the sticker already: it is one.
+            if (scan.width / scan.height.toFloat() / shape in .8f..1.25f) return scan
+        }
+        return cut(front, shape, 512)
+    }
+
+    /** Without the clear margin round it, so a disc's scan fills the disc. */
+    private fun trimmed(b: Bitmap): Bitmap {
+        var l = b.width; var t = b.height; var r = -1; var d = -1
+        for (y in 0 until b.height step 2) for (x in 0 until b.width step 2) if (Color.alpha(b.getPixel(x, y)) > 100) {
+            if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > d) d = y
+        }
+        if (r - l < b.width / 4 || d - t < b.height / 4) return b
+        return Bitmap.createBitmap(b, l, t, r - l + 1, d - t + 1)
     }
 
     private fun canvas(w: Int, h: Int, draw: (Canvas) -> Unit): Bitmap =
@@ -69,8 +98,11 @@ object Art {
     private fun tone(c: Int, by: Float) = Color.rgb((Color.red(c) * by).toInt().coerceIn(0, 255), (Color.green(c) * by).toInt().coerceIn(0, 255), (Color.blue(c) * by).toInt().coerceIn(0, 255))
 
     private fun cut(b: Bitmap, shape: Float, edge: Int): Bitmap {
-        val w = min(b.width.toFloat(), b.height * shape)
-        val h = w / shape
+        // A little squeeze keeps the title in; past that the edges go.
+        val own = b.width / b.height.toFloat()
+        val take = if (shape / own in .80f..1.25f) own else if (shape > own) shape / 1.25f else shape / .80f
+        val w = min(b.width.toFloat(), b.height * take)
+        val h = min(b.height.toFloat(), w / take)
         val x = (b.width - w) / 2f
         // A little above the middle: where covers keep their title and hero.
         val y = (b.height - h) * .32f

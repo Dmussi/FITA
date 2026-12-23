@@ -59,6 +59,38 @@ class CoreTest {
         }
     }
 
+    @Test fun everyCartridgeHasAWholeFace() {
+        // The Game Boy's cut corner once left its front undrawn.
+        fun face(p: Part): Float {
+            val c = p.mesh.corners
+            var sum = 0f
+            for (t in p.mesh.order.indices step 3) {
+                val (a, b, d) = List(3) { p.mesh.order[t + it].toInt() * 8 }
+                if (c[a + 5] > .99f) sum += ((c[b] - c[a]) * (c[d + 1] - c[a + 1]) - (c[b + 1] - c[a + 1]) * (c[d] - c[a])) / 2
+            }
+            return sum
+        }
+        for (sys in Systems.all) {
+            val m = Models.media(sys)
+            val whole = m.width * m.height
+            assertTrue("${sys.id}: its front is missing", face(m.parts[0]) > whole * .68f)
+            assertTrue("${sys.id}: its label is missing", face(m.parts.first { it.picture == Picture.LABEL }) > whole * .2f)
+            for (p in m.parts) assertTrue("${sys.id}: a part drawn twice over", face(p) <= whole * 1.001f)
+        }
+    }
+
+    @Test fun theLabelIsFoundOnACartridgeScan() {
+        val w = 120; val h = 130
+        val px = IntArray(w * h) { i ->
+            val x = i % w; val y = i / w
+            if (x in 20..99 && y in 45..109) (0xFF shl 24) or ((x * 3) shl 16) or (y shl 8) or 220 else 0xFF9A9CA0.toInt()
+        }
+        val box = LabelBox.find(px, w, h)!!
+        assertTrue(abs(box[0] - 20) <= 2 && abs(box[1] - 45) <= 2 && abs(box[2] - 100) <= 2 && abs(box[3] - 110) <= 2)
+        // A label on its own is left as it is.
+        assertNull(LabelBox.find(IntArray(w * h) { (0xFF shl 24) or (it * 2654435 and 0xFFFFFF) }, w, h))
+    }
+
     @Test fun hollowShapesFillExactly() {
         // An L: two triangles too many would cover its missing corner.
         val l = listOf(P(0f, 0f), P(2f, 0f), P(2f, 1f), P(1f, 1f), P(1f, 2f), P(0f, 2f))
