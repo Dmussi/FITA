@@ -30,7 +30,7 @@ shot() {
 input keyevent 224; sleep 1; wm dismiss-keyguard; sleep 1
 logcat -c
 am force-stop $P
-screenrecord --time-limit 80 --bit-rate 6000000 $O/tour.mp4 >/dev/null 2>&1 &
+screenrecord --time-limit 100 --bit-rate 6000000 $O/tour.mp4 >/dev/null 2>&1 &
 R=$!
 sleep 1
 am start -W -n $P/app.mussi.fita.MainActivity > $O/start.txt 2>&1
@@ -49,8 +49,12 @@ key 97 1; shot 11-menu-closed
 key 97 2; shot 12-back-to-consoles
 key 106 2; shot 13-quick-settings
 key 97 1
-# Get Apps is the first row of the menu here. It is only looked at: nothing is installed.
-key 108 1; key 96 4; shot 14-get-apps
+key 100 1; key 96 .5; key 22 .5; key 96 1; shot 16-search
+key 97 1
+key 108 1; key 20 .5; key 96 2; shot 17-play-time
+key 97 1
+# Get Apps is the third row of the menu here. It is only looked at: nothing is installed.
+key 108 1; key 20 .5; key 20 .5; key 96 4; shot 14-get-apps
 key 103 2; key 103 2; shot 15-another-kind
 key 97 1
 save

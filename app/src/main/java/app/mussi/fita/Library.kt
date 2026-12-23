@@ -24,6 +24,8 @@ class Game(
 ) {
     val title = Titles.of(file)
     val id get() = rom.toString()
+    /** The same when its folder moves: favorites and play time go by it. */
+    val key get() = "${system.id}/$file"
 }
 
 /** The ROM folder and ES-DE's artwork folder, read once and remembered. */

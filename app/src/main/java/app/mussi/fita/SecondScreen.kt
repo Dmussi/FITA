@@ -26,14 +26,13 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import app.mussi.fita.core.GameSystem
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
 /** What the second screen shows: a console and its games, or one game. */
 sealed interface Showing {
-    class Console(val system: GameSystem, val games: Int) : Showing
-    class OneGame(val game: Game) : Showing
+    class Console(val place: Place) : Showing
+    class OneGame(val game: Game, val played: String = "") : Showing
     data object Nothing : Showing
 }
 
@@ -236,7 +235,7 @@ class SecondView(context: Context) : FrameLayout(context) {
         about = Glass.text(context, 16f).apply { setLineSpacing(0f, 1.25f); setPadding(dp(4), dp(4), dp(4), dp(12)) }
         scroll = ScrollView(context).apply { isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dp(24)); addView(about); visibility = View.GONE }
         title = Glass.text(context, 21f, bold = true).apply { gravity = Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
-        line = Glass.text(context, 14f, Glass.MUTED).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0); maxLines = 2 }
+        line = Glass.text(context, 14f, Glass.MUTED).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0); maxLines = 3; setLineSpacing(0f, 1.2f) }
         dots = Glass.text(context, 13f, Glass.MINT).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) }
         cardSays = Glass.text(context, 16f, Glass.MUTED).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.2f); setPadding(dp(20), dp(14), dp(20), dp(18)) }
         cardDoes = Glass.text(context, 17f, bold = true).apply { gravity = Gravity.CENTER; background = Glass.pill(context, true); setPadding(dp(26), dp(14), dp(26), dp(14)) }
@@ -314,10 +313,10 @@ class SecondView(context: Context) : FrameLayout(context) {
         card.visibility = View.GONE
         when (val now = showing) {
             is Showing.Console -> {
-                title.text = now.system.name
-                line.text = "${now.games} ${if (now.games == 1) "game" else "games"}"
+                title.text = now.place.name
+                line.text = now.place.count
                 dots.text = ""
-                put(mine) { Consoles.picture(context, now.system) }
+                put(mine) { Consoles.picture(context, now.place) }
             }
             is Showing.OneGame -> {
                 val g = now.game
@@ -325,7 +324,7 @@ class SecondView(context: Context) : FrameLayout(context) {
                 // The page last looked at, or the box when this game lacks it.
                 val at = if (page in all) page else Page.BOX
                 title.text = g.title
-                line.text = if (at == Page.ABOUT || g.facts.isBlank()) g.system.name else g.facts
+                line.text = listOf(if (at == Page.ABOUT || g.facts.isBlank()) g.system.name else g.facts, now.played).filter { it.isNotBlank() }.joinToString("\n")
                 dots.text = if (all.size < 2) "" else all.joinToString(" ") { if (it == at) "●" else "○" } + "   " + at.title
                 if (at == Page.ABOUT) {
                     picture.visibility = View.GONE; scroll.visibility = View.VISIBLE; scroll.scrollTo(0, 0)

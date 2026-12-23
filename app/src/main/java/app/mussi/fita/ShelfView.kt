@@ -60,7 +60,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
     }
 
     /** Main thread. */
-    fun systems(list: List<GameSystem>, index: Int) = act { painter.systems(list, index) }
+    fun systems(list: List<Place>, index: Int) = act { painter.systems(list, index) }
     fun show(games: List<Game>, index: Int) { inLobby = false; act { painter.show(games, index) } }
     fun lobby() { inLobby = true; act { painter.leave() } }
     fun move(by: Int) = act { if (painter.lobbyUp) painter.lobby.move(by) else painter.shelf.move(by) }
@@ -155,7 +155,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         private var capySheet = 0
         private var capyStage = Shelf.Stage.BROWSING
         var lobbyUp = true; private set
-        private var consoles: List<GameSystem> = emptyList()
+        private var consoles: List<Place> = emptyList()
         private val photos = HashMap<String, Int>()
         /** 0 here, 1 out of sight: the consoles to the left, the boxes to the right. */
         private val lobbyAway = Spring(0f, 7.5f)
@@ -209,7 +209,10 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             shelfAway.value = maxOf(shelfAway.value, .55f); shelfAway.target = 0f
         }
 
-        fun systems(list: List<GameSystem>, index: Int) {
+        fun systems(list: List<Place>, index: Int) {
+            // Collections change their looks: those no longer seen go.
+            val gone = (consoles.map { it.look } - list.map { it.look }.toSet()).mapNotNull { photos.remove(it) }.toIntArray()
+            if (gone.isNotEmpty()) glDeleteTextures(gone.size, gone, 0)
             consoles = list
             lobby.show(list.map { Consoles.shape(context, it) }, index.coerceIn(0, maxOf(0, list.size - 1)))
             toldSystem = -1
@@ -423,8 +426,8 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
 
         /** A console: its picture is loaded the first time it is seen. */
         private fun photo(d: Draw) {
-            val system = consoles[d.game]
-            part(d, 1f, photos.getOrPut(system.id) { texture(Consoles.picture(context, system), true) })
+            val place = consoles[d.game]
+            part(d, 1f, photos.getOrPut(place.look) { texture(Consoles.picture(context, place), true) })
         }
 
         private fun part(d: Draw, light: Float, wear: Int = 0) {

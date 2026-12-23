@@ -1,7 +1,6 @@
 package app.mussi.fita
 
 import android.app.Activity
-import android.app.Dialog
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -62,9 +61,8 @@ class Notes : NotificationListenerService() {
 }
 
 /** What Android's own panel does, without leaving FITA. L3 opens it. */
-class QuickPanel(private val activity: Activity, private val second: SecondScreen) : Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar) {
+class QuickPanel(private val activity: Activity, private val second: SecondScreen) : GlassDialog(activity) {
     private val dp = { v: Int -> Glass.dp(activity, v) }
-    private val held = Held()
     private val audio = activity.getSystemService(AudioManager::class.java)
     private val rules = activity.getSystemService(NotificationManager::class.java)
     private val tick = Handler(Looper.getMainLooper())
@@ -73,6 +71,7 @@ class QuickPanel(private val activity: Activity, private val second: SecondScree
         val picture = GlyphView(activity, glyph)
         val state = Glass.text(activity, 12f, Glass.MUTED).apply { gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) }
         val view = LinearLayout(activity).apply {
+            defaultFocusHighlightEnabled = false
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(4), dp(11), dp(4), dp(10))
             addView(picture, LinearLayout.LayoutParams(dp(28), dp(28)).apply { bottomMargin = dp(7) })
             addView(Glass.text(activity, 13f).apply { text = name; gravity = Gravity.CENTER; maxLines = 1 }); addView(state)
@@ -101,7 +100,7 @@ class QuickPanel(private val activity: Activity, private val second: SecondScree
         Tile(Glyph.WIFI, "Wi-Fi") { go(if (android.os.Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS) },
         Tile(Glyph.BLUETOOTH, "Bluetooth") { go(Settings.ACTION_BLUETOOTH_SETTINGS) },
         Tile(Glyph.QUIET, "Quiet") { quiet() },
-        if (second.other() != null) Tile(Glyph.SCREENS, "Second Screen") { second.on = !second.on } else null,
+        if (second.other() != null) Tile(Glyph.SCREENS, "2nd Screen") { second.on = !second.on } else null,
         Tile(Glyph.GEAR, "Settings") { go(Settings.ACTION_SETTINGS) },
     )
     private val bars = listOf(Bar(Glyph.SUN_LOW, Glyph.SUN_HIGH, ::brightness, ::brightness), Bar(Glyph.SOUND_LOW, Glyph.SOUND_HIGH, ::volume, ::volume))
@@ -133,7 +132,7 @@ class QuickPanel(private val activity: Activity, private val second: SecondScree
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND); setDimAmount(.45f)
             setGravity(Gravity.TOP or Gravity.END)
             val m = activity.resources.displayMetrics
-            setLayout(minOf(dp(460), m.widthPixels - dp(16)), m.heightPixels - dp(20))
+            setLayout(minOf(dp(460), m.widthPixels - dp(16)), WindowManager.LayoutParams.WRAP_CONTENT)
             attributes = attributes.apply { x = dp(10); y = dp(10) }
         }
         setCanceledOnTouchOutside(true)
@@ -198,7 +197,7 @@ class QuickPanel(private val activity: Activity, private val second: SecondScree
         val all: List<Notes.Note?> = if (!seen) listOf(null) else Notes.all(activity).take(30)
         cards = all.map { n ->
             LinearLayout(activity).apply {
-                orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10))
+                defaultFocusHighlightEnabled = false; orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10))
                 addView(Glass.text(activity, 15f, bold = true).apply { text = n?.title ?: "See your notifications here"; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
                 addView(Glass.text(activity, 13f, Glass.MUTED).apply { text = if (n == null) "Allow FITA to read them" else listOf(n.app, n.text).filter { it.isNotBlank() }.joinToString("  ·  "); setPadding(0, dp(4), 0, 0); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
                 setOnClickListener { open(n) }
@@ -227,10 +226,7 @@ class QuickPanel(private val activity: Activity, private val second: SecondScree
         }
     }
 
-    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (e.keyCode == KeyEvent.KEYCODE_VOLUME_UP || e.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(e)
-        if (held.not(e)) return true
-        val down = e.action == KeyEvent.ACTION_DOWN; val first = down && e.repeatCount == 0
+    override fun pressed(e: KeyEvent, down: Boolean, first: Boolean): Boolean {
         fun side(by: Int) { if (row == 0) tile = (tile + by).coerceIn(tiles.indices) else bars.getOrNull(row - 1)?.nudge(by) }
         when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> if (down) row = maxOf(0, row - 1)

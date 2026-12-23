@@ -362,4 +362,23 @@ wide screen and wraps early.
         assertEquals(listOf("https://x.y/f/a.apk" to "Get it"), Apps.links(page, "https://x.y/p/q", false))
         assertEquals("https://c.d/e.apk", Apps.links(page, "https://x.y/p/q", true).last().first)
     }
+
+    // ---- Play time and search -----------------------------------------------
+
+    @Test fun playTimeReadsWell() {
+        assertEquals(listOf("", "1 min", "59 min", "1 h", "3 h 20 min", "12 h"), listOf(59L, 60, 3599, 3600, 12000, 43500).map(Played::time))
+        assertEquals(listOf("today", "yesterday", "5 days ago", "3 weeks ago", "2 months ago"), listOf(100L, 99, 95, 79, 35).map { Played.ago(it, 100) })
+    }
+
+    @Test fun onlyTimeAwakeCounts() {
+        assertEquals(600L, Played.session(1_000, 50_000, 601_000, 50_400))
+        // The device was restarted: its clocks say nothing about the game.
+        assertEquals(0L, Played.session(900_000, 50_000, 100_000, 9_000_000)); assertEquals(0L, Played.session(1_000, 50_000, 601_000, 9_000_000))
+    }
+
+    @Test fun searchPutsTheLikeliestFirst() {
+        val all = listOf("Super Orbit", "The Orbit", "Pok\u00e9 Melon", "Orbit 2", "Exorbitant")
+        assertEquals(listOf("Orbit 2", "The Orbit", "Super Orbit", "Exorbitant"), Played.find("ORBIT", all) { it })
+        assertEquals(listOf("Pok\u00e9 Melon"), Played.find("poke", all) { it }); assertTrue(Played.find("  ", all) { it }.isEmpty())
+    }
 }

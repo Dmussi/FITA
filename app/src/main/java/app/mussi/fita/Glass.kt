@@ -42,12 +42,53 @@ object Glass {
         setTextColor(colour)
         typeface = Typeface.create("sans-serif-medium", if (bold) Typeface.BOLD else Typeface.NORMAL)
         includeFontPadding = false
+        // Android's own mark for the focus is a grey square behind round buttons.
+        defaultFocusHighlightEnabled = false
+    }
+
+    /** Without Android's bars, as the shelf is. */
+    fun bare(window: android.view.Window) {
+        if (android.os.Build.VERSION.SDK_INT >= 30) window.insetsController?.apply {
+            hide(android.view.WindowInsets.Type.systemBars())
+            systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else @Suppress("DEPRECATION") run { window.decorView.systemUiVisibility = 5894 }
+    }
+}
+
+/** One of FITA's windows: no bars of Android's around it, and only its own presses. */
+abstract class GlassDialog(activity: Activity, theme: Int = android.R.style.Theme_DeviceDefault_NoActionBar) : Dialog(activity, theme) {
+    private val held = Held()
+
+    /** A press or a release that is this window's. False: Android may have it. */
+    protected abstract fun pressed(e: KeyEvent, down: Boolean, first: Boolean): Boolean
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (e.keyCode == KeyEvent.KEYCODE_VOLUME_UP || e.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(e)
+        if (held.not(e)) return true
+        val down = e.action == KeyEvent.ACTION_DOWN
+        return pressed(e, down, down && e.repeatCount == 0) || super.dispatchKeyEvent(e)
+    }
+
+    override fun onWindowFocusChanged(has: Boolean) {
+        super.onWindowFocusChanged(has)
+        if (has) window?.let(Glass::bare)
+    }
+}
+
+/** Which presses belong to a window: not one that began before it opened. */
+class Held {
+    private val down = HashSet<Int>()
+    /** True: leave this one alone. */
+    fun not(e: KeyEvent): Boolean {
+        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) down += e.keyCode
+        else if (e.keyCode !in down) return true
+        else if (e.action == KeyEvent.ACTION_UP) down -= e.keyCode
+        return false
     }
 }
 
 /** One menu: a title and rows. B closes it. */
-class GlassMenu(private val activity: Activity, title: String, note: String? = null, face: Int = R.drawable.capy_happy) :
-    Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar) {
+class GlassMenu(private val activity: Activity, title: String, note: String? = null, face: Int = R.drawable.capy_happy) : GlassDialog(activity) {
     private val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
     private val scroll = ScrollView(activity)
     private val dp = { v: Int -> Glass.dp(activity, v) }
@@ -68,7 +109,8 @@ class GlassMenu(private val activity: Activity, title: String, note: String? = n
             })
             if (note != null) addView(Glass.text(activity, 13f, Glass.MUTED).apply { text = note; setPadding(dp(12), 0, dp(12), dp(12)); setLineSpacing(0f, 1.15f) })
             addView(scroll.apply { isVerticalFadingEdgeEnabled = true; overScrollMode = View.OVER_SCROLL_NEVER; isFocusable = false; addView(rows) },
-                LinearLayout.LayoutParams(-1, 0, 1f).apply { height = ViewGroup.LayoutParams.WRAP_CONTENT; weight = 0f })
+                // As tall as its rows, until the screen ends.
+                LinearLayout.LayoutParams(-1, 0, 1f))
         }
         setContentView(column)
         window?.apply {
@@ -105,21 +147,13 @@ class GlassMenu(private val activity: Activity, title: String, note: String? = n
         scroll.post { scroll.smoothScrollTo(0, row.top - (scroll.height - row.height) / 2) }
     }
 
-    /** Buttons pressed while the menu is up. The one that opened it was
-     *  pressed before, and letting go of it must not close the menu. */
-    private val held = HashSet<Int>()
-
-    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) held += e.keyCode
-        else if (e.keyCode !in held) return true
-        else if (e.action == KeyEvent.ACTION_UP) held -= e.keyCode
-        val down = e.action == KeyEvent.ACTION_DOWN
+    override fun pressed(e: KeyEvent, down: Boolean, first: Boolean): Boolean {
         when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> if (down) light(lit - 1)
             KeyEvent.KEYCODE_DPAD_DOWN -> if (down) light(lit + 1)
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (!down) rows.getChildAt(lit)?.performClick()
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BACK -> if (!down) dismiss()
-            else -> return super.dispatchKeyEvent(e)
+            else -> return false
         }
         return true
     }

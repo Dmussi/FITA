@@ -2,7 +2,6 @@ package app.mussi.fita
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.Dialog
 import android.content.Context
 import android.graphics.Color
 import android.view.Gravity
@@ -385,15 +384,8 @@ private class Keys(context: Context) : LinearLayout(context) {
 }
 
 /** The guide over the shelf, on a handheld with one screen. */
-class GuideDialog(activity: Activity, game: Game) : Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen) {
+class GuideDialog(activity: Activity, game: Game) : GlassDialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen) {
     private val view = GuideView(activity, game) { dismiss() }
-    private val held = HashSet<Int>()
     init { setContentView(view, ViewGroup.LayoutParams(-1, -1)); setOnDismissListener { view.end() } }
-    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        // As in the menus: the press that opened this is let go in here.
-        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) held += e.keyCode
-        else if (e.keyCode !in held) return true
-        else if (e.action == KeyEvent.ACTION_UP) held -= e.keyCode
-        return view.button(e) || super.dispatchKeyEvent(e)
-    }
+    override fun pressed(e: KeyEvent, down: Boolean, first: Boolean) = view.button(e)
 }

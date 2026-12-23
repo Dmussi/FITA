@@ -1,7 +1,6 @@
 package app.mussi.fita
 
 import android.app.Activity
-import android.app.Dialog
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -22,22 +21,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import app.mussi.fita.core.StoreApp
 
-/** Which presses belong to a window: not one that began before it opened. */
-class Held {
-    private val down = HashSet<Int>()
-    /** True: leave this one alone. */
-    fun not(e: KeyEvent): Boolean {
-        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) down += e.keyCode
-        else if (e.keyCode !in down) return true
-        else if (e.action == KeyEvent.ACTION_UP) down -= e.keyCode
-        return false
-    }
-}
-
 /** Get Apps: the apps on the left, the one lit on the right, one button to have it. */
-class AppsWindow(private val activity: Activity, private val at: String = ALL, private val closed: () -> Unit = {}) : Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen) {
+class AppsWindow(private val activity: Activity, private val at: String = ALL, private val closed: () -> Unit = {}) : GlassDialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen) {
     private val dp = { v: Int -> Glass.dp(activity, v) }
-    private val held = Held()
     private var all = Store.apps(activity)
     private var shown: List<StoreApp> = emptyList()
     private var tabs: List<String> = emptyList()
@@ -125,7 +111,7 @@ class AppsWindow(private val activity: Activity, private val at: String = ALL, p
 
     private fun act(button: String, does: () -> Unit) = Glass.text(activity, 15f, bold = true).apply { gravity = Gravity.CENTER; tag = button; setOnClickListener { does() } }
     private fun TextView.shows(what: String?, strong: Boolean = false) {
-        visibility = if (what == null) View.INVISIBLE else View.VISIBLE
+        visibility = if (what == null) View.GONE else View.VISIBLE
         text = "$tag   $what"; background = Glass.pill(activity, true); setTextColor(if (strong) Glass.MINT else Glass.INK)
     }
 
@@ -161,7 +147,7 @@ class AppsWindow(private val activity: Activity, private val at: String = ALL, p
 
     private fun detail() {
         val app = shown.getOrNull(lit)
-        for (v in listOf(icon, state, bar, main, second, site)) v.visibility = if (app == null) View.INVISIBLE else View.VISIBLE
+        for (v in listOf<View>(icon, state, bar, main, second, site)) v.visibility = if (app == null) View.INVISIBLE else View.VISIBLE
         if (app == null) { name.text = "Nothing here"; by.text = ""; about.text = if (tab == "Installed") "None of these apps are installed yet." else ""; return }
         val here = Store.here(activity, app.id); val behind = Store.behind(activity, app); val s = Store.state(app)
         name.text = app.name
@@ -202,9 +188,7 @@ class AppsWindow(private val activity: Activity, private val at: String = ALL, p
         }
     }
 
-    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (held.not(e)) return true
-        val down = e.action == KeyEvent.ACTION_DOWN; val first = down && e.repeatCount == 0
+    override fun pressed(e: KeyEvent, down: Boolean, first: Boolean): Boolean {
         fun next(by: Int) = turn(tabs[Math.floorMod(tabs.indexOf(tab) + by, tabs.size)])
         when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> if (down) light(lit - 1)
@@ -219,7 +203,7 @@ class AppsWindow(private val activity: Activity, private val at: String = ALL, p
             KeyEvent.KEYCODE_BUTTON_START -> if (first) checkAll()
             KeyEvent.KEYCODE_BUTTON_SELECT -> if (first) add()
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (!down) dismiss()
-            else -> return super.dispatchKeyEvent(e)
+            else -> return false
         }
         return true
     }
@@ -228,8 +212,7 @@ class AppsWindow(private val activity: Activity, private val at: String = ALL, p
 }
 
 /** One line to type, with Android's own keyboard. */
-class GlassAsk(activity: Activity, title: String, note: String, hint: String, private val done: (String) -> Unit) : Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar) {
-    private val held = Held()
+class GlassAsk(activity: Activity, title: String, note: String, hint: String, private val done: (String) -> Unit) : GlassDialog(activity) {
     private val line = EditText(activity)
     init {
         val dp = { v: Int -> Glass.dp(activity, v) }
@@ -244,7 +227,7 @@ class GlassAsk(activity: Activity, title: String, note: String, hint: String, pr
             addView(Glass.text(activity, 20f, bold = true).apply { text = title })
             addView(Glass.text(activity, 14f, Glass.MUTED).apply { text = note; setPadding(0, dp(8), 0, dp(14)); setLineSpacing(0f, 1.15f) })
             addView(line, LinearLayout.LayoutParams(-1, -2))
-            addView(Glass.text(activity, 15f, Glass.MINT, bold = true).apply { text = "START   Add"; gravity = Gravity.CENTER; background = Glass.pill(activity, true); setPadding(0, dp(12), 0, dp(12)); setOnClickListener { finish() } },
+            addView(Glass.text(activity, 15f, Glass.MINT, bold = true).apply { text = "START   Done"; gravity = Gravity.CENTER; background = Glass.pill(activity, true); setPadding(0, dp(12), 0, dp(12)); setOnClickListener { finish() } },
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         })
         window?.apply {
@@ -255,10 +238,8 @@ class GlassAsk(activity: Activity, title: String, note: String, hint: String, pr
         line.requestFocus()
     }
     private fun finish() { val t = line.text.toString(); dismiss(); if (t.isNotBlank()) done(t) }
-    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        val mine = e.keyCode == KeyEvent.KEYCODE_BUTTON_START || e.keyCode == KeyEvent.KEYCODE_BUTTON_B
-        if (!mine) return super.dispatchKeyEvent(e)
-        if (!held.not(e) && e.action == KeyEvent.ACTION_UP) { if (e.keyCode == KeyEvent.KEYCODE_BUTTON_START) finish() else dismiss() }
+    override fun pressed(e: KeyEvent, down: Boolean, first: Boolean): Boolean {
+        when (e.keyCode) { KeyEvent.KEYCODE_BUTTON_START -> if (!down) finish(); KeyEvent.KEYCODE_BUTTON_B -> if (!down) dismiss(); else -> return false }
         return true
     }
 }
