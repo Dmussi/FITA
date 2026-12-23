@@ -16,8 +16,10 @@ OUT = ROOT / "app/src/main/assets/carts"
 TINT = {"nds": 0x3A3C42, "3ds": 0xDCDEE3, "n64": 0x8B8E94, "switch": 0x303238, "psp": 0xDADDE2,
         "gb": 0xABADB1, "gbc": 0x3C3F48, "gba": 0x4B4E58, "nes": 0x9C9DA1, "snes": 0xB5B3BA, "megadrive": 0x2A2C31,
         "mastersystem": 0x2A2C31, "gamegear": 0x2A2C31, "pcengine": 0xECEAE1, "lynx": 0x43464E, "ngp": 0x5A5E68, "wonderswan": 0x50545D}
-# The label's place on slot.'s pictures: left, top, width, height, 312 across.
-WELL = {"gb": (45, 86, 222, 199), "gbc": (45, 110, 222, 198), "gba": (48, 50, 264, 136, 360), "nes": (126, 0, 145, 239), "snes": (63, 0, 185, 84),
+# The label's place where it is given, not traced: left, top, width, height,
+# in a picture 312 across (or the fifth number).
+WELL = {"atari2600": (207, 157, 847, 932, 1263),
+        "gb": (45, 86, 222, 199), "gbc": (45, 110, 222, 198), "gba": (48, 50, 264, 136, 360), "nes": (126, 0, 145, 239), "snes": (63, 0, 185, 84),
         "megadrive": (48, 0, 216, 179), "mastersystem": (8, 4, 296, 42), "gamegear": (28, 58, 256, 185), "pcengine": (14, 54, 284, 243),
         "lynx": (5, 69, 302, 211), "ngp": (31, 66, 252, 138), "wonderswan": (10, 26, 293, 108)}
 DISCS = {"psx", "dreamcast", "gc", "ps2", "wii"}
@@ -65,7 +67,7 @@ for path in sorted(paths.values(), key=lambda p: p.stem):
             well = np.stack([np.cos(t) * r / w, .5 - (.503 * h) / h + np.sin(t) * r / h], 1)
         else:
             box = None
-            if path.parent.name == "slot":
+            if name in WELL and (path.parent.name == "slot" or name == "atari2600"):
                 x, y, ww, hh, *u = WELL[name]; k = full / (u[0] if u else 312)
                 box = np.array([x * k - xs.min(), y * k - ys.min(), (x + ww) * k - xs.min(), (y + hh) * k - ys.min()]).clip(0, [w, h, w, h])
             seed = (int((box[0] + box[2]) / 2), int((box[1] + box[3]) / 2)) if box is not None else (w // 2, h // 2)
@@ -76,7 +78,7 @@ for path in sorted(paths.values(), key=lambda p: p.stem):
             if box is not None:
                 # The place slot. gives it, its corners eased; the Game Gear's
                 # more, to clear the handle.
-                m = np.zeros((h, w), "u1"); x0, y0, x1, y1 = box.astype(int); r = int((.12 if name == "gamegear" else .018) * w)
+                m = np.zeros((h, w), "u1"); x0, y0, x1, y1 = box.astype(int); r = int({"gamegear": .12, "atari2600": .026}.get(name, .018) * w)
                 cv2.rectangle(m, (x0 + r, y0), (x1 - r - 1, y1 - 1), 1, -1); cv2.rectangle(m, (x0, y0 + r), (x1 - 1, y1 - 1 - (0 if name == "gamegear" else r)), 1, -1)
                 for q in [(x0 + r, y0 + r), (x1 - r - 1, y0 + r), (x0 + r, y1 - r - 1), (x1 - r - 1, y1 - r - 1)]: cv2.circle(m, q, r, 1, -1)
                 well = outline(m, 1.0)
