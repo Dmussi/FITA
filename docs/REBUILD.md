@@ -61,7 +61,7 @@ What D-Slot is made of, by `git blame` on 23 December 2026 (tests left out):
    ill for being left alone. Her sheets are in `art/capy` (`pack.png`,
    `stickers.png`, `assets.png`). No other company's name, mushrooms or
    question blocks.
-7. **Setup, themes, polish**, then 1.0 takes the place of today's FITA.
+7. **Setup, themes, polish** (built: SetupWindow.kt, Look.kt, Looks.kt, tools/rooms, tools/sounds), then 1.0 takes the place of today's FITA.
 
 | D-Slot feature | Source | For FITA |
 |---|---|---|

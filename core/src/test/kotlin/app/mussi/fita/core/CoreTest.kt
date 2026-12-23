@@ -502,4 +502,11 @@ wide screen and wraps early.
         val a = play(true).score; val b = play(false).score
         assertTrue("$a and $b", a in 25..70 && b < a / 2)
     }
+
+    @Test fun everyHourHasARoomAndEveryRoomItsPicture() {
+        for (h in 0..23) assertTrue("$h", Looks.at(h).id in setOf("morning", "day", "sunset", "night"))
+        assertEquals("night", Looks.at(2).id); assertEquals("sunset", Looks.at(18).id)
+        val assets = generateSequence(java.io.File(".").absoluteFile) { it.parentFile }.map { java.io.File(it, "app/src/main/assets") }.first { it.isDirectory }
+        for (r in Looks.rooms) if (r.id !in setOf("clock", "own", "sunset")) for (e in listOf("", "_soft")) assertTrue(r.id + e, java.io.File(assets, "rooms/${r.id}$e.webp").isFile)
+    }
 }

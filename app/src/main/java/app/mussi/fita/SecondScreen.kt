@@ -203,6 +203,7 @@ class SecondView(context: Context) : FrameLayout(context) {
         MEDIA("Cartridge or disc", "physicalmedia"), LOGO("Logo", "marquees"), ART("Fan art", "fanart"), ABOUT("About"), GUIDE("Guide"), TROPHIES("Achievements"),
     }
 
+    private lateinit var room: ImageView
     private lateinit var picture: ImageView
     private lateinit var about: TextView
     private lateinit var scroll: ScrollView
@@ -223,15 +224,8 @@ class SecondView(context: Context) : FrameLayout(context) {
     init {
         val dp = { v: Int -> Glass.dp(context, v) }
         page = Page.entries.getOrElse(prefs.getInt("page", 0)) { Page.BOX }
-        val room = ImageView(context).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            // Shrunk to almost nothing and stretched: far out of focus.
-            setImageBitmap(runCatching {
-                val small = context.assets.open("bedroom.webp").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 8 }) }!!
-                Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(small, 40, 23, true), 320, 184, true)
-            }.getOrNull())
-            alpha = .75f
-        }
+        room = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = .75f }
+        dress()
         picture = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
         about = Glass.text(context, 16f).apply { setLineSpacing(0f, 1.25f); setPadding(dp(4), dp(4), dp(4), dp(12)) }
         scroll = ScrollView(context).apply { isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dp(24)); addView(about); visibility = View.GONE }
@@ -258,6 +252,9 @@ class SecondView(context: Context) : FrameLayout(context) {
         addView(column, LayoutParams(-1, -1).apply { setMargins(dp(12), dp(12), dp(12), dp(12)) })
         @Suppress("DEPRECATION") run { systemUiVisibility = 5894 }
     }
+
+    /** The same room as behind the shelf, out of focus. */
+    private fun dress() = room.setImageBitmap(runCatching { Look.open(context, true).use { BitmapFactory.decodeStream(it) } }.getOrNull())
 
     // Every touch passes here first, so a swipe works over the text too.
     private val swipes by lazy {
@@ -368,6 +365,8 @@ class SecondView(context: Context) : FrameLayout(context) {
         fun note() { up?.guide?.note() }
         /** Turns to the game's achievements. False with no second screen up. */
         fun trophies(): Boolean { val v = up ?: return false; v.page = Page.TROPHIES; reading = null; v.render(); return true }
+        /** Another room or colour. */
+        fun look() { up?.let { it.dress(); it.dots.setTextColor(Glass.MINT); it.render() } }
         /** Signed in or out: what was said there is old. */
         fun again() { up?.let { it.trophies.show(null); it.render() } }
         fun guide(): Boolean { up?.open() ?: return false; return true }

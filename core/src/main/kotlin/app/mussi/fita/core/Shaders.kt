@@ -28,6 +28,7 @@ precision highp float;
 uniform vec3 uEye;
 uniform vec3 uColour;
 uniform vec3 uGlow;
+uniform vec3 uAir;
 uniform float uAlpha;
 uniform float uLight;
 uniform float uMirror;
@@ -120,7 +121,7 @@ void main() {
 
     vec3 key = normalize(vec3(0.55, 0.62, 0.80));
     vec3 side = normalize(vec3(-0.92, 0.10, 0.40));
-    vec3 air = mix(vec3(0.150, 0.115, 0.105), vec3(0.34, 0.275, 0.245), n.y * 0.5 + 0.5);
+    vec3 air = mix(vec3(0.150, 0.115, 0.105), vec3(0.34, 0.275, 0.245), n.y * 0.5 + 0.5) * uAir;
     vec3 c = base * (air + vec3(1.16, 0.93, 0.70) * max(dot(n, key), 0.0) + vec3(0.13, 0.26, 0.56) * max(dot(n, side), 0.0));
     if (uSurface == 5) {
         // The lamp pools on the right of the board and fades along it.
@@ -194,6 +195,9 @@ uniform float uFloor;
 uniform float uDim;
 uniform float uAspect;
 uniform float uTime;
+// 1 in the painted bedroom, 0 with a picture of the player's own.
+uniform float uPainted;
+uniform float uRain;
 in vec2 vAt;
 out vec4 outColour;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -215,20 +219,34 @@ void main() {
     vec3 c = textureLod(uRoom, uv, 3.0 * uBlur).rgb;
     c = mix(c, texture(uSoft, uv).rgb, smoothstep(0.0, 0.85, uBlur));
 
+    // Rain runs down behind the window: near drops fast, far ones slow.
+    if (uRain > 0.0) {
+        float pane = max(box(uv, vec2(0.4285, 0.259), vec2(0.042, 0.236), 0.002), box(uv, vec2(0.5360, 0.259), vec2(0.0565, 0.236), 0.002));
+        float fall = 0.0;
+        for (int i = 0; i < 3; i++) {
+            float k = float(i);
+            vec2 q = vec2(uv.x * shape * (150.0 + k * 70.0) + uv.y * 5.0, uv.y * (3.2 + k * 1.3) - uTime * (3.4 - k * 0.7));
+            float drop = hash(vec2(floor(q.x), floor(q.y + hash(vec2(floor(q.x), k)) * 7.0)) + k * 17.0);
+            float along = fract(q.y + hash(vec2(floor(q.x), k)) * 7.0);
+            fall += step(0.72, drop) * smoothstep(0.5, 0.1, abs(fract(q.x) - 0.5)) * smoothstep(0.0, 0.8, along) * smoothstep(1.0, 0.9, along) * (0.30 - k * 0.07);
+        }
+        c += vec3(0.62, 0.74, 0.86) * fall * pane * uRain * (1.0 - uBlur);
+    }
+
     // The television: the game's own colours on its glass.
     float soft = mix(0.004, 0.022, uBlur);
     float set = box(uv, vec2(0.7245, 0.425), vec2(0.0835, 0.112), soft);
     vec2 on = (uv - vec2(0.641, 0.313)) / vec2(0.167, 0.224);
     vec3 show = mix(texture(uOld, on).rgb, texture(uNew, on).rgb, uMix);
     float tick = 1.0 + 0.030 * sin(uTime * 7.3) + 0.022 * sin(uTime * 17.0);
-    c = mix(c, show * 1.05 + 0.03, set * uBlur * 0.85);
+    c = mix(c, show * 1.05 + 0.03, set * uBlur * 0.85 * uPainted);
     vec2 t = (uv - vec2(0.7245, 0.425)) * vec2(shape, 1.0);
-    c *= 1.0 + (tick - 1.0) * exp(-dot(t, t) * 9.0) * 2.0;
+    c *= 1.0 + (tick - 1.0) * exp(-dot(t, t) * 9.0) * 2.0 * uPainted;
     c += show * uBlur * 0.10 * exp(-dot(t, t) * 7.0);
 
     // The lamp breathes.
     vec2 l = (uv - vec2(0.909, 0.385)) * vec2(shape, 1.0);
-    c += vec3(0.32, 0.15, 0.04) * exp(-dot(l, l) * 14.0) * (0.35 + 0.10 * sin(uTime * 1.9) + 0.05 * sin(uTime * 5.3));
+    c += vec3(0.32, 0.15, 0.04) * uPainted * exp(-dot(l, l) * 14.0) * (0.35 + 0.10 * sin(uTime * 1.9) + 0.05 * sin(uTime * 5.3));
 
     vec2 p = vec2(vAt.x * uAspect, vAt.y);
     for (int i = 0; i < 10; i++) {

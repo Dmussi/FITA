@@ -1,3 +1,4 @@
+import os
 """Draws Preview.kt's frames with FITA's own shaders. Covers are made up here."""
 import json, sys, math, colorsys, random
 from pathlib import Path
@@ -58,7 +59,10 @@ ART = Path(__file__).resolve().parents[2] / "app/src/main/assets"
 def picture(path):
     im = Image.open(path).convert("RGBA"); a = np.array(im, "f4"); a[..., :3] *= a[..., 3:] / 255
     t = ctx.texture(im.size, 4, a.astype("u1").tobytes(), alignment=1); t.build_mipmaps(); t.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR); t.repeat_x = t.repeat_y = False; return t
-bedroom = picture(ART / "bedroom.webp"); soft = picture(ART / "bedroom_soft.webp"); capy = picture(ART / "capy.webp"); consoles = {}
+ROOM = os.environ.get("ROOM", "sunset"); WOOD = int(os.environ.get("WOOD", "8A5631"), 16)
+AIR = dict(morning=(1.35, 1.22, 1.05), day=(1.5, 1.5, 1.5), night=(.72, .80, 1.10), rain=(.86, .95, 1.05)).get(ROOM, (1., 1., 1.))
+FILE = "bedroom" if ROOM == "sunset" else f"rooms/{ROOM}"
+bedroom = picture(ART / f"{FILE}.webp"); soft = picture(ART / f"{FILE}_soft.webp"); capy = picture(ART / "capy.webp"); consoles = {}
 def console(n):
     if n not in consoles: consoles[n] = picture(ART / f"consoles/{n}.webp")
     return consoles[n]
@@ -72,13 +76,14 @@ for name in names:
     ctx.disable(moderngl.DEPTH_TEST)
     glow = game(f["front"], f["games"][f["front"]])[1]; glow.use(0); bedroom.use(1); soft.use(2)
     v = f["view"]; floor = (v[9]*-1.2 + v[13]) / (v[11]*-1.2 + v[15])
-    for k, x in dict(uRoom=1, uSoft=2, uBlur=float(f["blur"]), uOld=0, uNew=0, uMix=1.0, uFloor=floor, uDim=1 - f["dark"], uAspect=f["aspect"], uTime=3.0).items(): put(room, k, x)
+    for k, x in dict(uRoom=1, uSoft=2, uBlur=float(f["blur"]), uOld=0, uNew=0, uMix=1.0, uFloor=floor, uDim=1 - f["dark"], uAspect=f["aspect"], uTime=3.0, uPainted=1.0, uRain=float(ROOM == "rain")).items(): put(room, k, x)
     room_va.render(moderngl.TRIANGLE_STRIP)
     ctx.enable(moderngl.DEPTH_TEST)
     avg = np.frombuffer(glow.read(), "u1").reshape(-1, 3).mean(0) / 255
     def draw(d, mirror):
         mat(solid, "uView", f["view"]); mat(solid, "uAt", d["at"]); c = d["colour"]
-        for k, x in dict(uEye=tuple(f["eye"]), uColour=((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255), uGlow=tuple(avg), uAlpha=d["alpha"],
+        if d["surface"] == 5: c = WOOD
+        for k, x in dict(uAir=AIR, uEye=tuple(f["eye"]), uColour=((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255), uGlow=tuple(avg), uAlpha=d["alpha"],
                          uLight=d["light"] * (1 - f["dark"]), uMirror=mirror, uEdge=f["edge"], uSurface=d["surface"], uHasPicture=d["picture"] != "NONE", uPicture=0).items(): put(solid, k, x)
         if d["game"] == -2: capy.use(0)
         elif d["surface"] == 7: console(f["games"][d["game"]]).use(0)

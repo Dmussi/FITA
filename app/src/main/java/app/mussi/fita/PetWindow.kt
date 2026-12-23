@@ -57,7 +57,7 @@ class CapyRoom(context: Context) : View(context) {
     private val shade = Paint(Paint.ANTI_ALIAS_FLAG)
     private val from = Rect(); private val to = RectF()
     private fun <T> asset(name: String, use: (java.io.InputStream) -> T): T? = runCatching { context.assets.open(name).use(use) }.getOrNull()
-    private val room = asset("bedroom.webp") { BitmapFactory.decodeStream(it) }
+    private val room = runCatching { Look.open(context, false).use { BitmapFactory.decodeStream(it) } }.getOrNull()
     val items: Bitmap? = asset("petitems.webp") { BitmapFactory.decodeStream(it) }
     @Suppress("DEPRECATION") private val poses = asset("pet.webp") { BitmapRegionDecoder.newInstance(it, false) }
     @Suppress("DEPRECATION") private val steps: Bitmap? = asset("capy.webp") { s -> BitmapRegionDecoder.newInstance(s, false)?.let { all -> val c = all.width / Capy.COLUMNS; all.decodeRegion(Rect(0, c, all.width, c * 2), null).also { all.recycle() } } }
@@ -77,9 +77,8 @@ class CapyRoom(context: Context) : View(context) {
     private var snack: Pet.Item? = null
     private var thrown = 0L
 
-    /** The game, while it is played; [caught] hears each treat. */
+    /** The game, while it is played. */
     var game: Catch? = null
-    var caught: ((Int) -> Unit)? = null
 
     fun show(p: Pet.Pose) { if (p != pose) { pose = p; since = SystemClock.uptimeMillis() }; invalidate() }
     /** Something to eat goes to her mouth. */
@@ -146,7 +145,7 @@ class CapyRoom(context: Context) : View(context) {
     private fun play(c: Canvas, g: Catch, dt: Float, w: Float, ground: Float) {
         val got = g.step(dt); val now = SystemClock.uptimeMillis()
         val size = ground * .42f
-        for (f in got) { val s = Catch.points(f.item); bits += Bit(if (s > 1) Pet.Item.STAR else Pet.Item.HEART, f.x * w, ground * Catch.MOUTH, 0f, -ground * .2f, ground * .08f, now, .7f); caught?.invoke(g.score) }
+        for (f in got) { val s = Catch.points(f.item); bits += Bit(if (s > 1) Pet.Item.STAR else Pet.Item.HEART, f.x * w, ground * Catch.MOUTH, 0f, -ground * .2f, ground * .08f, now, .7f); post { Sounds.play(if (s > 1) Sounds.Of.COIN else Sounds.Of.TICK) } }
         shadow(c, g.x * w, ground, size * .36f, 1f)
         steps?.let { s ->
             val t = now % 1_000_000 / 1000f; val n = s.height
@@ -228,7 +227,7 @@ class PetWindow(private val activity: Activity, played: Long) : GlassDialog(acti
         PetHome.keep(activity, pet)
         val news = listOfNotNull(if (earned > 0) "+$earned ${if (earned == 1) "coin" else "coins"} for playing" else null, if (gift > 0) "+$gift from today's present" else null).joinToString("  ·  ")
         if (!pet.asleep) { pose(Pet.Pose.WAVE, 2.4f) }
-        if (news.isNotEmpty()) { say(news, 4.5f); room.post { room.float(if (gift > 0) Pet.Item.GIFT else Pet.Item.COIN, 3) } } else if (pet.at - before > 20 * 3_600_000L) say("Cappy is so happy to see you!", 3f)
+        if (news.isNotEmpty()) { say(news, 4.5f); room.post { room.float(if (gift > 0) Pet.Item.GIFT else Pet.Item.COIN, 3); Sounds.play(Sounds.Of.COIN) } } else if (pet.at - before > 20 * 3_600_000L) say("Cappy is so happy to see you!", 3f)
         to(Row.HOME)
     }
 
@@ -299,6 +298,7 @@ class PetWindow(private val activity: Activity, played: Long) : GlassDialog(acti
         val up = pet.give(a); PetHome.keep(activity, pet)
         val food = Pet.Need.FOOD in a.gives
         if (food) { room.feed(a.item); room.show(Pet.Pose.SIT); acting = SystemClock.uptimeMillis() + 10_000; room.postDelayed({ if (isShowing) pose(a.pose, a.seconds) }, 430) } else pose(a.pose, a.seconds)
+        when (a) { Pet.Act.CUDDLE, Pet.Act.BALL, Pet.Act.FOOTBALL -> Sounds.play(Sounds.Of.SQUEAK); Pet.Act.BATH -> Sounds.play(Sounds.Of.SPLASH); else -> if (food) Sounds.play(Sounds.Of.MUNCH, 450) }
         when (a) { Pet.Act.CUDDLE -> room.float(Pet.Item.HEART, 5); Pet.Act.BATH -> room.float(Pet.Item.SOAP, 6); Pet.Act.SUN -> room.float(Pet.Item.MUSIC, 3); else -> room.postDelayed({ if (isShowing) room.float(Pet.Item.HEART, 2) }, 900) }
         grown(up, a.seconds); settle(); to(row, lit)
     }
@@ -306,7 +306,7 @@ class PetWindow(private val activity: Activity, played: Long) : GlassDialog(acti
     private fun grown(up: Boolean, after: Float) {
         if (!up) return
         val new = Pet.Act.entries.filter { it.level == pet.level }.joinToString { it.label }
-        room.postDelayed({ if (isShowing && room.game == null) { pose(Pet.Pose.HURRAY, 3f); room.float(Pet.Item.STAR, 7); say("Level ${pet.level}!" + if (new.isEmpty()) "" else "  New: $new", 4.5f); to(row, lit) } }, (after * 1000).toLong() + 100)
+        room.postDelayed({ if (isShowing && room.game == null) { pose(Pet.Pose.HURRAY, 3f); Sounds.play(Sounds.Of.LEVEL); room.float(Pet.Item.STAR, 7); say("Level ${pet.level}!" + if (new.isEmpty()) "" else "  New: $new", 4.5f); to(row, lit) } }, (after * 1000).toLong() + 100)
     }
 
     private fun sleep() {
@@ -339,7 +339,7 @@ class PetWindow(private val activity: Activity, played: Long) : GlassDialog(acti
         room.floor = foot.height + dp(6).toFloat()
         if (g.score > 0) {
             val (n, up) = pet.caught(g.score, today()); PetHome.keep(activity, pet)
-            pose(Pet.Pose.HURRAY, 2.6f); if (n > 0) room.float(Pet.Item.COIN, n)
+            pose(Pet.Pose.HURRAY, 2.6f); if (n > 0) { room.float(Pet.Item.COIN, n); Sounds.play(Sounds.Of.COIN) }
             say("${g.score} points!  " + if (n > 0) "+$n ${if (n == 1) "coin" else "coins"}" else if (g.score >= 5) "No more coins today, but so much fun" else "", 4f); grown(up, 2.6f)
         }
         settle(); to(Row.PLAY)

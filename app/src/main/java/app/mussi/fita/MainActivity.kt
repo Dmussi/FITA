@@ -59,6 +59,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        Look.start(this)
         val dp = { v: Int -> Glass.dp(this, v) }
         shelf = ShelfView(this)
         systemText = Glass.text(this, 15f, bold = true)
@@ -105,8 +106,8 @@ class MainActivity : Activity() {
         }
         root.addView(busy, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
 
-        shelf.onChange = { i, s -> if (place != null) { index = i.coerceAtLeast(0); stage = s; label(); if (unseen) foot.post { settle() } } }
-        shelf.onSystem = { i -> if (place == null && i >= 0) { front = i; label() } }
+        shelf.onChange = { i, s -> if (place != null) { sound(i, s); index = i.coerceAtLeast(0); stage = s; label(); if (unseen) foot.post { settle() } } }
+        shelf.onSystem = { i -> if (place == null && i >= 0) { if (i != front) Sounds.play(Sounds.Of.TICK); front = i; label() } }
         shelf.onEnter = { press() }
         shelf.onPlay = ::play
         shelf.onCappy = ::cappy
@@ -116,6 +117,34 @@ class MainActivity : Activity() {
         plays.finish()
         show(Library.kept(this))
         if (library.isEmpty() && roms() != null) scan()
+        // The first time, or a setup Android closed halfway.
+        val at = prefs.getInt("setup", if (roms() == null) 0 else -1)
+        if (at >= 0) foot.post { if (!isDestroyed) setUp(at) }
+    }
+
+    private var setup: SetupWindow? = null
+    private fun setUp(at: Int) {
+        setup = SetupWindow(this, object : SetupWindow.Host {
+            override val library get() = this@MainActivity.library
+            override val roms get() = this@MainActivity.roms()?.let(::name)
+            override val art get() = media()?.let(::name)
+            override fun games() = pick(ROMS)
+            override fun artwork() = pick(MEDIA)
+            override fun covers() { if (busy.visibility != View.VISIBLE) this@MainActivity.covers() }
+            override fun emulator(s: GameSystem) = this@MainActivity.emulator(s)
+            override fun trophies() = account()
+            override fun romm() = this@MainActivity.romm()
+            override fun saves() = saveSettings()
+            override fun savesSay() = saved()
+            override fun looked() { shelf.look(); SecondView.look() }
+            override fun step(at: Int) { prefs.edit().putInt("setup", at).apply() }
+        }, at) { setup = null; label() }.apply { show() }
+    }
+
+    /** The shelf is heard: a box passes, opens, shuts, and a game goes in. */
+    private fun sound(i: Int, s: Shelf.Stage) {
+        if (s == stage) { if (i != index && i >= 0) Sounds.play(Sounds.Of.TICK) }
+        else when (s) { Shelf.Stage.OPENING -> Sounds.play(Sounds.Of.OPEN, 180); Shelf.Stage.CLOSING -> Sounds.play(Sounds.Of.SHUT, 250); Shelf.Stage.INSERTING -> Sounds.play(Sounds.Of.SLOT, 330); else -> {} }
     }
 
     private fun roms(): Uri? = prefs.getString("roms", null)?.let(Uri::parse)
@@ -266,6 +295,7 @@ class MainActivity : Activity() {
         if (playing) { playing = false; shelf.returned() }
         if (plays.finish()) label()
         settle()
+        shelf.look()
         played?.let { g -> played = null; if (saves.folders.isNotEmpty()) keeper.execute {
             fun say(s: String?) { if (s != null) runOnUiThread { if (!isDestroyed) toast(s) } }
             runCatching { saves.after(g) }.onSuccess { changed -> kotlin.concurrent.thread(isDaemon = true, name = "fita-send") { say(saves.push(g)); if (changed) say(saves.send()) } }.onFailure { say("Saves not copied: ${it.message}") }
@@ -319,7 +349,7 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER ->
                 if (first) press()
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (first && place != null) {
-                if (stage == Shelf.Stage.BROWSING) lobby() else shelf.back()
+                if (stage == Shelf.Stage.BROWSING) { Sounds.play(Sounds.Of.LEAVE); lobby() } else shelf.back()
             }
             KeyEvent.KEYCODE_BUTTON_L1 -> system(-1)
             KeyEvent.KEYCODE_BUTTON_R1 -> system(1)
@@ -339,7 +369,7 @@ class MainActivity : Activity() {
     private fun press() {
         if (busy.visibility == View.VISIBLE) return
         if (library.isEmpty()) pick(ROMS)
-        else if (place == null) places.getOrNull(front)?.let { enter(it) }
+        else if (place == null) places.getOrNull(front)?.let { Sounds.play(Sounds.Of.ENTER); enter(it) }
         else shelf.press()
     }
 
@@ -389,25 +419,46 @@ class MainActivity : Activity() {
         menu.open()
     }
 
-    private fun settings(at: Int = 0) {
+    private fun settings() {
         val menu = GlassMenu(this, "Settings")
+        menu.row("Games and Artwork") { files() }
+        menu.row("Accounts and Saves") { accounts() }
+        menu.row("Look and Sound", Look.room(this).name) { looks() }
+        if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings() }
+        menu.row("Check for a New FITA", packageManager.getPackageInfo(packageName, 0).versionName?.substringAfter("-")) {
+            toast("Looking…")
+            Updater.look(this, true) { v -> if (v != null) update(v) else toast("There is no newer FITA to get.") }
+        }
+        menu.row("Set Up FITA Again") { setUp(0) }
+        menu.row("Credits") { credits() }
+        menu.open()
+    }
+
+    private fun files() {
+        val menu = GlassMenu(this, "Games and Artwork")
         menu.row("Scan for Games") { if (roms() == null) pick(ROMS) else scan() }
         menu.row("ROM Folder", name(roms())) { pick(ROMS) }
         menu.row("Artwork Folder", name(media())) { pick(MEDIA) }
         val bare = Covers.missing(library).size
         menu.row("Get Missing Covers", if (bare == 0) "None missing" else "$bare games") { if (bare > 0) covers() else toast("Every game has its cover.") }
-        menu.row("RetroAchievements", Trophies.player(this) ?: "Sign In") { account() }
-        menu.row("Saves", saves.folders.size.let { if (it == 0) "Off" else listOfNotNull(if (saves.linked) "Syncthing" else null, if (RommHome.savesOn(this)) "RomM" else if (saves.driveOn) "Google Drive" else null).joinToString(", ").ifEmpty { "Copied" } }) { saveSettings() }
-        menu.row("RomM", if (RommHome.on(this)) RommHome.host(this) else "Sign In") { romm() }
-        val capy = prefs.getBoolean("capy", true)
-        menu.row("Cappy on the Shelf", if (capy) "On" else "Off") { prefs.edit().putBoolean("capy", !capy).apply(); shelf.capy(!capy); settings(7) }
-        if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings(8) }
-        menu.row("Check for a New FITA", packageManager.getPackageInfo(packageName, 0).versionName?.substringAfter("-")) {
-            toast("Looking…")
-            Updater.look(this, true) { v -> if (v != null) update(v) else toast("There is no newer FITA to get.") }
-        }
-        menu.row("Credits") { credits() }
-        menu.open(at)
+        menu.row("Back") { settings() }
+        menu.open()
+    }
+
+    private fun saved() = saves.folders.size.let { if (it == 0) "Off" else listOfNotNull(if (saves.linked) "Syncthing" else null, if (RommHome.savesOn(this)) "RomM" else if (saves.driveOn) "Google Drive" else null).joinToString(", ").ifEmpty { "Copied" } }
+    private fun accounts() {
+        GlassMenu(this, "Accounts and Saves")
+            .row("RetroAchievements", Trophies.player(this) ?: "Sign In") { account() }
+            .row("RomM", if (RommHome.on(this)) RommHome.host(this) else "Sign In") { romm() }
+            .row("Saves", saved()) { saveSettings() }
+            .row("Back") { settings() }.open()
+    }
+
+    private fun looked() { shelf.look(); SecondView.look() }
+    private fun looks() {
+        LookPanel(this, ::looked, Pair({ prefs.getBoolean("capy", true) }, { on: Boolean -> prefs.edit().putBoolean("capy", on).apply(); shelf.capy(on) })) {
+            runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), PICTURE) }.onFailure { toast("This device has no picture picker.") }
+        }.show()
     }
 
     // ---- Saves ----------------------------------------------------------
@@ -583,7 +634,7 @@ class MainActivity : Activity() {
         busyTitle.text = "Getting covers…"; busyLine.text = "B  Stop"; busy.visibility = View.VISIBLE
         worker.execute {
             val got = runCatching {
-                Covers.fetch(this, library, { system, done, all, found -> runOnUiThread { if (mine == scans) busyLine.text = "$system  ·  $done of $all, $found found     B  Stop" } }) { stopped || isDestroyed }
+                Covers.fetch(this, library, { system, done, all, found -> runOnUiThread { if (mine == scans) { busyLine.text = "$system  ·  $done of $all, $found found     B  Stop"; setup?.refresh("$system: $done of $all looked at, $found found") } } }) { stopped || isDestroyed }
             }
             got.onSuccess { if (it.second > 0) Library.keep(this, it.first) }
             runOnUiThread {
@@ -591,6 +642,7 @@ class MainActivity : Activity() {
                 busy.visibility = View.GONE
                 got.onSuccess { (list, n) -> if (n > 0) show(list); toast(if (n == 0) "No covers found for these games." else "$n ${if (n == 1) "game has its cover" else "games have their covers"} now") }
                     .onFailure { toast("Covers can't be reached. Is there internet?") }
+                setup?.refresh("")
             }
         }
     }
@@ -606,7 +658,7 @@ class MainActivity : Activity() {
         SearchWindow(this, library) { g -> remember(); places.firstOrNull { it.system === g.system }?.let { enter(it, g) } }.show()
     }
 
-    private fun favorite(game: Game) { if (collections.flip(Collections.FAVORITES, game)) shelf.love(); label() }
+    private fun favorite(game: Game) { if (collections.flip(Collections.FAVORITES, game)) { shelf.love(); Sounds.play(Sounds.Of.LOVE) }; label() }
 
     /** Which collections the game in front is in. In the lobby: which there are. */
     private fun collections(at: Int = 0) {
@@ -678,6 +730,13 @@ class MainActivity : Activity() {
     override fun onActivityResult(what: Int, result: Int, data: Intent?) {
         val tree = data?.data
         if (result != RESULT_OK || tree == null) return
+        if (what == PICTURE) {
+            worker.execute {
+                val r = runCatching { Look.take(this, tree) }
+                runOnUiThread { if (!isDestroyed) r.onSuccess { Look.room(this, app.mussi.fita.core.Looks.room("own")!!); looked(); looks() }.onFailure { toast("That picture can't be read. Try another one.") } }
+            }
+            return
+        }
         if (what == SAVES) {
             runCatching { contentResolver.takePersistableUriPermission(tree, Saves.RIGHTS) }.onSuccess { saves.add(tree) }.onFailure { toast("Android didn't let FITA have that folder.") }
             saveSettings(); return
@@ -693,7 +752,7 @@ class MainActivity : Activity() {
     private var asked = false
     /** Games but no artwork folder yet: asked once, right after the first scan. */
     private fun artwork() {
-        if (asked) return
+        if (asked || setup != null) return
         asked = true
         GlassMenu(this, "Add your artwork?", "Choose your ES-DE folder, or the downloaded_media folder inside it. Covers, screenshots and descriptions go on the boxes and the second screen.", R.drawable.capy_excited)
             .row("Choose the Folder") { pick(MEDIA) }
@@ -713,7 +772,7 @@ class MainActivity : Activity() {
         worker.execute {
             val found = runCatching {
                 Library.scan(this, from, art) { system, games ->
-                    runOnUiThread { if (mine == scans) busyLine.text = if (games == 0) system else "$system  ·  $games ${if (games == 1) "game" else "games"} so far" }
+                    runOnUiThread { if (mine == scans) { busyLine.text = if (games == 0) system else "$system  ·  $games ${if (games == 1) "game" else "games"} so far"; setup?.refresh("${busyLine.text}…") } }
                 }
             }
             found.onSuccess { Library.keep(this, it) }
@@ -722,9 +781,10 @@ class MainActivity : Activity() {
                 busy.visibility = View.GONE
                 found.onSuccess { show(it); if (it.isNotEmpty() && media() == null) artwork(); toast("${it.size} ${if (it.size == 1) "game" else "games"}") }
                     .onFailure { show(library); toast("The ROM folder can't be read. Choose it again.") }
+                setup?.refresh("")
             }
         }
     }
 
-    private companion object { const val ROMS = 1; const val MEDIA = 2; const val SAVES = 3 }
+    private companion object { const val ROMS = 1; const val MEDIA = 2; const val SAVES = 3; const val PICTURE = 4 }
 }

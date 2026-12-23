@@ -13,6 +13,8 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import app.mussi.fita.core.BoxModel
 import app.mussi.fita.core.Capy
+import app.mussi.fita.core.Surface
+import app.mussi.fita.core.Looks
 import app.mussi.fita.core.Draw
 import app.mussi.fita.core.GameSystem
 import app.mussi.fita.core.Lobby
@@ -73,6 +75,8 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
     fun returned() = act { painter.shelf.returned(); painter.capy.wave() }
     /** The capybara on the shelf: there, or not. */
     fun capy(on: Boolean) = act { painter.capyOn = on }
+    /** Another room was chosen, or the hour has changed. */
+    fun look() = act { painter.look() }
     /** A game became a favorite. */
     fun love() = act { painter.capy.love() }
     /** She was held for a moment. */
@@ -168,6 +172,8 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         private val shelfAway = Spring(1f, 7.5f)
         private var toldSystem = -1
         private var bedroom = 0
+        private var roomIs = ""
+        private var roomLook = Looks.at(18)
         private var softRoom = 0
 
         private lateinit var solid: Program
@@ -244,11 +250,19 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glBindVertexArray(0)
             blank = texture(Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(58, 60, 70)) }, false)
             oldGlow = blank; newGlow = blank
-            fun room(file: String, small: Boolean) = runCatching { context.assets.open(file).use { texture(BitmapFactory.decodeStream(it)!!, small) } }.getOrDefault(blank)
-            bedroom = room("bedroom.webp", true); softRoom = room("bedroom_soft.webp", false)
-            capySheet = room("capy.webp", true)
+            capySheet = runCatching { context.assets.open("capy.webp").use { texture(BitmapFactory.decodeStream(it)!!, true) } }.getOrDefault(blank)
+            bedroom = blank; softRoom = blank; roomIs = ""; look()
             glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
             last = 0L
+        }
+
+        /** The room the player chose, or the one of this hour. */
+        fun look() {
+            val now = Look.mark(context); if (now == roomIs) return
+            roomIs = now; roomLook = Look.now(context)
+            for (old in intArrayOf(bedroom, softRoom)) if (old != blank && old != 0) glDeleteTextures(1, intArrayOf(old), 0)
+            fun room(soft: Boolean) = runCatching { Look.open(context, soft).use { texture(BitmapFactory.decodeStream(it)!!, !soft) } }.getOrDefault(blank)
+            bedroom = room(false); softRoom = room(true)
         }
 
         override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -265,7 +279,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             clock = (clock + min(dt, .05f)) % 3600f
             capy.step(dt)
             // Once a minute is often enough to look at the clock.
-            if (now - lookedLate > 60_000_000_000L || lookedLate == 0L) { lookedLate = now; capy.late = java.time.LocalTime.now().hour.let { it >= 22 || it < 7 } }
+            if (now - lookedLate > 60_000_000_000L || lookedLate == 0L) { lookedLate = now; capy.late = java.time.LocalTime.now().hour.let { it >= 22 || it < 7 }; look() }
             if (shelf.stage != capyStage) {
                 capyStage = shelf.stage
                 if (capyStage == Shelf.Stage.OPENING) capy.jump() else if (capyStage == Shelf.Stage.INSERTING) capy.cheer()
@@ -376,12 +390,14 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glUniform1f(room["uBlur"], ease(1f - shelfAway.value))
             glUniform1f(room["uMix"], glowMix); glUniform1f(room["uFloor"], far[1] / far[3]); glUniform1f(room["uDim"], 1f - f.dark)
             glUniform1f(room["uAspect"], aspect); glUniform1f(room["uTime"], clock)
+            glUniform1f(room["uPainted"], if (roomLook.id == "own") 0f else 1f); glUniform1f(room["uRain"], if (roomLook.rain) 1f else 0f)
             glBindVertexArray(quad); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
 
             glUseProgram(solid.id)
             glUniformMatrix4fv(solid["uView"], 1, false, see.m, 0)
             glUniform3f(solid["uEye"], f.eye[0], f.eye[1], f.eye[2])
             glUniform3f(solid["uGlow"], tint[0], tint[1], tint[2])
+            roomLook.air.let { (r, g, b) -> glUniform3f(solid["uAir"], r, g, b) }
             glUniform1i(solid["uPicture"], 0); glUniform1f(solid["uEdge"], Models.EDGE)
             glEnable(GL_DEPTH_TEST)
             // The reflection: its depth first, so nothing shows through a shut box.
@@ -439,7 +455,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         }
 
         private fun part(d: Draw, light: Float, wear: Int = 0) {
-            val c = d.part.colour
+            val c = if (d.part.surface == Surface.WOOD) Look.wood else d.part.colour
             val picture = d.part.picture != Picture.NONE
             glUniformMatrix4fv(solid["uAt"], 1, false, d.at.m, 0)
             glUniform3f(solid["uColour"], (c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f)

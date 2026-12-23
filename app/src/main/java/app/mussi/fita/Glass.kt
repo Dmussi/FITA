@@ -21,7 +21,8 @@ import android.widget.TextView
 object Glass {
     val INK = Color.rgb(244, 244, 248)
     val MUTED = Color.argb(190, 220, 222, 232)
-    val MINT = Color.rgb(139, 233, 180)
+    /** The colour of what matters. The player chooses it. */
+    var MINT = Color.rgb(139, 233, 180)
 
     fun dp(context: Context, v: Int) = (v * context.resources.displayMetrics.density).toInt()
 
