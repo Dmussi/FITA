@@ -32,7 +32,16 @@ fun main(args: Array<String>) {
             show(System.getProperty("shapes").split(',').map { it.split('=') }.associate { it[0] to it[1].toFloat() }.let { all -> systems.map { all[it.id] ?: 1f } }, index.toInt())
             draws(0f)
         }
-        val f = Frame(seen.view, seen.project, seen.eye, seen.draws + consoles, shadesHere, seen.board, seen.slot, seen.dark)
+        // "shelf_wave": what the capybara is doing, after the last underscore.
+        val capy = Capy(kotlin.random.Random(4)).apply {
+            fit(aspect.toFloat())
+            fun run(seconds: Float) { var t = seconds; while (t > 0) { step(1 / 60f); t -= 1 / 60f } }
+            when (name.substringAfterLast('_', "")) {
+                "run" -> run(.35f); "wave" -> run(1.4f); "cheer" -> { run(4f); cheer(); run(.3f) }
+                "jump" -> { run(4f); jump(); run(.42f) }; "sit" -> run(45f); else -> run(4.5f)
+            }
+        }.draws()
+        val f = Frame(seen.view, seen.project, seen.eye, seen.draws + consoles + capy, shadesHere, seen.board, seen.slot, seen.dark)
         fun draw(d: Draw): String {
             val id = meshes.getOrPut(d.part.mesh) { meshes.size }
             return """{"mesh":$id,"at":${nums(d.at.m)},"game":${d.game},"alpha":${d.alpha},"light":${d.light},"surface":${d.part.surface.id},"colour":${d.part.colour},"picture":"${d.part.picture}"}"""

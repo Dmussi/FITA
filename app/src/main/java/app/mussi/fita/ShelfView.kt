@@ -12,6 +12,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import app.mussi.fita.core.BoxModel
+import app.mussi.fita.core.Capy
 import app.mussi.fita.core.Draw
 import app.mussi.fita.core.GameSystem
 import app.mussi.fita.core.Lobby
@@ -68,12 +69,17 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
     /** Main thread's own note of which of the two is up. */
     private var inLobby = true
     fun back() = act { painter.shelf.back() }
-    fun returned() = act { painter.shelf.returned() }
+    /** Back from a game; the capybara waves hello. */
+    fun returned() = act { painter.shelf.returned(); painter.capy.wave() }
+    /** The capybara on the shelf: there, or not. */
+    fun capy(on: Boolean) = act { painter.capyOn = on }
+    /** Where it was drawn last, on this view: middle x, middle y, half its height. */
+    @Volatile private var capyAt: FloatArray? = null
 
     private fun act(what: () -> Unit) {
         lastTouch = SystemClock.uptimeMillis()
         renderMode = RENDERMODE_CONTINUOUSLY
-        queueEvent(what)
+        queueEvent { painter.capy.stir(); what() }
     }
 
     // ---- Touch: drag to browse, tap to open and play --------------------
@@ -99,6 +105,8 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
                     speed?.computeCurrentVelocity(1000)
                     val throwBy = (-(speed?.xVelocity ?: 0f) / (height * 1.6f)).roundToInt().coerceIn(-12, 12)
                     if (throwBy != 0) move(throwBy)
+                } else if (capyAt?.let { abs(e.x - it[0]) < it[2] * .8f && abs(e.y - it[1]) < it[2] * 1.1f } == true) {
+                    act { painter.capy.poke() }
                 } else if (inLobby) {
                     val off = (e.x - width / 2f) / (height * .42f)
                     if (abs(off) < 1f) onEnter() else move(if (off > 0) 1 else -1)
@@ -142,6 +150,10 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         private val boxes = ConcurrentHashMap<String, BoxModel>()
         val shelf = Shelf(::box) { Models.media(games[it].system) }
         val lobby = Lobby()
+        val capy = Capy()
+        var capyOn = true
+        private var capySheet = 0
+        private var capyStage = Shelf.Stage.BROWSING
         var lobbyUp = true; private set
         private var consoles: List<GameSystem> = emptyList()
         private val photos = HashMap<String, Int>()
@@ -191,6 +203,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             shelf.show(list.size, index.coerceIn(0, maxOf(0, list.size - 1)))
             toldIndex = -1
             // From the lobby or from another system, the boxes slide in.
+            if (lobbyUp) capy.jump() else capy.cross()
             lobbyUp = false
             lobbyAway.target = 1f
             shelfAway.value = maxOf(shelfAway.value, .55f); shelfAway.target = 0f
@@ -224,6 +237,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             oldGlow = blank; newGlow = blank
             fun room(file: String, small: Boolean) = runCatching { context.assets.open(file).use { texture(BitmapFactory.decodeStream(it)!!, small) } }.getOrDefault(blank)
             bedroom = room("bedroom.webp", true); softRoom = room("bedroom_soft.webp", false)
+            capySheet = room("capy.webp", true)
             glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
             last = 0L
         }
@@ -231,6 +245,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
             glViewport(0, 0, width, height)
             aspect = width / height.toFloat().coerceAtLeast(1f)
+            capy.fit(aspect)
         }
 
         override fun onDrawFrame(gl: GL10?) {
@@ -239,12 +254,17 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             last = now
             shelf.step(dt); lobby.step(dt); lobbyAway.step(min(dt, .05f)); shelfAway.step(min(dt, .05f))
             clock = (clock + min(dt, .05f)) % 3600f
+            capy.step(dt)
+            if (shelf.stage != capyStage) {
+                capyStage = shelf.stage
+                if (capyStage == Shelf.Stage.OPENING) capy.jump() else if (capyStage == Shelf.Stage.INSERTING) capy.cheer()
+            }
             dress()
             glowMix = min(1f, glowMix + dt / .45f)
             tell()
             draw()
             // A shelf left alone stops moving, and stops using the battery.
-            if (!shelf.moving && !lobby.moving && lobbyAway.resting && shelfAway.resting && glowMix >= 1f && ready.isEmpty() &&
+            if (!shelf.moving && !lobby.moving && !(capyOn && capy.busy) && lobbyAway.resting && shelfAway.resting && glowMix >= 1f && ready.isEmpty() &&
                 SystemClock.uptimeMillis() - lastTouch > 20_000) { renderMode = RENDERMODE_WHEN_DIRTY; last = 0L }
         }
 
@@ -359,6 +379,8 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             for (d in f.draws) part(d, 1f)
             glColorMask(true, true, true, true); glDepthFunc(GL_LEQUAL)
             for (d in f.draws) part(d, 1f - f.dark)
+            val him = if (capyOn) capy.draws(1f - f.dark) else emptyList()
+            him.lastOrNull()?.let { part(it, 1f, capySheet) }
             glClear(GL_DEPTH_BUFFER_BIT)
             // The varnish over it lets a little of the reflection through.
             glDepthFunc(GL_LESS)
@@ -383,6 +405,14 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             for (d in f.slot) part(d, 1f - f.dark)
             glDisable(GL_DEPTH_TEST)
             for (d in front) photo(d)
+            // In front of the consoles, behind a box that has come forward.
+            glEnable(GL_DEPTH_TEST)
+            for (d in him) part(d, 1f, capySheet)
+            glDisable(GL_DEPTH_TEST)
+            capyAt = if (!capyOn) null else capy.middle().let { (x, y, z) ->
+                val p = see.point(x, y, z); val top = see.point(x, y + Capy.TALL / 2, z)
+                floatArrayOf((p[0] / p[3] + 1) / 2 * width, (1 - p[1] / p[3]) / 2 * height, (top[1] / top[3] - p[1] / p[3]) / 2 * height)
+            }
             glBindVertexArray(0)
         }
 

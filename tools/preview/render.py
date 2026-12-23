@@ -58,7 +58,7 @@ ART = Path(__file__).resolve().parents[2] / "app/src/main/assets"
 def picture(path):
     im = Image.open(path).convert("RGBA"); a = np.array(im, "f4"); a[..., :3] *= a[..., 3:] / 255
     t = ctx.texture(im.size, 4, a.astype("u1").tobytes(), alignment=1); t.build_mipmaps(); t.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR); t.repeat_x = t.repeat_y = False; return t
-bedroom = picture(ART / "bedroom.webp"); soft = picture(ART / "bedroom_soft.webp"); consoles = {}
+bedroom = picture(ART / "bedroom.webp"); soft = picture(ART / "bedroom_soft.webp"); capy = picture(ART / "capy.webp"); consoles = {}
 def console(n):
     if n not in consoles: consoles[n] = picture(ART / f"consoles/{n}.webp")
     return consoles[n]
@@ -80,13 +80,14 @@ for name in names:
         mat(solid, "uView", f["view"]); mat(solid, "uAt", d["at"]); c = d["colour"]
         for k, x in dict(uEye=tuple(f["eye"]), uColour=((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255), uGlow=tuple(avg), uAlpha=d["alpha"],
                          uLight=d["light"] * (1 - f["dark"]), uMirror=mirror, uEdge=f["edge"], uSurface=d["surface"], uHasPicture=d["picture"] != "NONE", uPicture=0).items(): put(solid, k, x)
-        if d["surface"] == 7: console(f["games"][d["game"]]).use(0)
+        if d["game"] == -2: capy.use(0)
+        elif d["surface"] == 7: console(f["games"][d["game"]]).use(0)
         elif d["picture"] == "SHELL": cart(f["games"][d["game"]]).use(0)
         elif d["picture"] != "NONE": game(d["game"], f["games"][d["game"]])[0][d["picture"]].use(0)
         meshes[d["mesh"]].render()
     # The reflection: its depth first, so nothing shows through a shut box.
     ms.color_mask = (False,) * 4; ms.use()
-    mirrored = [d for d in f["draws"] if d["surface"] != 7]
+    mirrored = [d for d in f["draws"] if d["surface"] != 7 or d["game"] == -2 and d is f["draws"][-1]]
     for d in mirrored: draw(d, -1.0)
     ms.color_mask = (True,) * 4; ms.use(); ctx.depth_func = "<="
     for d in mirrored: draw(d, -1.0)
@@ -97,7 +98,7 @@ for name in names:
         a = math.radians(turn); shade["uBox"].value = (x, z, w, dd); shade["uTurn"].value = (math.cos(a), math.sin(a), s); shade_va.render(moderngl.TRIANGLE_STRIP)
     ctx.enable(moderngl.DEPTH_TEST)
     for d in f["draws"]:
-        (ctx.disable if d["surface"] == 7 else ctx.enable)(moderngl.DEPTH_TEST); draw(d, 1.0)
+        (ctx.disable if d["surface"] == 7 and d["game"] != -2 else ctx.enable)(moderngl.DEPTH_TEST); draw(d, 1.0)
     ctx.enable(moderngl.DEPTH_TEST)
     for d in f["slot"]: draw(d, 1.0)
     ctx.copy_framebuffer(fb, ms)

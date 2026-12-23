@@ -12,6 +12,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -45,7 +46,7 @@ object Glass {
 }
 
 /** One menu: a title and rows. B closes it. */
-class GlassMenu(private val activity: Activity, title: String, note: String? = null) :
+class GlassMenu(private val activity: Activity, title: String, note: String? = null, face: Int = R.drawable.capy_happy) :
     Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar) {
     private val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
     private val scroll = ScrollView(activity)
@@ -59,7 +60,12 @@ class GlassMenu(private val activity: Activity, title: String, note: String? = n
             orientation = LinearLayout.VERTICAL
             background = Glass.panel(activity)
             setPadding(dp(18), dp(20), dp(18), dp(14))
-            addView(Glass.text(activity, 20f, bold = true).apply { text = title; setPadding(dp(12), 0, 0, dp(if (note == null) 12 else 6)) })
+            addView(LinearLayout(activity).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), 0, dp(12), dp(if (note == null) 12 else 8))
+                addView(ImageView(activity).apply { setImageResource(face) }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(12) })
+                addView(Glass.text(activity, 20f, bold = true).apply { text = title })
+            })
             if (note != null) addView(Glass.text(activity, 13f, Glass.MUTED).apply { text = note; setPadding(dp(12), 0, dp(12), dp(12)); setLineSpacing(0f, 1.15f) })
             addView(scroll.apply { isVerticalFadingEdgeEnabled = true; overScrollMode = View.OVER_SCROLL_NEVER; isFocusable = false; addView(rows) },
                 LinearLayout.LayoutParams(-1, 0, 1f).apply { height = ViewGroup.LayoutParams.WRAP_CONTENT; weight = 0f })

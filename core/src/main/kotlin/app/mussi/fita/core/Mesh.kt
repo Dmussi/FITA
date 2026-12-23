@@ -65,6 +65,15 @@ class Shaper {
 
     fun mesh() = Mesh(corners.toFloatArray(), order.toShortArray())
 
+    /** Shows only this part of its picture. */
+    fun window(left: Float, top: Float, right: Float, bottom: Float): Shaper {
+        for (i in corners.indices step 8) {
+            corners[i + 6] = mix(left, right, corners[i + 6])
+            corners[i + 7] = mix(top, bottom, corners[i + 7])
+        }
+        return this
+    }
+
     private fun corner(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float, u: Float = 0f, v: Float = 0f): Int {
         corners += x; corners += y; corners += z
         corners += nx; corners += ny; corners += nz

@@ -2,7 +2,6 @@ package app.mussi.fita
 
 import android.app.Activity
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
@@ -14,7 +13,6 @@ import android.view.WindowInsetsController
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import app.mussi.fita.core.GameSystem
@@ -59,7 +57,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             background = Glass.panel(context, 18)
             setPadding(dp(12), dp(6), dp(16), dp(6))
-            addView(ImageView(context).apply { setImageResource(R.drawable.capybara) }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { rightMargin = dp(9) })
+            addView(ImageView(context).apply { setImageResource(R.drawable.capy_happy) }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(9) })
             addView(systemText); addView(countText)
         }
         titleText = Glass.text(this, 21f, bold = true).apply {
@@ -89,7 +87,7 @@ class MainActivity : Activity() {
             background = Glass.panel(context)
             setPadding(dp(26), dp(20), dp(30), dp(20))
             isClickable = true; isFocusable = false
-            addView(ProgressBar(context).apply { indeterminateTintList = ColorStateList.valueOf(Glass.MINT) }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(18) })
+            addView(CapyRun(context), LinearLayout.LayoutParams(dp(84), dp(84)).apply { rightMargin = dp(16) })
             busyTitle = Glass.text(context, 19f, bold = true)
             busyLine = Glass.text(context, 14f, Glass.MUTED).apply { setPadding(0, dp(6), 0, 0) }
             addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; minimumWidth = dp(230); addView(busyTitle); addView(busyLine) })
@@ -101,6 +99,7 @@ class MainActivity : Activity() {
         shelf.onSystem = { i -> if (system == null && i >= 0) { front = i; label() } }
         shelf.onEnter = { press() }
         shelf.onPlay = ::play
+        shelf.capy(prefs.getBoolean("capy", true))
         show(Library.kept(this))
         if (library.isEmpty() && roms() != null) scan()
     }
@@ -147,6 +146,8 @@ class MainActivity : Activity() {
         welcome.removeAllViews()
         welcome.visibility = if (says == null) View.GONE else View.VISIBLE
         val (title, body) = says ?: return
+        welcome.addView(ImageView(this).apply { setImageResource(if (roms() == null) R.drawable.capybara else R.drawable.capy_thinking) },
+            LinearLayout.LayoutParams(Glass.dp(this, 132), Glass.dp(this, 120)).apply { bottomMargin = Glass.dp(this@MainActivity, 12) })
         welcome.addView(Glass.text(this, 24f, bold = true).apply { text = title; gravity = Gravity.CENTER })
         welcome.addView(Glass.text(this, 15f, Glass.MUTED).apply { text = body; gravity = Gravity.CENTER; maxWidth = Glass.dp(context, 380); setPadding(0, Glass.dp(context, 10), 0, 0); setLineSpacing(0f, 1.2f) })
         welcome.setOnClickListener { pick(ROMS) }
@@ -285,6 +286,8 @@ class MainActivity : Activity() {
         menu.row("Scan for Games") { if (roms() == null) pick(ROMS) else scan() }
         menu.row("ROM Folder", name(roms())) { pick(ROMS) }
         menu.row("Artwork Folder", name(media())) { pick(MEDIA) }
+        val capy = prefs.getBoolean("capy", true)
+        menu.row("Capybara on the Shelf", if (capy) "On" else "Off") { prefs.edit().putBoolean("capy", !capy).apply(); shelf.capy(!capy) }
         menu.row("Credits") { credits() }
         menu.open()
     }
@@ -293,7 +296,7 @@ class MainActivity : Activity() {
         GlassMenu(this, "Credits", "FITA is made by Diego Mussi, with ChatGPT and Claude.\n\n" +
             "Cartridge art for Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, PC Engine, Lynx, " +
             "Neo Geo Pocket and WonderSwan: slot. for Android by Baggio94, a port of slot. by Brandon Kowalski, with artwork by Markus. GPL-3.0.\n\n" +
-            "Some console photos: Evan Amos, public domain.\n\nConsole names and designs belong to their makers. FITA isn't connected with them.")
+            "Some console photos: Evan Amos, public domain.\n\nConsole names and designs belong to their makers. FITA isn't connected with them.", R.drawable.capy_wink)
             .row("FITA on GitHub", "Source and licences") { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Dmussi/FITA"))) } }
             .row("Close") {}
             .open(1)
@@ -303,7 +306,7 @@ class MainActivity : Activity() {
         val all = Emulators.choices(this, system.id)
         if (all.isEmpty()) return toast("No emulator for ${system.name} is installed.")
         val now = Emulators.chosen(this, system.id)?.id
-        val menu = GlassMenu(this, system.name, "What plays every ${system.name} game.")
+        val menu = GlassMenu(this, system.name, "What plays every ${system.name} game.", R.drawable.capy_thinking)
         for (c in all) menu.row(c.name, if (c.id == now) "Current" else null) { Emulators.choose(this, system.id, c.id) }
         menu.open(all.indexOfFirst { it.id == now })
     }
@@ -329,7 +332,7 @@ class MainActivity : Activity() {
     private fun artwork() {
         if (asked) return
         asked = true
-        GlassMenu(this, "Add your artwork?", "Choose your ES-DE folder, or the downloaded_media folder inside it. Covers, screenshots and descriptions go on the boxes and the second screen.")
+        GlassMenu(this, "Add your artwork?", "Choose your ES-DE folder, or the downloaded_media folder inside it. Covers, screenshots and descriptions go on the boxes and the second screen.", R.drawable.capy_excited)
             .row("Choose the Folder") { pick(MEDIA) }
             .row("Not Now") {}
             .open()

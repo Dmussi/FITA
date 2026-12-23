@@ -255,4 +255,38 @@ class CoreTest {
         assertFalse(s.press()); s.run(.1f)
         assertTrue(s.frame(1.5f).draws.isEmpty())
     }
+
+    // ---- The capybara ----------------------------------------------------
+
+    private fun Capy.run(seconds: Float) { var t = seconds; while (t > 0) { step(1 / 60f); t -= 1 / 60f } }
+
+    @Test fun theCapybaraStaysOnTheShelfAndLeavesTheMiddleFree() {
+        for (seed in 1..12) for (aspect in listOf(4 / 3f, 16 / 9f)) {
+            val c = Capy(kotlin.random.Random(seed)); c.fit(aspect); c.run(4f)
+            var still = 0
+            repeat(60 * 120) {
+                if (it % 600 == 0) c.stir()
+                c.step(1 / 60f)
+                assertTrue("off the shelf at ${c.x}", abs(c.x) < 1.32f * aspect)
+                if (c.doing != Capy.Doing.RUNNING) { still++; assertTrue("in the way at ${c.x}", abs(c.x) > 1.2f) }
+            }
+            assertTrue(still > 5000)
+        }
+    }
+
+    @Test fun theCapybaraSitsDownAndLetsTheScreenRest() {
+        val c = Capy(kotlin.random.Random(3)); c.fit(16 / 9f)
+        assertTrue(c.busy)
+        c.run(45f)
+        assertEquals(Capy.Doing.SITTING, c.doing); assertFalse(c.busy)
+        c.stir(); assertEquals(Capy.Doing.STANDING, c.doing); assertTrue(c.busy)
+        c.jump(); assertEquals(Capy.Doing.JUMPING, c.doing); c.run(1f); assertEquals(Capy.Doing.STANDING, c.doing)
+    }
+
+    @Test fun everyCapybaraCellIsInsideItsPicture() {
+        assertEquals(Capy.ROWS * Capy.COLUMNS, Capy.cells.size)
+        for ((i, p) in Capy.cells.withIndex()) p.mesh.corners.let { v -> for (k in v.indices step 8) {
+            assertEquals(i % Capy.COLUMNS, (v[k + 6] * Capy.COLUMNS).toInt()); assertEquals(i / Capy.COLUMNS, (v[k + 7] * Capy.ROWS).toInt())
+        } }
+    }
 }
