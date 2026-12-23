@@ -213,8 +213,10 @@ class MainActivity : Activity() {
         val (title, body) = says ?: return
         welcome.addView(ImageView(this).apply { setImageResource(if (roms() == null) R.drawable.capybara else R.drawable.capy_thinking) },
             LinearLayout.LayoutParams(Glass.dp(this, 132), Glass.dp(this, 120)).apply { bottomMargin = Glass.dp(this@MainActivity, 12) })
-        welcome.addView(Glass.text(this, 24f, bold = true).apply { text = title; gravity = Gravity.CENTER })
-        welcome.addView(Glass.text(this, 15f, Glass.MUTED).apply { text = body; gravity = Gravity.CENTER; maxWidth = Glass.dp(context, 380); setPadding(0, Glass.dp(context, 10), 0, 0); setLineSpacing(0f, 1.2f) })
+        // As wide as their words: left alone they are as wide as the picture.
+        val words = { LinearLayout.LayoutParams(-2, -2) }
+        welcome.addView(Glass.text(this, 24f, bold = true).apply { text = title; gravity = Gravity.CENTER }, words())
+        welcome.addView(Glass.text(this, 15f, Glass.MUTED).apply { text = body; gravity = Gravity.CENTER; maxWidth = Glass.dp(context, 380); setPadding(0, Glass.dp(context, 10), 0, 0); setLineSpacing(0f, 1.2f) }, words())
         welcome.setOnClickListener { pick(ROMS) }
     }
 
@@ -335,10 +337,7 @@ class MainActivity : Activity() {
     override fun onWindowFocusChanged(has: Boolean) {
         super.onWindowFocusChanged(has)
         if (!has) return
-        if (android.os.Build.VERSION.SDK_INT >= 30) window.insetsController?.apply {
-            hide(WindowInsets.Type.systemBars())
-            systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        } else @Suppress("DEPRECATION") run { window.decorView.systemUiVisibility = 5894 }
+        Glass.bare(window)
     }
 
     // ---- Buttons --------------------------------------------------------

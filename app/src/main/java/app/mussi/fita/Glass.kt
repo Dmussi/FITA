@@ -49,6 +49,8 @@ object Glass {
 
     /** Without Android's bars, as the shelf is. */
     fun bare(window: android.view.Window) {
+        // Up to the edges beside a camera hole too.
+        window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         if (android.os.Build.VERSION.SDK_INT >= 30) window.insetsController?.apply {
             hide(android.view.WindowInsets.Type.systemBars())
             systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
