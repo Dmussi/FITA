@@ -76,7 +76,7 @@ void main() {
     if (uSurface == 1) {
         c += room(r, 0.55) * (0.045 + 0.50 * graze);
     } else if (uSurface == 2) {
-        c += room(r, 0.10) * (0.075 + 0.60 * graze);
+        c += room(r, 0.10) * (0.040 + 0.60 * graze);
     } else if (uSurface == 3) {
         // A disc splits light into bands that turn with it.
         vec2 q = vUv - 0.5;
