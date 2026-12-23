@@ -35,11 +35,36 @@ if defined ZIP (
     if exist "%TEMP%\fita-apk" rd /s /q "%TEMP%\fita-apk"
     mkdir "%TEMP%\fita-apk"
     tar -xf "%USERPROFILE%\Downloads\!ZIP!" -C "%TEMP%\fita-apk"
-    for %%A in ("%TEMP%\fita-apk\*.apk") do "%ADB%" install -r "%%A"
+    set "APK="
+    for %%A in ("%TEMP%\fita-apk\*.apk") do set "APK=%%A"
+    if not defined APK (
+      echo There is no app inside !ZIP!. Download it again.
+      goto end
+    )
+    "%ADB%" install -r "!APK!"
+    if errorlevel 1 (
+      echo.
+      echo It did not install over the FITA Next that is there now. That happens
+      echo once, because earlier previews were signed differently.
+      choice /m "Remove the old FITA Next and install the new one? You choose its folders again"
+      if errorlevel 2 goto end
+      "%ADB%" uninstall app.mussi.fita.launcher.next
+      "%ADB%" install "!APK!"
+      if errorlevel 1 (
+        echo It still did not install. Send Claude a photo of this window.
+        goto end
+      )
+    )
+    echo.
+    echo Installed. If FITA has no games yet, choose your ROMs folder on the
+    echo handheld now, wait until your consoles show, then come back here.
+    pause
   )
 )
 
 echo.
+echo Version on the handheld:
+"%ADB%" shell "dumpsys package app.mussi.fita.launcher.next | grep -m1 versionName"
 echo Touring FITA. Leave the handheld alone for about a minute.
 "%ADB%" shell mkdir -p /data/local/tmp/fita-check
 "%ADB%" push "%~dp0fita-check.sh" /data/local/tmp/fita-check/tour.sh >nul

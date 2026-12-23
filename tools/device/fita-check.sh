@@ -26,6 +26,8 @@ shot() {
   echo "  $1"
 }
 { getprop ro.product.model; getprop ro.build.version.release; dumpsys package $P | grep -m1 versionName; dumpsys display | grep -E "mDisplayId=|mBaseDisplayInfo=" | cut -c1-260; } > $O/device.txt
+# Awake first: a sleeping screen photographs black.
+input keyevent 224; sleep 1; wm dismiss-keyguard; sleep 1
 logcat -c
 am force-stop $P
 screenrecord --time-limit 55 --bit-rate 6000000 $O/tour.mp4 >/dev/null 2>&1 &
