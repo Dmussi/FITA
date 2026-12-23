@@ -13,7 +13,7 @@ object Emulators {
     /** How an app is told which game to start. */
     internal enum class By { DATA, URI, TEXT, PATH }
 
-    class App(
+    class App internal constructor(
         val name: String, val packages: List<String>, val systems: Set<String>,
         internal val screen: String, internal val by: By, internal val key: String = "",
         internal val action: String = Intent.ACTION_VIEW, internal val category: String? = null,
@@ -21,7 +21,7 @@ object Emulators {
     )
 
     /** One way to play a system here: an app, and for RetroArch a core. */
-    class Choice(val id: String, val name: String, internal val pkg: String, internal val app: App?, internal val core: String?)
+    class Choice internal constructor(val id: String, val name: String, internal val pkg: String, internal val app: App?, internal val core: String?)
 
     private val RETROARCH = listOf("com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32")
     private const val SWITCH = "android.nfc.action.TECH_DISCOVERED"
