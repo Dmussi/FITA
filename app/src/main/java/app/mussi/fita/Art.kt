@@ -51,6 +51,7 @@ object Art {
             Picture.FRONT to front,
             Picture.SPINE to (load(context, game.art["spines"])?.takeIf { it.height > it.width } ?: spine(game.title, depth / h, mean)),
             Picture.BACK to (load(context, game.art["backcovers"]) ?: back(game, w / h, mean, shot)),
+            Picture.TOP to top(game, w / depth, mean),
             Picture.INSIDE to booklet(game, w / h, shot ?: front),
             Picture.LABEL to label(context, game, front, label.first / label.second, round))
         return GameArt(front, pictures, glow, aspect)
@@ -147,6 +148,18 @@ object Art {
             val p = text(min(wide * .56f, 46f))
             while (p.measureText(title) > long * .9f && p.textSize > 11f) p.textSize -= 1f
             c.drawText(title, long * .05f, wide / 2f - (p.ascent() + p.descent()) / 2f, p)
+        }
+    }
+
+    /** The box's top edge: the spine's colour, the title, the system. */
+    private fun top(game: Game, shape: Float, mean: Int): Bitmap {
+        val w = 512
+        val h = max(24, (w / shape).toInt())
+        return canvas(w, h) { c ->
+            c.drawColor(tone(mean, .62f))
+            val p = text(min(h * .46f, 38f))
+            while (p.measureText(game.title) > w * .88f && p.textSize > 11f) p.textSize -= 1f
+            c.drawText(game.title, w * .06f, h / 2f - (p.ascent() + p.descent()) / 2f, p)
         }
     }
 

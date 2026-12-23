@@ -161,7 +161,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         shades += Shade(x, z, box.width * k, box.depth * k, turn, mix(.62f, .5f, aside))
     }
 
-    private fun visibleShut(part: Part) = part.picture != Picture.INSIDE
+    private fun visibleShut(part: Part) = part.picture != Picture.INSIDE && part.surface != Surface.INNER && (part.joint == Joint.BODY || part.joint == Joint.LID)
 
     private fun hero(aspect: Float, draws: MutableList<Draw>, shades: MutableList<Shade>, slot: MutableList<Draw>) {
         val i = index
@@ -170,58 +170,66 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         val k = fit(box)
         val come = ease(opened, 0f, .42f)
         val book = box.kind != Box.CARTON
-        val swing = if (book) ease(opened, .22f, .74f) else ease(opened, .25f, .60f)
-        val out = if (book) ease(opened, .62f, 1f) else ease(opened, .48f, 1f)
+        val side = box.side
+        val swing = if (book) ease(opened, .22f, .74f) else ease(opened, .22f, .56f)
+        val ears = ease(opened, .40f, .66f)
+        val out = if (book) ease(opened, .62f, 1f) else ease(opened, .56f, 1f)
+        val big = min((if (book || side) 1.12f else .98f) / media.height, 1.45f / media.width) * (if (media.round) 1.06f else 1f) * (if (side) .92f else 1f)
         val gone = ease(inserted, 0f, .55f)
 
         // Near enough to fill the screen, far enough for both halves.
-        val wide = if (book) box.width * k * 1.06f else box.width * k * .60f
-        val near = min(if (book) 1.25f else 1.55f, 6.3f - wide / (HALF * aspect) * 1.07f)
-        val x = if (book) box.width * k / 2f * swing else 0f
+        // A side opener shares it with what came out, a little of it in front.
+        val pair = box.width * k + media.width * big * .74f
+        val wide = if (book) box.width * k * 1.06f else if (side) (pair + .34f) * .5f else box.width * k * .60f
+        val near = min(if (book || side) 1.25f else 1.55f, 6.3f - wide / (HALF * aspect) * 1.07f)
+        val x = if (book) box.width * k / 2f * swing else if (side) (box.width * k - pair) / 2f * ease(opened, .30f, .85f) else 0f
         // A carton comes out past the shelf's edge, then sinks in front of it
         // as its cartridge rises, so both stay in sight.
         val sunk = .66f - box.height * k / 2
         val rest = box.height * k / 2 + .03f
-        val y = if (book) rest + come * .10f else mix(rest + .10f * come, sunk, ease(opened, .40f, .92f)) - gone * 1.7f
+        val y = if (book) rest + come * .10f else if (side) rest + come * .20f else mix(rest + .10f * come, sunk, ease(opened, .40f, .92f)) - gone * 1.7f
         // Emptied, a case goes back over the shelf; a carton drops away.
-        val away = if (book) gone * 2.4f else 0f
+        val away = if (book || side) gone * 2.4f else 0f
         val z = near * come - away
-        val turn = sin(clock * .9f) * 2.2f * (1 - come) - (if (book) 0f else 16f * come * (1 - gone))
-        val tip = if (book) 0f else 6f * come
+        val turn = sin(clock * .9f) * 2.2f * (1 - come) - (if (book) 0f else (if (side) 9f else 16f) * come * (1 - gone))
+        val tip = if (book) 0f else if (side) 4f * come else 8f * come
         val light = mix(1f, .30f, gone)
         val body = Mat4.move(x, y, z) * Mat4.rotY(turn) * Mat4.rotX(tip) * Mat4.scale(k)
         val shut = 1f - gone
         val lid = if (book) body * Mat4.move(-box.width / 2, 0f, box.depth / 2) * Mat4.rotY(-173f * swing * shut) * Mat4.move(box.width / 2, 0f, -box.depth / 2)
-            else body * Mat4.move(0f, box.height / 2, -box.depth / 2) * Mat4.rotX(-118f * swing * shut) * Mat4.move(0f, -box.height / 2, box.depth / 2)
+            else body
         val glass = ArrayList<Draw>()
         for (part in box.parts) {
-            val d = Draw(part, if (part.joint == Joint.LID) lid else body, i, 1f, light)
+            val at = if (part.joint == Joint.BODY) body else if (book) lid else body * box.fold(part.joint, swing * shut, ears * shut)
+            val d = Draw(part, at, i, 1f, light)
             if (part.surface == Surface.CLEAR) glass += d else draws += d
         }
 
         // The media: in its seat, held up to you, then down into the slot.
         val seat = body.point(box.seat[0], box.seat[1], box.seat[2])
-        val big = min((if (book) 1.12f else .98f) / media.height, 1.45f / media.width) * (if (media.round) 1.06f else 1f)
-        val heldX = if (book) x + .02f else 0f
-        val heldY = if (book) y + .06f else 1.32f
-        val heldZ = z + away + if (book) .75f * min(1f, aspect * .6f) else .25f
+        val heldX = if (book) x + .02f else if (side) pair / 2f - media.width * big / 2f + .02f else 0f
+        val heldY = if (book) y + .06f else if (side) y + .04f else 1.32f
+        val heldZ = z + away + if (book) .75f * min(1f, aspect * .6f) else if (side) .42f else .25f
         val drop = ease(inserted, .42f, .96f)
         val over = ease(inserted, 0f, .46f)
         val inZ = 1.9f
         val overY = SLOT + media.height * big * .5f + .50f
-        val px = mix(mix(seat[0], heldX, out), 0f, over)
-        val py = mix(mix(mix(seat[1], heldY, out), overY, over), SLOT - media.height * big * .56f, drop)
-        val pz = mix(mix(seat[2], heldZ, out), inZ, over)
-        // Out of a carton it must clear the box before it comes forward.
-        val clear = if (book) 0f else ease(opened, .48f, .86f)
-        val zz = if (book) pz else mix(mix(seat[2], heldZ, ease(opened, .80f, 1f)), inZ, over)
-        val yy = if (book) py else mix(mix(mix(seat[1], heldY, clear), overY, over), SLOT - media.height * big * .56f, drop)
-        val size = mix(mix(min(k, box.width * k * .86f / media.width), big, if (book) out else ease(opened, .74f, 1f)), big, over)
-        val sway = sin(clock * 1.3f) * 9f * out * (1 - over)
+        // Out of a carton it slides along the box's own lean, clear of the
+        // flaps, and only then comes up to you. A case hands it over at once.
+        val small = if (book) k else if (side) min(k, box.height * k * .86f / media.height) else min(k, box.width * k * .86f / media.width)
+        val clear = if (book) 0f else ease(opened, .54f, .84f)
+        val take = if (book) out else ease(opened, .78f, 1f)
+        val path = clear * (if (side) box.width + media.width * small / k + .08f else box.height + media.height * small / k + .06f) / 2f
+        val from = if (book) seat else body.point(if (side) path else 0f, if (side) 0f else path, 0f)
+        val px = mix(mix(from[0], heldX, take), 0f, over)
+        val py = mix(mix(mix(from[1], heldY, take), overY, over), SLOT - media.height * big * .56f, drop)
+        val pz = mix(mix(from[2], heldZ, take), inZ, over)
+        val size = mix(mix(small, big, take), big, over)
+        val sway = sin(clock * 1.3f) * 9f * take * (1 - over)
         val spin = if (media.round) out * 24f * sin(clock * .7f) + inserted * inserted * 540f else 0f
-        val hand = Mat4.move(px, yy, zz) * Mat4.rotY(mix(turn, sway - (if (book) 10f else 0f), out) * (1 - over)) *
-            Mat4.rotX(-4f * out * (1 - over)) * Mat4.rotZ(-spin) * Mat4.scale(size)
-        if (swing > .01f || !book) for (part in media.parts) draws += Draw(part, hand, i, 1f, 1f)
+        val hand = Mat4.move(px, py, pz) * Mat4.rotY(mix(turn, sway - (if (book) 10f else 0f), take) * (1 - over)) *
+            Mat4.rotX(mix(tip, -4f, take) * (1 - over)) * Mat4.rotZ(-spin) * Mat4.scale(size)
+        if (swing > .01f) for (part in media.parts) draws += Draw(part, hand, i, 1f, 1f)
         draws += glass
         if (book) shades += Shade(x, z, box.width * k, box.depth * k, turn, .5f * (1 - .6f * come))
             else shades += Shade(x, z, box.width * k, box.depth * k, turn, .5f * (1 - come))

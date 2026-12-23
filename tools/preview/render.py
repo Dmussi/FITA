@@ -40,9 +40,10 @@ def pictures(i, box, media):
     f = cover(i, int(box[0] * 400), int(box[1] * 400)); avg = f.resize((1, 1), Image.BOX).getpixel((0, 0))
     dark = tuple(int(x * .55) for x in avg)
     sp = Image.new("RGB", (int(box[1] * 400), 64), dark); d = ImageDraw.Draw(sp); d.text((28, 32), TITLES[i % len(TITLES)], font=font(34), fill="white", anchor="lm"); sp = sp.rotate(-90, expand=True)
+    tp = Image.new("RGB", (512, 90), dark); ImageDraw.Draw(tp).text((30, 45), TITLES[i % len(TITLES)], font=font(38), fill="white", anchor="lm")
     inside = Image.new("RGB", (360, 480), (236, 232, 222)); d = ImageDraw.Draw(inside); inside.paste(cover(i, 300, 190), (30, 34))
     for k in range(8): d.rounded_rectangle([30, 256 + k*24, 330 - (k * 53) % 90, 264 + k*24], 4, fill=(170, 164, 150))
-    return {"FRONT": f, "SPINE": sp, "BACK": f.filter(ImageFilter.GaussianBlur(12)), "INSIDE": inside, "LABEL": cover(i, media[0], media[1])}
+    return {"FRONT": f, "SPINE": sp, "BACK": f.filter(ImageFilter.GaussianBlur(12)), "INSIDE": inside, "TOP": tp, "LABEL": cover(i, media[0], media[1])}
 def tex(im):
     t = ctx.texture(im.size, 3, im.transpose(Image.FLIP_TOP_BOTTOM).transpose(Image.FLIP_TOP_BOTTOM).tobytes(), alignment=1); t.build_mipmaps(); t.anisotropy = 8; t.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR); return t
 cache = {}

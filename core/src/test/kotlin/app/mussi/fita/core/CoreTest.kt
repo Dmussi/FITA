@@ -214,6 +214,42 @@ class CoreTest {
         assertTrue("the one before touches it", x[0]!!.max() < x[1]!!.min() + .02f)
     }
 
+    @Test fun cartonsOpenAtTheirShortEnd() {
+        assertTrue(Models.box(Systems["snes"]!!).side)
+        assertTrue(Models.box(Systems["n64"]!!).side)
+        for (id in listOf("gb", "gba", "nes", "atari2600", "gamegear")) assertFalse(id, Models.box(Systems[id]!!).side)
+        // A tall release of a system with wide boxes opens at the top.
+        assertFalse(Models.box(Systems["snes"]!!, .58f).side)
+        // Shut, no folding part moves.
+        val box = Models.box(Systems["snes"]!!)
+        for (j in Joint.entries) assertArrayEquals(Mat4().m, box.fold(j, 0f, 0f).m, 1e-5f)
+    }
+
+    @Test fun aCartridgeNeverCutsThroughItsBox() {
+        for (sys in Systems.all.filter { it.box == Box.CARTON }) {
+            val s = shelf(sys.id)
+            val box = Models.box(sys)
+            s.press()
+            repeat(62) { step ->
+                s.step(1 / 60f)
+                val f = s.frame(16 / 9f)
+                val front = f.draws.firstOrNull { it.part.picture == Picture.FRONT && it.game == 0 }!!
+                for (d in f.draws.filter { it.part.picture == Picture.LABEL }) {
+                    // The cartridge's middle against the box's front, in the box's own space.
+                    val m = front.at.m
+                    val scale2 = m[8] * m[8] + m[9] * m[9] + m[10] * m[10]
+                    val v = d.part.mesh.corners
+                    for (i in 0 until v.size / 8) {
+                        val w = d.at.point(v[i * 8], v[i * 8 + 1], v[i * 8 + 2])
+                        val local = FloatArray(3) { a -> (0..2).sumOf { ((w[it] - m[12 + it]) * m[a * 4 + it]).toDouble() }.toFloat() / scale2 }
+                        val inside = abs(local[0]) < box.width / 2 && abs(local[1]) < box.height / 2
+                        if (inside && step < 56) assertTrue("${sys.id}, frame $step: through the front", local[2] < box.depth / 2)
+                    }
+                }
+            }
+        }
+    }
+
     @Test fun anEmptyShelfDrawsNothing() {
         val s = shelf()
         assertFalse(s.press()); s.run(.1f)

@@ -102,7 +102,14 @@ void main() {
     if (uHasPicture) base = linear(texture(uPicture, vUv).rgb);
 
     if (uSurface == 5) base = wood(vPlace, n, base);
-    if (uSurface == 6) {
+    if (uSurface == 8) {
+        // Inside a box: the light stops a little way down, less in the corners.
+        float deep = 1.0 - smoothstep(0.0, 0.62, vUv.y);
+        base *= mix(0.05, 0.92, deep * deep) * mix(0.55, 1.0, smoothstep(0.0, 0.16, min(vUv.x, 1.0 - vUv.x)));
+        base *= 0.95 + 0.10 * noise(vUv * vec2(160.0, 90.0));
+    }
+    if (uSurface == 6 && !uHasPicture) base *= (0.93 + 0.10 * noise(vUv * vec2(70.0, 260.0))) * (0.96 + 0.08 * noise(vUv * 14.0));
+    else if (uSurface == 6) {
         // Cardboard: a little tooth, and pale worn corners.
         vec2 far = min(vUv, 1.0 - vUv);
         float rub = noise(vUv * 38.0) * 0.6 + noise(vUv * 110.0) * 0.4;
@@ -135,6 +142,8 @@ void main() {
     } else if (uSurface == 5) {
         c += room(r, 0.75) * (0.030 + 0.30 * graze);
         if (n.y > 0.5) alpha = 0.90;
+    } else if (uSurface == 8) {
+        // No shine in there.
     } else if (uSurface == 6) {
         c += room(r, 0.60) * (0.030 + 0.28 * graze);
     } else if (uSurface == 3) {

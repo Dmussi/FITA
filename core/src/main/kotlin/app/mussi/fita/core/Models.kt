@@ -3,15 +3,15 @@ package app.mussi.fita.core
 import kotlin.math.*
 
 /** How light meets a part. The numbers are the shader's. */
-enum class Surface(val id: Int) { MATTE(0), PLASTIC(1), PRINT(2), DISC(3), CLEAR(4), WOOD(5), CARD(6), PHOTO(7) }
+enum class Surface(val id: Int) { MATTE(0), PLASTIC(1), PRINT(2), DISC(3), CLEAR(4), WOOD(5), CARD(6), PHOTO(7), INNER(8) }
 
 /** Which of the game's pictures a part wears. */
-enum class Picture { NONE, FRONT, SPINE, BACK, INSIDE, LABEL,
+enum class Picture { NONE, FRONT, SPINE, BACK, TOP, INSIDE, LABEL,
     /** The cartridge's own face, one for all of a system's games. */
     SHELL }
 
 /** What a part moves with. */
-enum class Joint { BODY, LID }
+enum class Joint { BODY, LID, TONGUE, EAR_LEFT, EAR_RIGHT }
 
 class Part(val mesh: Mesh, val surface: Surface, val colour: Int, val picture: Picture = Picture.NONE, val joint: Joint = Joint.BODY)
 
@@ -27,11 +27,30 @@ class BoxModel(
     val parts: List<Part>,
     /** Where the media rests when the box is shut. */
     val seat: FloatArray,
-)
+    /** A carton that opens at its right side, not its top. */
+    val side: Boolean = false,
+) {
+    /** Where a carton's folding part goes: [lid] and [ears] run 0 shut to 1 open. */
+    fun fold(joint: Joint, lid: Float, ears: Float): Mat4 {
+        val across = if (side) height else width
+        val long = if (side) width else height
+        fun about(x: Float, y: Float, z: Float, turn: Mat4) = Mat4.move(x, y, z) * turn * Mat4.move(-x, -y, -z)
+        val swing = about(0f, long / 2, -depth / 2, Mat4.rotX(-114f * lid))
+        val here = when (joint) {
+            Joint.BODY -> return Mat4()
+            Joint.LID -> swing
+            // Card remembers its crease: the tongue never lies quite flat.
+            Joint.TONGUE -> swing * about(0f, long / 2, depth / 2, Mat4.rotX(-58f * lid))
+            Joint.EAR_RIGHT -> about(across / 2, long / 2, 0f, Mat4.rotZ(-132f * ears))
+            Joint.EAR_LEFT -> about(-across / 2, long / 2, 0f, Mat4.rotZ(126f * ears))
+        }
+        return if (side) Mat4.rotZ(-90f) * here * Mat4.rotZ(90f) else here
+    }
+}
 
 object Models {
-    private const val INK = 0x15161A
-    private const val KRAFT = 0xB8926A
+    /** The unprinted side of the card: greyish, a little warm. */
+    private const val BOARD = 0xCFC7B8
 
     fun box(system: GameSystem, aspect: Float? = null): BoxModel {
         val (w0, h0, d0) = system.size
@@ -80,26 +99,60 @@ object Models {
         return BoxModel(system.box, w, h, d, parts, floatArrayOf(0f, 0f, floor + m.depth / 2 + .012f))
     }
 
+    /**
+     * A folded card box. It opens at its short end, as they did: a wide one at
+     * the side, a tall or square one at the top. The lid is hinged at the back
+     * and tucks in at the front with a tongue; two ears fold in under it.
+     *
+     * Everything that folds is drawn for a box opening upwards, in its closed
+     * place, and laid on its side for the others.
+     */
     private fun carton(w: Float, h: Float, d: Float): BoxModel {
-        val t = .008f
+        val side = w > h * 1.08f
+        val across = if (side) h else w
+        val long = if (side) w else h
+        val lay = if (side) Mat4.rotZ(-90f) else Mat4()
         val up = Mat4.rotX(-90f)
-        val parts = ArrayList<Part>()
-        val outer = Outline.round(w, d, .006f, 2)
-        val inner = Outline.inset(outer, t)
-        // Drawn lying down, then stood up: the walls, with an open top.
-        parts += Part(Shaper().ring(outer, inner, -h / 2, h / 2).turned(up).mesh(), Surface.MATTE, KRAFT)
-        parts += Part(Shaper().solid(outer, -h / 2, -h / 2 + t).turned(up).mesh(), Surface.MATTE, KRAFT)
+        val t = .009f
         val e = .0015f
-        parts += Part(Shaper().sheet(Outline.round(w, h, .004f, 1), d / 2 + e).mesh(), Surface.CARD, 0xFFFFFF, Picture.FRONT)
-        parts += Part(Shaper().sheet(Outline.round(w, h, .004f, 1), -d / 2 - e, front = false).mesh(), Surface.CARD, 0xFFFFFF, Picture.BACK)
+        val parts = ArrayList<Part>()
+        fun fold(shape: Shaper, joint: Joint, surface: Surface = Surface.CARD, colour: Int = BOARD) { parts += Part(shape.turned(lay).mesh(), surface, colour, Picture.NONE, joint) }
+
+        val outer = Outline.round(across, d, .006f, 2)
+        fold(Shaper().ring(outer, Outline.inset(outer, t), -long / 2, long / 2).turned(up), Joint.BODY)
+        fold(Shaper().solid(outer, -long / 2, -long / 2 + t).turned(up), Joint.BODY)
+        // The inside walls, darker the deeper they go.
+        val lip = 2 * t + .001f
+        fold(Shaper().sheet(Outline.round(across - lip, long, .001f, 1), -d / 2 + t + e), Joint.BODY, Surface.INNER)
+        fold(Shaper().sheet(Outline.round(across - lip, long, .001f, 1), d / 2 - t - e, front = false), Joint.BODY, Surface.INNER)
+        fold(Shaper().sheet(Outline.round(d - lip, long, .001f, 1), -across / 2 + t + e).turned(Mat4.rotY(90f)), Joint.BODY, Surface.INNER)
+        fold(Shaper().sheet(Outline.round(d - lip, long, .001f, 1), -across / 2 + t + e).turned(Mat4.rotY(-90f)), Joint.BODY, Surface.INNER)
+
+        // Print on every side; the end that opens has it on the lid.
+        fun print(shape: Shaper, picture: Picture, joint: Joint = Joint.BODY) { parts += Part(shape.mesh(), Surface.CARD, 0xFFFFFF, picture, joint) }
+        print(Shaper().sheet(Outline.round(w, h, .004f, 1), d / 2 + e), Picture.FRONT)
+        print(Shaper().sheet(Outline.round(w, h, .004f, 1), -d / 2 - e, front = false), Picture.BACK)
         parts += spine(w, h, d, 0f, Surface.CARD)
-        parts += Part(Shaper().sheet(Outline.round(d, h, .004f, 1), w / 2 + e).turned(Mat4.rotY(90f)).mesh(), Surface.CARD, 0xFFFFFF, Picture.SPINE)
-        // The top flap turns on the back edge, with a tongue that tucks in.
-        val flap = Shaper().solid(outer, h / 2, h / 2 + t, .002f).turned(up)
-        parts += Part(flap.mesh(), Surface.PRINT, INK, Picture.NONE, Joint.LID)
-        val tongue = Shaper().solid(Outline.soften(listOf(P(-w * .47f, h / 2), P(-w * .43f, h / 2 - d * .7f), P(w * .43f, h / 2 - d * .7f), P(w * .47f, h / 2)), .03f), d / 2 - 2.6f * t, d / 2 - 1.6f * t)
-        parts += Part(tongue.mesh(), Surface.MATTE, KRAFT, Picture.NONE, Joint.LID)
-        return BoxModel(Box.CARTON, w, h, d, parts, floatArrayOf(0f, 0f, 0f))
+        print(Shaper().sheet(Outline.round(d, h, .004f, 1), w / 2 + e + (if (side) t else 0f)).turned(Mat4.rotY(90f)), Picture.SPINE, if (side) Joint.LID else Joint.BODY)
+        print(Shaper().sheet(Outline.round(w, d, .004f, 1), h / 2 + e + (if (side) 0f else t)).turned(up), Picture.TOP, if (side) Joint.BODY else Joint.LID)
+
+        fold(Shaper().solid(Outline.round(across - .004f, d, .008f, 2), long / 2, long / 2 + t, .002f).turned(up), Joint.LID)
+        // The tongue: a crease's width narrower, its corners cut round.
+        val reach = max(.13f, d * .62f)
+        val top = long / 2 + t
+        val half = across * .485f
+        fold(Shaper().solid(Outline.soften(listOf(P(half, top), P(-half, top), P(-half * .985f, top - reach), P(half * .985f, top - reach)), .085f, 8),
+            d / 2 - 2.6f * t, d / 2 - 1.7f * t, .002f), Joint.TONGUE)
+        // The ears, lying in under the lid, slanted at the front.
+        val ear = min(across * .40f, d * 1.15f)
+        for (s in listOf(1f, -1f)) {
+            val x = across / 2 - t * .5f
+            // As seen from above: x across, y towards the back.
+            val shape = listOf(P(x, d * .44f), P(x - ear * .86f, d * .36f), P(x - ear, d * .26f), P(x - ear * .92f, -d * .30f), P(x, -d * .44f))
+                .let { p -> if (s > 0) p else p.map { P(-it.x, it.y) }.reversed() }
+            fold(Shaper().solid(Outline.soften(shape, .035f, 5), long / 2 - 1.2f * t, long / 2 - .3f * t, .002f).turned(up), if (s > 0) Joint.EAR_RIGHT else Joint.EAR_LEFT)
+        }
+        return BoxModel(Box.CARTON, w, h, d, parts, floatArrayOf(0f, 0f, 0f), side)
     }
 
     private fun spine(w: Float, h: Float, d: Float, lip: Float, surface: Surface = Surface.PRINT) = Part(
