@@ -70,6 +70,39 @@ jobs:
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 1
+  # Every build of the rebuild is a public pre-release, "next", that FITA Next
+  # updates itself from. One at a time: a new one takes the last one's place.
+  preview:
+    if: github.ref == 'refs/heads/rebuild'
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: fita-next
+      cancel-in-progress: true
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: FITA-debug
+      - name: The key FITA Next is signed with
+        run: |
+          set -eu
+          # Android refuses an update signed with another key, so it isn't offered.
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs app-debug.apk | grep -F "a9d7846858951b0d05783069854aeb27578e0ff853b1ee9d63665065f9697c89"
+          mv app-debug.apk FITA-next.apk
+          echo "VERSION=$("$tools/aapt" dump badging FITA-next.apk | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)" >> "$GITHUB_ENV"
+      - name: Publish the preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          [[ "$VERSION" == *-preview.* ]]
+          gh release delete next --cleanup-tag --yes || true
+          gh release create next FITA-next.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "FITA Next $VERSION" \
+            --notes "A preview of the new FITA, built from the rebuild branch. It installs beside FITA and updates itself. For the finished app, get the [latest release](https://github.com/$GITHUB_REPOSITORY/releases/latest)."
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build

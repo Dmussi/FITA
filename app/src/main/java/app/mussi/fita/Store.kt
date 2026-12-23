@@ -339,7 +339,7 @@ object Updater {
         // A preview follows the previews, a release the releases.
         val preview = context.packageName.endsWith(".next")
         return StoreApp(context.packageName, "FITA", "Dmussi", "https://github.com/Dmussi/FITA", "GitHub", emptyList(), "",
-            apkFilter = if (preview) "^FITA-next\\.apk$" else "^FITA\\.apk$", previews = preview, titleIsVersion = preview)
+            apkFilter = if (preview) "^FITA-next\\.apk$" else "^FITA\\.apk$", previews = preview, titleIsVersion = preview, versionPattern = if (preview) """[0-9][0-9.]*-preview\.[0-9]+""" else "")
     }
 
     /** Asks once a day unless [now]. [found] hears the newer version, or null. */
