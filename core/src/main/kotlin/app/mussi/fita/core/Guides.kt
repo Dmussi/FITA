@@ -120,8 +120,8 @@ object GuideSites {
     private fun search(text: String) = "https://duckduckgo.com/?q=" + URLEncoder.encode(text, "UTF-8")
 
     // A backslash first: DuckDuckGo goes straight to its first result.
-    fun gameFaqs(title: String, system: String) = search("\ ${words(title)} $system guides site:gamefaqs.gamespot.com")
-    fun neoseeker(title: String, system: String) = search("\ ${words(title)} $system walkthrough site:neoseeker.com")
+    fun gameFaqs(title: String, system: String) = search("\\ ${words(title)} $system guides site:gamefaqs.gamespot.com")
+    fun neoseeker(title: String, system: String) = search("\\ ${words(title)} $system walkthrough site:neoseeker.com")
     fun web(text: String) = search(text)
 
     enum class Place { GUIDE, LIST, GAME, ELSEWHERE }
