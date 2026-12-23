@@ -1,0 +1,40 @@
+# Runs in CI against an emulator: installs the preview, gives it a made-up
+# library, opens every screen, and fails when FITA closes on the way.
+P=app.mussi.fita.launcher.next
+A=$P/app.mussi.fita.MainActivity
+mkdir -p start
+adb install -r "$1" || exit 1
+adb shell wm size 1080x1920; adb shell wm density 400
+adb shell settings put secure immersive_mode_confirmations confirmed
+adb logcat -c; adb logcat -b crash -c
+up() {
+  sleep "${2:-2}"; adb exec-out screencap -p > "start/$1.png"
+  if [ -z "$(adb shell pidof $P)" ] || adb logcat -d -b crash | grep -q "$P"; then
+    echo "FITA CLOSED at $1"; adb logcat -d -b crash | grep -v "^--" | cut -c1-240 | head -60; adb logcat -d -v time > start/log.txt; exit 1
+  fi
+  if adb logcat -d -b system -b main | grep -q "ANR in $P"; then echo "FITA STOPPED ANSWERING at $1"; adb logcat -d -v time > start/log.txt; exit 1; fi
+  echo "  $1"
+}
+key() { adb shell input keyevent "$1"; sleep "${2:-1}"; }
+show() { adb shell am start -n $A --es show "$1" > /dev/null; }
+# As a new player sees it.
+adb shell am start -W -n $A; up 01-first-start 12
+for n in 1 2 3 4 5 6; do key 103; up "02-setup-$n" 1; done
+key 103; up 03-no-games 2
+# Then with games: made up, so nothing here belongs to anyone.
+adb shell am force-stop $P
+python3 tools/device/library.py start/library || exit 1
+adb push start/library /data/local/tmp/ > /dev/null; adb shell chmod -R a+rX /data/local/tmp/library
+adb shell run-as $P sh -c "'mkdir -p files/made && cp /data/local/tmp/library/*.jpg files/made/ && cp /data/local/tmp/library/library.json files/library.json && cp /data/local/tmp/library/plays.json files/plays.json && cp /data/local/tmp/library/collections.json files/collections.json'"
+adb shell am start -W -n $A; up 10-consoles 9
+key 22; up 11-next-console; key 96; up 12-shelf 3; key 22; key 22; up 13-game
+key 96; up 14-open 3; key 97; up 15-back; key 103; up 16-next-system 3; key 96; up 17-open 3; key 97 2; key 97; up 18-consoles 2
+for s in menu settings quick apps search time; do show $s; up "20-$s" 4; key 97; done
+show looks; up 30-look; for n in 1 2 3 4 5; do key 22; up "31-room-$n" 1; done; key 22; key 97; up 32-after
+show cappy; up 40-cappy 3; sleep 3; key 96; up 41-food 1; key 96; up 42-melon 1; sleep 5; key 97; key 22; key 96; key 96; up 43-catching 5; key 97; up 44-caught; key 97; key 97; up 45-shelf
+show setup; up 50-setup 3; key 97; key 20; key 96; up 51-skipped
+# Away and back, and turned off and on: the screen's surface is made anew.
+key 3 3; adb shell am start -W -n $A > /dev/null; up 60-back-again 5
+key 26 2; key 26 2; adb shell wm dismiss-keyguard; adb shell am start -n $A > /dev/null; up 61-awake 5
+adb logcat -d -v time > start/log.txt
+echo "FITA STAYS UP"

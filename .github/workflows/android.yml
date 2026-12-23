@@ -72,11 +72,43 @@ jobs:
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 1
+  # Nothing is published that doesn't start: FITA opens every screen on an
+  # emulator first, with a made-up library (tools/device/start.sh).
+  starts:
+    if: github.ref == 'refs/heads/rebuild' || startsWith(github.ref, 'refs/heads/check/')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: FITA-debug
+          path: apk
+      - name: Allow the emulator to use the machine
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          python3 -c "import PIL" 2>/dev/null || pip install --break-system-packages pillow
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: sh tools/device/start.sh apk/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: start
+          path: start
+          retention-days: 7
   # Every build of the rebuild is a public pre-release, "next", that FITA Next
   # updates itself from. One at a time: a new one takes the last one's place.
   preview:
     if: github.ref == 'refs/heads/rebuild'
-    needs: build
+    needs: [build, starts]
     runs-on: ubuntu-latest
     concurrency:
       group: fita-next

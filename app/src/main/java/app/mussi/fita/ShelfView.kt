@@ -76,7 +76,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
     /** The capybara on the shelf: there, or not. */
     fun capy(on: Boolean) = act { painter.capyOn = on }
     /** Another room was chosen, or the hour has changed. */
-    fun look() = act { painter.look() }
+    fun look() = act { painter.lookAgain = true }
     /** A game became a favorite. */
     fun love() = act { painter.capy.love() }
     /** She was held for a moment. */
@@ -173,6 +173,9 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         private var toldSystem = -1
         private var bedroom = 0
         private var roomIs = ""
+        /** Pictures are only loaded while drawing: what is asked for before
+         *  there is a surface runs with no OpenGL at all, and ends the app. */
+        var lookAgain = false
         private var roomLook = Looks.at(18)
         private var softRoom = 0
 
@@ -284,6 +287,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
                 capyStage = shelf.stage
                 if (capyStage == Shelf.Stage.OPENING) capy.jump() else if (capyStage == Shelf.Stage.INSERTING) capy.cheer()
             }
+            if (lookAgain) { lookAgain = false; look() }
             dress()
             glowMix = min(1f, glowMix + dt / .45f)
             tell()
