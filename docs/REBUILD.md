@@ -12,12 +12,18 @@ is a *fita*.
 
 ## The rule: our own code
 
-- Nothing that came from slot. for Android is copied: no code, no art, no
-  shaders, no sounds. If D-Slot got it from there, FITA gets a new one, written
-  from what it should do and not from how slot. did it.
-- D-Slot files that were written for D-Slot can move here, once
-  `git blame` shows no line from slot. or from another contributor who hasn't
-  agreed. Each move says where it came from in its commit.
+- What someone else wrote is inspiration, never a source. That goes for slot.
+  for Android, for other contributors' parts of D-Slot, and for any other
+  frontend: look at what a feature does for the player, then design and write
+  FITA's own. No copied code, art, shaders or sounds, and no line-by-line
+  rewording either.
+- Only what Diego and Claude wrote for D-Slot can move here. Lines in those
+  files by anyone else (slot., Billy Cropley, Codex) are written again on the
+  way.
+- `tools/origin/check.py` compares FITA with everyone else's lines in D-Slot.
+  It is run at the end of each step.
+- Facts aren't code: an emulator's package name or a file format is the same
+  for everyone.
 - No console makers' names or logos drawn into our art, and no product photos.
 - Third-party libraries and data are listed in the README with their licences.
 
