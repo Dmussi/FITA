@@ -378,6 +378,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glUniform1f(solid["uMirror"], 1f)
             for (d in f.draws) part(d, 1f - f.dark)
             for (d in f.slot) part(d, 1f - f.dark)
+            glDisable(GL_DEPTH_TEST)
             for (d in front) photo(d)
             glBindVertexArray(0)
         }

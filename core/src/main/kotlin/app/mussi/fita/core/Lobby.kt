@@ -56,8 +56,10 @@ class Lobby {
             val h = front * mix(1f, .60f, aside)
             val x = sign(off) * (min(1f, abs(off)) * 2.02f + max(0f, abs(off) - 1f) * 1.42f) - away * (6.5f - min(1f, off) * .8f)
             val z = mix(.66f, -.30f, aside)
-            // Each picture carries the shadow of its own lower edge.
-            Draw(photo, Mat4.move(x, 0f, z) * Mat4.scale(h * shape, h, 1f), i, 1f, mix(1.04f, .52f, aside))
+            // Each picture carries the shadow of its own lower edge. Lowered so
+            // its back is over the wood too, not only its nearest corner; drawn
+            // over the board, never cut by it.
+            Draw(photo, Mat4.move(x, mix(-.15f, -.09f, aside), z) * Mat4.scale(h * shape, h, 1f), i, 1f, mix(1.04f, .52f, aside))
         }
     }
 

@@ -194,7 +194,7 @@ class CoreTest {
         repeat(120) { l.step(1 / 60f) }
         val draws = l.draws(0f)
         assertEquals("the front one is drawn last", 1, draws.last().game)
-        assertTrue("they sit on the shelf", draws.all { it.at.m[13] == 0f })
+        assertTrue("they sit on the shelf", draws.all { it.at.m[13] in -.2f..0f })
         assertTrue(l.draws(1f).isEmpty())
     }
 

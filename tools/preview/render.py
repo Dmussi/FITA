@@ -95,7 +95,9 @@ for name in names:
     for x, z, w, dd, turn, s in f["shades"]:
         a = math.radians(turn); shade["uBox"].value = (x, z, w, dd); shade["uTurn"].value = (math.cos(a), math.sin(a), s); shade_va.render(moderngl.TRIANGLE_STRIP)
     ctx.enable(moderngl.DEPTH_TEST)
-    for d in f["draws"]: draw(d, 1.0)
+    for d in f["draws"]:
+        (ctx.disable if d["surface"] == 7 else ctx.enable)(moderngl.DEPTH_TEST); draw(d, 1.0)
+    ctx.enable(moderngl.DEPTH_TEST)
     for d in f["slot"]: draw(d, 1.0)
     ctx.copy_framebuffer(fb, ms)
     Image.frombytes("RGB", (W, H), fb.read(components=3)).transpose(Image.FLIP_TOP_BOTTOM).save(src/f"{name}.png")
