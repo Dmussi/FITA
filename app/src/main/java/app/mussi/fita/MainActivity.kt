@@ -192,7 +192,10 @@ class MainActivity : Activity() {
         if (problem == null) {
             playing = true
             if (both) second.close()
-        } else { second.alone(); second.start(); shelf.returned(); toast(problem) }
+        } else {
+            second.alone(); second.start(); shelf.returned()
+            if (Emulators.choices(this, game.system.id).isEmpty()) missing(game.system.name) else toast(problem)
+        }
     }
 
     override fun onResume() {
@@ -200,10 +203,13 @@ class MainActivity : Activity() {
         shelf.onResume()
         if (playing) { playing = false; shelf.returned() }
         second.start()
+        Store.front = this
+        Updater.look(this, false) { v -> if (v != null && Store.front === this && busy.visibility != View.VISIBLE) update(v) }
     }
 
     override fun onPause() {
         remember()
+        Store.front = null
         shelf.onPause()
         super.onPause()
     }
@@ -245,6 +251,7 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_BUTTON_L2 -> letter(-1)
             KeyEvent.KEYCODE_BUTTON_R2 -> letter(1)
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_MENU -> if (first) menu()
+            KeyEvent.KEYCODE_BUTTON_THUMBL -> if (first) QuickPanel(this, second).show()
             KeyEvent.KEYCODE_BUTTON_SELECT -> if (first) (system ?: systems.getOrNull(front))?.let(::emulator)
             else -> return super.onKeyDown(code, e)
         }
@@ -286,6 +293,8 @@ class MainActivity : Activity() {
         games.getOrNull(index)?.let { g -> menu.row("Guide", if (GuideShelf(this, g).any()) "Kept" else "Find One") {
             if (!second.on || second.other() == null || !SecondView.guide()) GuideDialog(this, g).show()
         } }
+        menu.row("Get Apps") { AppsWindow(this).show() }
+        menu.row("Quick Settings", "L3") { QuickPanel(this, second).show() }
         if (at != null) menu.row("Emulator for ${at.name}", Emulators.chosen(this, at.id)?.name ?: "None") { emulator(at) }
         if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on }
         menu.row("Scan for Games") { if (roms() == null) pick(ROMS) else scan() }
@@ -293,15 +302,31 @@ class MainActivity : Activity() {
         menu.row("Artwork Folder", name(media())) { pick(MEDIA) }
         val capy = prefs.getBoolean("capy", true)
         menu.row("Capybara on the Shelf", if (capy) "On" else "Off") { prefs.edit().putBoolean("capy", !capy).apply(); shelf.capy(!capy) }
+        menu.row("Check for a New FITA", packageManager.getPackageInfo(packageName, 0).versionName) {
+            toast("Looking…")
+            Updater.look(this, true) { v -> if (v != null) update(v) else toast("There is no newer FITA to get.") }
+        }
         menu.row("Credits") { credits() }
         menu.open()
+    }
+
+    private fun update(version: String) {
+        GlassMenu(this, "A new FITA is here", "Version $version. Your games, folders and guides stay as they are.", R.drawable.capy_excited)
+            .row("Get It") {
+                val self = Updater.self(this)
+                busyTitle.text = "Getting the new FITA…"; busyLine.text = ""; busy.visibility = View.VISIBLE
+                Store.onChange = { Store.state(self)?.let { s -> busyLine.text = s.says; if (!s.busy) { busy.visibility = View.GONE; Store.onChange = null; toast(s.says) } } }
+                Store.get(this, self)
+            }
+            .row("Not Now") {}
+            .open()
     }
 
     private fun credits() {
         GlassMenu(this, "Credits", "FITA is made by Diego Mussi, with ChatGPT and Claude.\n\n" +
             "Cartridge art for Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, PC Engine, Lynx, " +
             "Neo Geo Pocket and WonderSwan: slot. for Android by Baggio94, a port of slot. by Brandon Kowalski, with artwork by Markus. GPL-3.0.\n\n" +
-            "Some console photos: Evan Amos, public domain.\n\nConsole names and designs belong to their makers. FITA isn't connected with them.", R.drawable.capy_wink)
+            "Get Apps lists the Obtainium Emulation Pack by RJNY and others, public domain. Each app belongs to its makers.\n\nSome console photos: Evan Amos, public domain.\n\nConsole names and designs belong to their makers. FITA isn't connected with them.", R.drawable.capy_wink)
             .row("FITA on GitHub", "Source and licences") { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Dmussi/FITA"))) } }
             .row("Close") {}
             .open(1)
@@ -309,11 +334,18 @@ class MainActivity : Activity() {
 
     private fun emulator(system: GameSystem) {
         val all = Emulators.choices(this, system.id)
-        if (all.isEmpty()) return toast("No emulator for ${system.name} is installed.")
+        if (all.isEmpty()) return missing(system.name)
         val now = Emulators.chosen(this, system.id)?.id
         val menu = GlassMenu(this, system.name, "What plays every ${system.name} game.", R.drawable.capy_thinking)
         for (c in all) menu.row(c.name, if (c.id == now) "Current" else null) { Emulators.choose(this, system.id, c.id) }
         menu.open(all.indexOfFirst { it.id == now })
+    }
+
+    private fun missing(name: String) {
+        GlassMenu(this, "No emulator for $name", "Get one here, then try again.", R.drawable.capy_thinking)
+            .row("Get Apps") { AppsWindow(this, AppsWindow.EMULATORS).show() }
+            .row("Not Now") {}
+            .open()
     }
 
     private fun pick(what: Int) {

@@ -31,4 +31,9 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
+// Each preview is newer than the last, so one can take the other's place.
+androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { v ->
+    v.outputs.forEach { it.versionCode.set(100 + (System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 0)) }
+}
+
 dependencies { implementation(project(":core")) }

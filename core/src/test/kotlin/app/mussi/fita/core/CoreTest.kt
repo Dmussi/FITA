@@ -337,4 +337,29 @@ wide screen and wraps early.
         assertFalse(GuideSites.sameGuide("$game/faqs/9876", "https://other.example/gba/123456-capy-quest/faqs/9876"))
         assertFalse(GuideSites.isWeb("javascript:alert(1)")); assertFalse(GuideSites.isWeb("file:///x")); assertFalse(GuideSites.isWeb("http://a.b/"))
     }
+
+    // ---- Get Apps --------------------------------------------------------
+
+    private fun app(filter: String = "", out: Boolean = false, pattern: String = "", groups: String = "") =
+        StoreApp("a.b", "A", "", "https://x.y/z", "", emptyList(), "", apkFilter = filter, apkFilterOut = out, versionPattern = pattern, versionGroups = groups)
+
+    @Test fun theRightDownloadIsPicked() {
+        val files = listOf("App-x86_64.apk", "App-arm64-v8a.apk", "App-armeabi-v7a.apk", "App-universal.apk", "notes.txt").map { it to "https://x/$it" }
+        assertEquals("https://x/App-arm64-v8a.apk", Apps.pick(files, app(), listOf("arm64-v8a", "armeabi-v7a")))
+        assertEquals("https://x/App-universal.apk", Apps.pick(files.filter { "v7a" !in it.first && "arm64" !in it.first }, app(), listOf("arm64-v8a", "armeabi-v7a")))
+        assertEquals("https://x/App-armeabi-v7a.apk", Apps.pick(files, app("arm64|universal|x86", out = true), listOf("arm64-v8a", "armeabi-v7a")))
+        assertEquals(null, Apps.pick(files.take(1), app(), listOf("arm64-v8a")))
+    }
+
+    @Test fun versionsAreReadAndCompared() {
+        assertEquals("2.1", Apps.version(app(pattern = "v(\\d+)\\.(\\d+)", groups = "\$1.\$2"), "Release v2.1b"))
+        assertTrue(Apps.newer("v2.1", "2.0.3-abc")); assertFalse(Apps.newer("2.0.3", "2.0.3 (12)")); assertFalse(Apps.newer("nightly", "1.0")); assertTrue(Apps.newer("1.0.0-preview.60", "1.0.0-preview.59"))
+        assertEquals("https://x.y/r/1.10.0/", Apps.sorted(listOf("https://x.y/r/1.9.9/", "https://x.y/r/1.10.0/", "https://x.y/r/1.2.0/"), false, false, false).last())
+    }
+
+    @Test fun aPagesLinksAreFound() {
+        val page = "<a class=b href='../f/a.apk'>Get <b>it</b></a><a href=\"http://x.y/b.apk\">no</a><script>{\"u\":\"https:\\/\\/c.d\\/e.apk\"}</script>"
+        assertEquals(listOf("https://x.y/f/a.apk" to "Get it"), Apps.links(page, "https://x.y/p/q", false))
+        assertEquals("https://c.d/e.apk", Apps.links(page, "https://x.y/p/q", true).last().first)
+    }
 }
