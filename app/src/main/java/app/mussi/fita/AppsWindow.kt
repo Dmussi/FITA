@@ -243,3 +243,31 @@ class GlassAsk(activity: Activity, title: String, note: String, hint: String, se
         return true
     }
 }
+
+/** A code to type on another screen. Closes itself once that was done. */
+class CodeWindow(private val activity: Activity, address: String, code: String) : GlassDialog(activity) {
+    @Volatile var gone = false; private set
+    private val open = { runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address))) }; Unit }
+    init {
+        val dp = { v: Int -> Glass.dp(activity, v) }
+        fun line(size: Float, colour: Int, what: String, above: Int) = Glass.text(activity, size, colour, bold = size > 18).apply { text = what; gravity = Gravity.CENTER; setPadding(0, dp(above), 0, 0); setLineSpacing(0f, 1.15f) }
+        setContentView(LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = Glass.panel(activity); setPadding(dp(30), dp(24), dp(30), dp(20))
+            addView(line(15f, Glass.MUTED, "On your phone or computer, go to", 0))
+            addView(line(22f, Glass.MINT, address.removePrefix("https://").removePrefix("www."), 8))
+            addView(line(15f, Glass.MUTED, "and type this code", 18))
+            addView(line(40f, Glass.INK, code, 8).apply { letterSpacing = .08f })
+            addView(line(14f, Glass.MUTED, "FITA waits here until you're done.", 18))
+            addView(LinearLayout(activity).apply {
+                for ((name, act) in listOf("A   Open It Here" to open, "B   Cancel" to { dismiss() })) addView(Glass.text(activity, 15f).apply { text = name; gravity = Gravity.CENTER; background = Glass.pill(activity, true); setPadding(dp(18), dp(12), dp(18), dp(12)); setOnClickListener { act() } }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(5), dp(18), dp(5), 0) })
+            })
+        })
+        window?.apply { setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)); setDimAmount(.55f); addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND or android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        setCanceledOnTouchOutside(false)
+        setOnDismissListener { gone = true }
+    }
+    override fun pressed(e: KeyEvent, down: Boolean, first: Boolean): Boolean {
+        when (e.keyCode) { KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER -> if (first) open(); KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (!down) dismiss(); else -> return false }
+        return true
+    }
+}

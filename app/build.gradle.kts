@@ -13,6 +13,11 @@ android {
         versionCode = 100
         versionName = "1.0.0"
         resValue("string", "app_name", "FITA")
+        // FITA's name at Google, for saves in Google Drive. An app on a device
+        // can't hide it, and Google doesn't count on that. Without it the
+        // Google Drive row isn't there.
+        resValue("string", "drive_id", System.getenv("FITA_DRIVE_ID").orEmpty())
+        resValue("string", "drive_secret", System.getenv("FITA_DRIVE_SECRET").orEmpty())
     }
     // The previews' one key (android.yml). Named here because Android's build
     // looks for its debug key in another folder on GitHub's machines, and made

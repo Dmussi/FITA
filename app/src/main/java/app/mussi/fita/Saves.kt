@@ -3,6 +3,7 @@ package app.mussi.fita
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import app.mussi.fita.core.Exchange
 import app.mussi.fita.core.SaveNames
 import org.json.JSONArray
 import org.json.JSONObject
@@ -45,7 +46,11 @@ class Saves(context: Context) {
     }
 
     /** A game's saves, in every folder. Slow on a big card. */
-    fun of(game: Game): List<Found> = ArrayList<Found>().also { all -> for (t in folders) look(t, DocumentsContract.getTreeDocumentId(t), game, 2, all) }.distinctBy { it.doc }
+    fun of(game: Game): List<Found> = ArrayList<Found>().also { all -> for (t in folders) look(t, DocumentsContract.getTreeDocumentId(t), game, 2, all) }.distinctBy { it.doc }.also { all ->
+        // Where this system's saves lie: one that comes from elsewhere goes there too.
+        for (f in all) if (SaveNames.conflict(f.name) == null) prefs.edit().putString(homeOf(game, f.name), JSONArray().put(f.tree.toString()).put(f.parent).toString()).apply()
+    }
+    private fun homeOf(game: Game, name: String) = "home:${game.system.id}:${name.substringAfterLast('.').lowercase()}"
 
     private fun read(doc: Uri) = context.contentResolver.openInputStream(doc)?.use { it.readBytes() } ?: error("A save can't be read.")
     private fun print(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
@@ -71,17 +76,26 @@ class Saves(context: Context) {
         val now = bytes.map { it.first.name to print(it.second) }.sortedBy { it.first + it.second }
         val before = copies(game)
         if (before.firstOrNull()?.files?.map { it.name to it.print }?.sortedBy { it.first + it.second } == now) return false
-        val time = System.currentTimeMillis(); val next = File(dir(game), "new").apply { deleteRecursively(); check(mkdirs()) { "There is no room to copy the saves." } }
+        store(game, bytes.map { (f, b) -> Piece(f.name, b, f.tree, f.parent, f.time) })
+        return true
+    }
+
+    private class Piece(val name: String, val bytes: ByteArray, val tree: Uri, val parent: String, val time: Long)
+
+    private fun store(game: Game, all: List<Piece>) {
+        val times = copies(game).map { it.time }
+        // A number of its own, also twice in one moment.
+        val time = maxOf(System.currentTimeMillis(), (times.maxOrNull() ?: 0) + 1)
+        val next = File(dir(game), "new").apply { deleteRecursively(); check(mkdirs()) { "There is no room to copy the saves." } }
         val list = JSONArray()
-        for ((i, p) in bytes.withIndex()) {
-            java.io.FileOutputStream(File(next, "$i")).use { it.write(p.second); it.fd.sync() }
-            list.put(JSONObject().put("name", p.first.name).put("print", print(p.second)).put("tree", p.first.tree.toString()).put("parent", p.first.parent).put("time", p.first.time))
+        for ((i, p) in all.withIndex()) {
+            java.io.FileOutputStream(File(next, "$i")).use { it.write(p.bytes); it.fd.sync() }
+            list.put(JSONObject().put("name", p.name).put("print", print(p.bytes)).put("tree", p.tree.toString()).put("parent", p.parent).put("time", p.time))
         }
         File(next, "list.json").writeText(list.toString())
         // Only whole copies get a number.
         check(next.renameTo(File(dir(game), "$time"))) { "The saves couldn't be copied." }
-        for (t in SaveNames.old(before.map { it.time } + time, KEEP)) File(dir(game), "$t").deleteRecursively()
-        return true
+        for (t in SaveNames.old(times + time, KEEP)) File(dir(game), "$t").deleteRecursively()
     }
 
     /** Puts bytes where a save belongs, and reads them back to be sure. */
@@ -104,20 +118,104 @@ class Saves(context: Context) {
 
     // ---- Two devices changed the same save --------------------------------------
 
-    class Clash(val ours: Found, val other: Found, val by: SaveNames.Conflict)
+    /** [keep]: true for the other one. Off the main thread. Both are in FITA's copies before anything changes. */
+    class Clash(val name: String, val ourTime: Long, val ourSize: Long, val time: Long, val size: Long, val where: String, val keep: (Boolean) -> Unit)
 
-    fun clashes(found: List<Found>): List<Clash> = found.mapNotNull { f ->
+    fun clashes(game: Game, found: List<Found>): List<Clash> = found.mapNotNull { f ->
         val c = SaveNames.conflict(f.name) ?: return@mapNotNull null
-        found.firstOrNull { it.name == c.original && it.parent == f.parent && it.tree == f.tree }?.let { Clash(it, f, c) }
+        val ours = found.firstOrNull { it.name == c.original && it.parent == f.parent && it.tree == f.tree } ?: return@mapNotNull null
+        Clash(ours.name, ours.time, ours.size, f.time, f.size, "From Syncthing") { other ->
+            copy(game)
+            val now = copies(game).firstOrNull()?.files.orEmpty().map { it.name }
+            check(ours.name in now && f.name in now) { "The saves couldn't be copied, so nothing was changed." }
+            if (other) write(ours.tree, ours.parent, ours.name, read(f.doc))
+            DocumentsContract.deleteDocument(context.contentResolver, f.doc)
+        }
     }
 
-    /** Keeps one of the two. Both are in FITA's copies before anything changes. */
-    fun settle(game: Game, clash: Clash, other: Boolean) {
-        copy(game)
-        val now = copies(game).firstOrNull()?.files.orEmpty().map { it.name }
-        check(clash.ours.name in now && clash.other.name in now) { "The saves couldn't be copied, so nothing was changed." }
-        if (other) write(clash.ours.tree, clash.ours.parent, clash.ours.name, read(clash.other.doc))
-        DocumentsContract.deleteDocument(context.contentResolver, clash.other.doc)
+    // ---- The cloud ------------------------------------------------------------------
+
+    private val marks = this.context.getSharedPreferences("saves-exchanged", Context.MODE_PRIVATE)
+    private val app get() = Drive.App(context.getString(R.string.drive_id), context.getString(R.string.drive_secret))
+    /** This build knows its name at Google. */
+    val driveReady get() = app.id.isNotBlank()
+    val driveOn get() = prefs.contains("drive")
+    private var made: Drive? = null
+    @Synchronized fun drive(): Drive = made ?: Drive(app, keep = { r -> prefs.edit().apply { if (r == null) remove("drive") else putString("drive", r) }.apply() }, refresh = prefs.getString("drive", null)).also { made = it }
+    fun driveOff() { drive().leave(); marks.edit().clear().apply() }
+    private fun cloud(): Cloud? = if (driveReady && driveOn) drive() else null
+
+    private fun mark(c: Cloud, game: Game, name: String) = "${c.name}:${game.system.id}/${name.lowercase()}"
+    private val by get() = android.os.Build.MODEL ?: "Android"
+    /** This device's save of each name: the one written last, should there be two. */
+    private fun ours(found: List<Found>) = found.filter { Exchange.travels(it.name) }.sortedByDescending { it.time }.distinctBy { it.name.lowercase() }
+
+    /** Brings in what is newer there. Gives back what only the player can decide. */
+    private fun fetch(c: Cloud, game: Game, found: List<Found>, skip: () -> Boolean): List<Clash> {
+        // On a thread of its own, so nobody has to wait for a slow answer.
+        val stem = SaveNames.stem(game.file); val mine = ours(found)
+        class Here(val f: Found, val print: String)
+        val here = mine.associate { it.name.lowercase() to Here(it, print(read(it.doc))) }
+        val job = java.util.concurrent.FutureTask {
+            c.list(game.system.id, stem).filter { SaveNames.ofGame(it.name, game.file, game.system.extensions) && Exchange.travels(it.name) }.mapNotNull { i ->
+                val h = here[i.name.lowercase()]
+                when (Exchange.decide(h?.print, i.print, marks.getString(mark(c, game, i.name), null))) {
+                    Exchange.Do.NOTHING -> { marks.edit().putString(mark(c, game, i.name), i.print).apply(); null }
+                    Exchange.Do.SEND -> null
+                    Exchange.Do.FETCH -> Triple(i, c.get(i), false)
+                    Exchange.Do.ASK -> Triple(i, c.get(i), true)
+                }
+            }
+        }
+        kotlin.concurrent.thread(isDaemon = true, name = "fita-cloud") { job.run() }
+        val end = System.currentTimeMillis() + 15_000
+        while (!job.isDone) { if (skip()) return emptyList(); if (System.currentTimeMillis() > end) error("${c.name} is slow. You're playing with the save you have."); Thread.sleep(40) }
+        val got = try { job.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
+        if (skip()) return emptyList()
+        val asks = ArrayList<Clash>()
+        for ((i, bytes, ask) in got) {
+            val h = here[i.name.lowercase()]?.f; val print = print(bytes)
+            fun done(p: String) = marks.edit().putString(mark(c, game, i.name), p).apply()
+            if (!ask) {
+                // What is here was copied by whoever called this.
+                val (tree, parent) = h?.let { it.tree to it.parent } ?: place(game, i.name)
+                write(tree, parent, h?.name ?: i.name, bytes); done(print)
+            } else asks += Clash(h!!.name, h.time, h.size, i.time, i.size, "${c.name}${if (i.by.isBlank()) "" else ", ${i.by}"}") { other ->
+                copy(game)
+                if (other) { write(h.tree, h.parent, h.name, bytes); done(print) }
+                else {
+                    store(game, listOf(Piece(h.name, bytes, h.tree, h.parent, i.time)))
+                    val b = read(h.doc); c.put(game.system.id, stem, h.name, b, i, by); done(print(b))
+                }
+            }
+        }
+        return asks
+    }
+
+    /** Where a save goes that this device never had. */
+    private fun place(game: Game, name: String): Pair<Uri, String> {
+        prefs.getString(homeOf(game, name), null)?.let { s -> runCatching { JSONArray(s).let { Uri.parse(it.getString(0)) to it.getString(1) } }.getOrNull() }?.takeIf { it.first in folders }?.let { return it }
+        val t = folders.firstOrNull { !name(it).contains("state", true) } ?: folders.first()
+        return t to DocumentsContract.getTreeDocumentId(t)
+    }
+
+    /** After a game: what changed here goes there. Null: nothing did. On a thread of its own. */
+    fun push(game: Game): String? {
+        val c = cloud() ?: return null
+        return runCatching {
+            val stem = SaveNames.stem(game.file); val there = c.list(game.system.id, stem).associateBy { it.name.lowercase() }; var sent = 0; var both = false
+            for (f in ours(of(game))) {
+                val b = read(f.doc); val p = print(b); val i = there[f.name.lowercase()]; val m = mark(c, game, f.name)
+                when (Exchange.decide(p, i?.print, marks.getString(m, null))) {
+                    Exchange.Do.SEND -> { c.put(game.system.id, stem, f.name, b, i, by); marks.edit().putString(m, p).apply(); sent++ }
+                    Exchange.Do.NOTHING -> marks.edit().putString(m, p).apply()
+                    // Changed there while you played: you choose when you play it next.
+                    Exchange.Do.ASK -> both = true
+                    Exchange.Do.FETCH -> {}
+                }
+            }
+            if (both) "${c.name} has another save of this game. FITA asks you next time." else if (sent > 0) "Your save is in ${c.name}" else null
+        }.getOrElse { "Save not sent: ${it.message}" }
     }
 
     // ---- Syncthing ----------------------------------------------------------------
@@ -159,8 +257,14 @@ class Saves(context: Context) {
                 }
             }.onFailure { notes += it.message ?: "Syncthing can't be asked." }
         }
-        val found = runCatching { of(game).also { copy(game, it) } }.onFailure { notes += "Saves not copied: ${it.message}" }.getOrDefault(emptyList())
-        return Ready(clashes(found), notes.firstOrNull())
+        val found = runCatching { of(game).also { copy(game, it) } }.onFailure { notes += "Saves not copied: ${it.message}" }.getOrNull() ?: return Ready(emptyList(), notes.firstOrNull())
+        val asks = clashes(game, found)
+        // One question at a time: Syncthing's first, as it is about the save lying here.
+        if (asks.isEmpty() && !skip()) cloud()?.let { c ->
+            tell("Asking ${c.name}…")
+            return Ready(runCatching { fetch(c, game, found, skip) }.onFailure { notes += it.message ?: "${c.name} can't be reached." }.getOrDefault(emptyList()), notes.firstOrNull())
+        }
+        return Ready(asks, notes.firstOrNull())
     }
 
     /** After it: what changed is copied. True when something had. */

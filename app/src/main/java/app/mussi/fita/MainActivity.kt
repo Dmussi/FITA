@@ -227,17 +227,17 @@ class MainActivity : Activity() {
         val c = left.firstOrNull() ?: return start(game)
         var chosen = false
         val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
-        fun about(f: Saves.Found) = "${time.format(java.util.Date(f.time))}  ·  ${app.mussi.fita.core.SaveNames.size(f.size)}"
+        fun about(at: Long, size: Long) = "${time.format(java.util.Date(at))}  ·  ${app.mussi.fita.core.SaveNames.size(size)}"
         fun keep(other: Boolean) {
             chosen = true; busyTitle.text = "Keeping that one…"; busyLine.text = ""; busy.visibility = View.VISIBLE
             keeper.execute {
-                val r = runCatching { saves.settle(game, c, other) }
+                val r = runCatching { c.keep(other) }
                 runOnUiThread { busy.visibility = View.GONE; r.onFailure { toast(it.message ?: "It didn't work. Nothing was changed.") }; choose(game, left.drop(1)) }
             }
         }
-        val menu = GlassMenu(this, "Which save?", "Two devices changed ${c.ours.name}. Choose the one to play. FITA keeps a copy of the other.", R.drawable.capy_thinking)
-            .row("The one in use here", about(c.ours)) { keep(false) }
-            .row("The other one", about(c.other)) { keep(true) }
+        val menu = GlassMenu(this, "Which save?", "Two devices changed ${c.name}. Choose the one to play. FITA keeps a copy of the other.", R.drawable.capy_thinking)
+            .row("The one in use here", about(c.ourTime, c.ourSize)) { keep(false) }
+            .row(c.where, about(c.time, c.size)) { keep(true) }
             .row("Decide Later", "Play the one in use") { chosen = true; choose(game, left.drop(1)) }
         menu.setOnDismissListener { foot.post { if (!chosen) shelf.returned() } }
         menu.open()
@@ -265,7 +265,7 @@ class MainActivity : Activity() {
         if (plays.finish()) label()
         played?.let { g -> played = null; if (saves.folders.isNotEmpty()) keeper.execute {
             fun say(s: String?) { if (s != null) runOnUiThread { if (!isDestroyed) toast(s) } }
-            runCatching { saves.after(g) }.onSuccess { changed -> if (changed) kotlin.concurrent.thread(isDaemon = true, name = "fita-send") { say(saves.send()) } }.onFailure { say("Saves not copied: ${it.message}") }
+            runCatching { saves.after(g) }.onSuccess { changed -> kotlin.concurrent.thread(isDaemon = true, name = "fita-send") { say(saves.push(g)); if (changed) say(saves.send()) } }.onFailure { say("Saves not copied: ${it.message}") }
         } }
         second.start()
         Store.front = this
@@ -391,7 +391,7 @@ class MainActivity : Activity() {
         val bare = Covers.missing(library).size
         menu.row("Get Missing Covers", if (bare == 0) "None missing" else "$bare games") { if (bare > 0) covers() else toast("Every game has its cover.") }
         menu.row("RetroAchievements", Trophies.player(this) ?: "Sign In") { account() }
-        menu.row("Saves", saves.folders.size.let { if (it == 0) "Off" else if (saves.linked) "Syncthing" else "Copied" }) { saveSettings() }
+        menu.row("Saves", saves.folders.size.let { if (it == 0) "Off" else listOfNotNull(if (saves.linked) "Syncthing" else null, if (saves.driveOn) "Google Drive" else null).joinToString(", ").ifEmpty { "Copied" } }) { saveSettings() }
         val capy = prefs.getBoolean("capy", true)
         menu.row("Cappy on the Shelf", if (capy) "On" else "Off") { prefs.edit().putBoolean("capy", !capy).apply(); shelf.capy(!capy); settings(6) }
         if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings(7) }
@@ -412,9 +412,35 @@ class MainActivity : Activity() {
             GlassMenu(this, "Stop looking after it?", "${saves.name(t)} stays as it is, and so do the copies FITA has.", R.drawable.capy_thinking).row("Keep It") { saveSettings() }.row("Stop") { saves.drop(t); saveSettings() }.open()
         }
         menu.row("Add a Save Folder") { pick(SAVES) }
+        if (saves.driveReady) menu.row("Google Drive", if (saves.driveOn) "Signed In" else "Sign In") { drive() }
         menu.row("Syncthing", if (saves.linked) "Connected" else "Connect") { syncthing() }
         menu.row("Close") {}
         menu.open()
+    }
+
+    private fun drive() {
+        if (saves.driveOn) {
+            GlassMenu(this, "Google Drive", "Your saves are in a folder called FITA Saves in your Google Drive. FITA sees nothing else there.").row("Keep It") { saveSettings() }
+                .row("Sign Out") { keeper.execute { runCatching { saves.driveOff() }; runOnUiThread { toast("Signed out. The saves in your Google Drive stay there."); saveSettings() } } }.open()
+            return
+        }
+        busyTitle.text = "Asking Google…"; busyLine.text = ""; busy.visibility = View.VISIBLE
+        kotlin.concurrent.thread(isDaemon = true) {
+            var window: CodeWindow? = null
+            val r = runCatching {
+                val d = saves.drive(); val code = d.begin()
+                val shown = java.util.concurrent.CountDownLatch(1)
+                runOnUiThread { busy.visibility = View.GONE; if (!isDestroyed) window = CodeWindow(this, code.address, code.code).apply { show() }; shown.countDown() }
+                shown.await()
+                d.finish(code) { isDestroyed || window?.gone != false }
+            }
+            runOnUiThread {
+                busy.visibility = View.GONE; if (isDestroyed) return@runOnUiThread
+                window?.dismiss()
+                r.onSuccess { if (it) toast(if (saves.folders.isEmpty()) "Signed in. Now add your save folders." else "Signed in. Each game's save goes there after you play it.") }.onFailure { toast(it.message ?: "It didn't work.") }
+                saveSettings()
+            }
+        }
     }
 
     private fun syncthing() {

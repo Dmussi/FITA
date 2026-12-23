@@ -428,4 +428,15 @@ wide screen and wraps early.
         assertFalse(SaveNames.touches("/storage/emulated/0/RetroArch2", "/storage/emulated/0/RetroArch")); assertFalse(SaveNames.touches("", "/storage/emulated/0/x"))
         assertEquals(listOf(2L, 1L), SaveNames.old(listOf(3, 1, 4, 2, 5), 3)); assertEquals("32 KB", SaveNames.size(32768))
     }
+
+    @Test fun onlyTheSideThatChangedIsCarriedOver() {
+        fun d(here: String?, there: String?, last: String?) = Exchange.decide(here, there, last)
+        assertEquals(Exchange.Do.NOTHING, d("a", "a", null)); assertEquals(Exchange.Do.NOTHING, d(null, null, "a"))
+        assertEquals(Exchange.Do.SEND, d("b", "a", "a")); assertEquals(Exchange.Do.SEND, d("a", null, null)); assertEquals(Exchange.Do.SEND, d("a", null, "a"))
+        assertEquals(Exchange.Do.FETCH, d("a", "b", "a")); assertEquals(Exchange.Do.FETCH, d(null, "b", null)); assertEquals(Exchange.Do.FETCH, d(null, "a", "a"))
+        // Both changed, or nobody knows: never guessed.
+        assertEquals(Exchange.Do.ASK, d("b", "c", "a")); assertEquals(Exchange.Do.ASK, d("a", "b", null))
+        for (n in listOf("Orbit.srm", "Orbit.sav", "Orbit.states.srm")) assertTrue(n, Exchange.travels(n))
+        for (n in listOf("Orbit.state", "Orbit.state3", "Orbit.state.auto", "Orbit.sync-conflict-20261223-101500-ABCDEF2.srm")) assertFalse(n, Exchange.travels(n))
+    }
 }
