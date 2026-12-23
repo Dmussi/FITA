@@ -81,9 +81,10 @@ for name in names:
         meshes[d["mesh"]].render()
     # The reflection: its depth first, so nothing shows through a shut box.
     ms.color_mask = (False,) * 4; ms.use()
-    for d in f["draws"]: draw(d, -1.0)
+    mirrored = [d for d in f["draws"] if d["surface"] != 7]
+    for d in mirrored: draw(d, -1.0)
     ms.color_mask = (True,) * 4; ms.use(); ctx.depth_func = "<="
-    for d in f["draws"]: draw(d, -1.0)
+    for d in mirrored: draw(d, -1.0)
     ctx.depth_func = "<"; ms.color_mask = (False,) * 4; ms.use(); ms.clear(depth=1.0); ms.color_mask = (True,) * 4; ms.use()
     draw(f["board"], 1.0)
     mat(shade, "uView", f["view"]); ctx.disable(moderngl.DEPTH_TEST)

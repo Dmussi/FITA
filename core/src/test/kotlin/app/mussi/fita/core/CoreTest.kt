@@ -160,11 +160,10 @@ class CoreTest {
         val l = Lobby().apply { show(listOf(.7f, 1.4f, 1.1f), 0) }
         assertFalse(l.move(-1)); assertTrue(l.move(1))
         repeat(120) { l.step(1 / 60f) }
-        val shades = ArrayList<Shade>()
-        val draws = l.draws(0f, shades)
+        val draws = l.draws(0f)
         assertEquals("the front one is drawn last", 1, draws.last().game)
-        assertEquals(3, shades.size)
-        assertTrue(l.draws(1f, shades).isEmpty())
+        assertTrue("they sit on the shelf", draws.all { it.at.m[13] == 0f })
+        assertTrue(l.draws(1f).isEmpty())
     }
 
     @Test fun boxesWaitOutsideUntilTheyComeIn() {

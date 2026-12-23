@@ -14,7 +14,6 @@ class Lobby {
     /** Each console's picture, width over height. */
     private var shapes: List<Float> = emptyList()
     private val place = Spring(0f, 11f)
-    private var clock = 0f
 
     val index get() = place.target.roundToInt().coerceIn(0, max(0, shapes.size - 1))
     val moving get() = !place.resting
@@ -42,25 +41,23 @@ class Lobby {
 
     fun step(seconds: Float) {
         val dt = seconds.coerceIn(0f, .05f)
-        clock += dt
         place.step(dt)
     }
 
     /** The consoles, farthest first so their soft edges blend. [away]: 1 is gone, off to the left. */
-    fun draws(away: Float, shades: MutableList<Shade>): List<Draw> {
+    fun draws(away: Float): List<Draw> {
         if (away > .995f) return emptyList()
         return shapes.indices.filter { abs(it - place.value) < 4f }.sortedByDescending { abs(it - place.value) }.map { i ->
             val off = i - place.value
             val aside = ease(min(1f, abs(off)))
             val shape = shapes[i]
             // A tall handheld and a wide console look about the same size.
-            val front = min(1.52f, 2.35f / shape)
+            val front = min(1.48f, 2.30f / shape)
             val h = front * mix(1f, .60f, aside)
             val x = sign(off) * (min(1f, abs(off)) * 2.02f + max(0f, abs(off) - 1f) * 1.42f) - away * (6.5f - min(1f, off) * .8f)
-            val z = mix(.18f, -.95f, aside)
-            val lift = (1 - aside) * (.035f + .018f * sin(clock * 1.6f))
-            shades += Shade(x, z, h * shape * .78f, .30f, 0f, mix(.62f, .42f, aside))
-            Draw(photo, Mat4.move(x, lift, z) * Mat4.scale(h * shape, h, 1f), i, 1f, mix(1.04f, .52f, aside))
+            val z = mix(.66f, -.30f, aside)
+            // Each picture carries the shadow of its own lower edge.
+            Draw(photo, Mat4.move(x, 0f, z) * Mat4.scale(h * shape, h, 1f), i, 1f, mix(1.04f, .52f, aside))
         }
     }
 

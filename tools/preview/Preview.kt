@@ -30,7 +30,7 @@ fun main(args: Array<String>) {
         val shadesHere = ArrayList(seen.shades)
         val consoles = if (!lobby) emptyList() else Lobby().run {
             show(System.getProperty("shapes").split(',').map { it.split('=') }.associate { it[0] to it[1].toFloat() }.let { all -> systems.map { all[it.id] ?: 1f } }, index.toInt())
-            draws(0f, shadesHere)
+            draws(0f)
         }
         val f = Frame(seen.view, seen.project, seen.eye, seen.draws + consoles, shadesHere, seen.board, seen.slot, seen.dark)
         fun draw(d: Draw): String {

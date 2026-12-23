@@ -330,8 +330,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glDisable(GL_DEPTH_TEST); glDepthMask(true)
             glClearColor(0f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
             val f = shelf.frame(aspect, shelfAway.value)
-            val shades = ArrayList(f.shades)
-            val front = lobby.draws(lobbyAway.value, shades)
+            val front = lobby.draws(lobbyAway.value)
             val see = f.project * f.view
             val far = see.point(0f, 0f, -1.2f)
 
@@ -357,7 +356,6 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             for (d in f.draws) part(d, 1f)
             glColorMask(true, true, true, true); glDepthFunc(GL_LEQUAL)
             for (d in f.draws) part(d, 1f - f.dark)
-            for (d in front) photo(d)
             glClear(GL_DEPTH_BUFFER_BIT)
             // The varnish over it lets a little of the reflection through.
             glDepthFunc(GL_LESS)
@@ -368,7 +366,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glUseProgram(shade.id)
             glUniformMatrix4fv(shade["uView"], 1, false, see.m, 0)
             glBindVertexArray(quad)
-            for (s in shades) {
+            for (s in f.shades) {
                 val a = s.turn * PI.toFloat() / 180f
                 glUniform4f(shade["uBox"], s.x, s.z, s.w, s.d)
                 glUniform3f(shade["uTurn"], cos(a), sin(a), s.strength)
