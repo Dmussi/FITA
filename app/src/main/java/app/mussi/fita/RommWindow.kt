@@ -143,7 +143,7 @@ class RommWindow(private val activity: Activity, private val romm: Romm, private
 
     private fun more() {
         val t = tab ?: return
-        if (t.loading || t.done || t.wrong != null) return
+        if (!isShowing || t.loading || t.done || t.wrong != null) return
         t.loading = true
         ask.execute {
             val r = runCatching { romm.roms(t.shelf, t.search, t.from) }
@@ -179,7 +179,7 @@ class RommWindow(private val activity: Activity, private val romm: Romm, private
         if (lit > n - 20) more()
     }
 
-    private var shown = -1
+    @Volatile private var shown = -1
     private fun detail() {
         val rom = tab?.roms?.getOrNull(lit)
         for (v in listOf<View>(cover, state, bar, main)) v.visibility = if (rom == null) View.INVISIBLE else View.VISIBLE
