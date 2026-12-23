@@ -48,7 +48,11 @@ object Glass {
 class GlassMenu(private val activity: Activity, title: String, note: String? = null) :
     Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar) {
     private val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+    private val scroll = ScrollView(activity)
     private val dp = { v: Int -> Glass.dp(activity, v) }
+    /** The lit row. The menu keeps it itself: after a touch Android gives
+     *  focus to no row at all, and lit the whole list instead. */
+    private var lit = 0
 
     init {
         val column = LinearLayout(activity).apply {
@@ -57,7 +61,7 @@ class GlassMenu(private val activity: Activity, title: String, note: String? = n
             setPadding(dp(18), dp(20), dp(18), dp(14))
             addView(Glass.text(activity, 20f, bold = true).apply { text = title; setPadding(dp(12), 0, 0, dp(if (note == null) 12 else 6)) })
             if (note != null) addView(Glass.text(activity, 13f, Glass.MUTED).apply { text = note; setPadding(dp(12), 0, dp(12), dp(12)); setLineSpacing(0f, 1.15f) })
-            addView(ScrollView(activity).apply { isVerticalFadingEdgeEnabled = true; overScrollMode = View.OVER_SCROLL_NEVER; addView(rows) },
+            addView(scroll.apply { isVerticalFadingEdgeEnabled = true; overScrollMode = View.OVER_SCROLL_NEVER; isFocusable = false; addView(rows) },
                 LinearLayout.LayoutParams(-1, 0, 1f).apply { height = ViewGroup.LayoutParams.WRAP_CONTENT; weight = 0f })
         }
         setContentView(column)
@@ -75,10 +79,8 @@ class GlassMenu(private val activity: Activity, title: String, note: String? = n
         val line = LinearLayout(activity).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(11), dp(12), dp(11))
-            isFocusable = true; isClickable = true
-            defaultFocusHighlightEnabled = false
+            isFocusable = false; isClickable = true
             background = Glass.pill(activity, false)
-            setOnFocusChangeListener { v, on -> v.background = Glass.pill(activity, on) }
             addView(Glass.text(activity, 16f).apply { text = name }, LinearLayout.LayoutParams(0, -2, 1f))
             if (value != null) addView(Glass.text(activity, 14f, Glass.MUTED).apply { text = value; maxLines = 1; maxWidth = dp(210); ellipsize = android.text.TextUtils.TruncateAt.MIDDLE })
             setOnClickListener { dismiss(); act() }
@@ -87,7 +89,15 @@ class GlassMenu(private val activity: Activity, title: String, note: String? = n
         return this
     }
 
-    fun open(at: Int = 0) { show(); rows.getChildAt(at.coerceIn(0, maxOf(0, rows.childCount - 1)))?.requestFocus() }
+    fun open(at: Int = 0) { show(); light(at) }
+
+    private fun light(at: Int) {
+        if (rows.childCount == 0) return
+        lit = at.coerceIn(0, rows.childCount - 1)
+        for (i in 0 until rows.childCount) rows.getChildAt(i).background = Glass.pill(activity, i == lit)
+        val row = rows.getChildAt(lit)
+        scroll.post { scroll.smoothScrollTo(0, row.top - (scroll.height - row.height) / 2) }
+    }
 
     /** Buttons pressed while the menu is up. The one that opened it was
      *  pressed before, and letting go of it must not close the menu. */
@@ -97,9 +107,14 @@ class GlassMenu(private val activity: Activity, title: String, note: String? = n
         if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) held += e.keyCode
         else if (e.keyCode !in held) return true
         else if (e.action == KeyEvent.ACTION_UP) held -= e.keyCode
-        // A is Enter to Android's own views; B is Back.
-        val key = when (e.keyCode) { KeyEvent.KEYCODE_BUTTON_A -> KeyEvent.KEYCODE_DPAD_CENTER; KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BACK -> KeyEvent.KEYCODE_BACK; else -> return super.dispatchKeyEvent(e) }
-        if (key == KeyEvent.KEYCODE_BACK) { if (e.action == KeyEvent.ACTION_UP) dismiss(); return true }
-        return super.dispatchKeyEvent(KeyEvent(e.downTime, e.eventTime, e.action, key, e.repeatCount))
+        val down = e.action == KeyEvent.ACTION_DOWN
+        when (e.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) light(lit - 1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) light(lit + 1)
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (!down) rows.getChildAt(lit)?.performClick()
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BACK -> if (!down) dismiss()
+            else -> return super.dispatchKeyEvent(e)
+        }
+        return true
     }
 }

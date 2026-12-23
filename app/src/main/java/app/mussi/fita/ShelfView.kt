@@ -150,6 +150,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         private val shelfAway = Spring(1f, 7.5f)
         private var toldSystem = -1
         private var bedroom = 0
+        private var softRoom = 0
 
         private lateinit var solid: Program
         private lateinit var room: Program
@@ -221,7 +222,8 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glBindVertexArray(0)
             blank = texture(Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(58, 60, 70)) }, false)
             oldGlow = blank; newGlow = blank
-            bedroom = runCatching { context.assets.open("bedroom.webp").use { texture(BitmapFactory.decodeStream(it)!!, true) } }.getOrDefault(blank)
+            fun room(file: String, small: Boolean) = runCatching { context.assets.open(file).use { texture(BitmapFactory.decodeStream(it)!!, small) } }.getOrDefault(blank)
+            bedroom = room("bedroom.webp", true); softRoom = room("bedroom_soft.webp", false)
             glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
             last = 0L
         }
@@ -335,10 +337,11 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             val far = see.point(0f, 0f, -1.2f)
 
             glUseProgram(room.id)
+            glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, softRoom)
             glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, bedroom)
             glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, newGlow)
             glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, oldGlow)
-            glUniform1i(room["uOld"], 0); glUniform1i(room["uNew"], 1); glUniform1i(room["uRoom"], 2)
+            glUniform1i(room["uOld"], 0); glUniform1i(room["uNew"], 1); glUniform1i(room["uRoom"], 2); glUniform1i(room["uSoft"], 3)
             glUniform1f(room["uBlur"], ease(1f - shelfAway.value))
             glUniform1f(room["uMix"], glowMix); glUniform1f(room["uFloor"], far[1] / far[3]); glUniform1f(room["uDim"], 1f - f.dark)
             glUniform1f(room["uAspect"], aspect); glUniform1f(room["uTime"], clock)

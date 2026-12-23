@@ -62,12 +62,12 @@ class MainActivity : Activity() {
             addView(ImageView(context).apply { setImageResource(R.drawable.capybara) }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { rightMargin = dp(9) })
             addView(systemText); addView(countText)
         }
-        titleText = Glass.text(this, 24f, bold = true).apply {
+        titleText = Glass.text(this, 21f, bold = true).apply {
             gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             setShadowLayer(dp(6).toFloat(), 0f, dp(1).toFloat(), 0xB0000000.toInt())
         }
-        hints = Glass.text(this, 13f, Glass.MUTED).apply { gravity = Gravity.CENTER; setPadding(dp(14), dp(7), dp(14), dp(7)); setShadowLayer(dp(4).toFloat(), 0f, 0f, 0xB0000000.toInt()) }
-        foot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(32), 0, dp(32), dp(16)); addView(titleText); addView(hints, LinearLayout.LayoutParams(-2, -2)) }
+        hints = Glass.text(this, 13f, Glass.MUTED).apply { gravity = Gravity.CENTER; setPadding(dp(14), dp(6), dp(14), dp(6)); setShadowLayer(dp(4).toFloat(), 0f, 0f, 0xB0000000.toInt()) }
+        foot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(32), 0, dp(32), dp(4)); addView(titleText); addView(hints, LinearLayout.LayoutParams(-2, -2)) }
         welcome = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             background = Glass.panel(context)

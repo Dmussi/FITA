@@ -185,6 +185,7 @@ void main() { vAt = aPlace; gl_Position = vec4(aPlace, 0.9999, 1.0); }
     const val ROOM_FRAGMENT = """#version 300 es
 precision highp float;
 uniform sampler2D uRoom;
+uniform sampler2D uSoft;
 uniform sampler2D uOld;
 uniform sampler2D uNew;
 uniform float uMix;
@@ -209,19 +210,10 @@ void main() {
     vec2 middle = vec2(mix(0.5 + (1.0 - span.x) * 0.32, 0.5, step(1.0, span.x)), 0.5 - (1.0 - span.y) * 0.35);
     vec2 uv = middle + vec2(vAt.x, -vAt.y) * 0.5 * span;
 
-    vec3 c = textureLod(uRoom, uv, 0.0).rgb;
-    if (uBlur > 0.01) {
-        // Two rings of soft samples: a lens, not a grid.
-        vec3 sum = textureLod(uRoom, uv, 2.5 * uBlur).rgb;
-        float n = 1.0;
-        for (int i = 0; i < 18; i++) {
-            float a = float(i) * 2.39996;
-            float r = sqrt((float(i) + 0.6) / 18.0) * 0.0145 * uBlur;
-            sum += textureLod(uRoom, uv + vec2(cos(a), sin(a) * shape) * r, 3.0 * uBlur).rgb;
-            n += 1.0;
-        }
-        c = sum / n;
-    }
+    // Out of focus is a second, small picture: working the blur out for every
+    // pixel cost the shelf ten frames a second on a real handheld.
+    vec3 c = textureLod(uRoom, uv, 3.0 * uBlur).rgb;
+    c = mix(c, texture(uSoft, uv).rgb, smoothstep(0.0, 0.85, uBlur));
 
     // The television: the game's own colours on its glass.
     float soft = mix(0.004, 0.022, uBlur);
@@ -239,7 +231,7 @@ void main() {
     c += vec3(0.32, 0.15, 0.04) * exp(-dot(l, l) * 14.0) * (0.35 + 0.10 * sin(uTime * 1.9) + 0.05 * sin(uTime * 5.3));
 
     vec2 p = vec2(vAt.x * uAspect, vAt.y);
-    for (int i = 0; i < 18; i++) {
+    for (int i = 0; i < 10; i++) {
         float s = float(i);
         vec2 at = vec2(fract(hash(vec2(s, 1.0)) + uTime * 0.006 * (hash(vec2(s, 2.0)) - 0.4)),
                        fract(hash(vec2(s, 3.0)) - uTime * 0.008 * (0.4 + hash(vec2(s, 4.0)))));

@@ -58,7 +58,7 @@ ART = Path(__file__).resolve().parents[2] / "app/src/main/assets"
 def picture(path):
     im = Image.open(path).convert("RGBA"); a = np.array(im, "f4"); a[..., :3] *= a[..., 3:] / 255
     t = ctx.texture(im.size, 4, a.astype("u1").tobytes(), alignment=1); t.build_mipmaps(); t.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR); t.repeat_x = t.repeat_y = False; return t
-bedroom = picture(ART / "bedroom.webp"); consoles = {}
+bedroom = picture(ART / "bedroom.webp"); soft = picture(ART / "bedroom_soft.webp"); consoles = {}
 def console(n):
     if n not in consoles: consoles[n] = picture(ART / f"consoles/{n}.webp")
     return consoles[n]
@@ -70,9 +70,9 @@ for name in names:
     ms = ctx.framebuffer(ctx.renderbuffer((W, H), samples=4), ctx.depth_renderbuffer((W, H), samples=4)); fb = ctx.simple_framebuffer((W, H))
     ms.use(); ms.clear(); ctx.enable(moderngl.DEPTH_TEST | moderngl.BLEND); ctx.blend_func = moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA
     ctx.disable(moderngl.DEPTH_TEST)
-    glow = game(f["front"], f["games"][f["front"]])[1]; glow.use(0); bedroom.use(1)
+    glow = game(f["front"], f["games"][f["front"]])[1]; glow.use(0); bedroom.use(1); soft.use(2)
     v = f["view"]; floor = (v[9]*-1.2 + v[13]) / (v[11]*-1.2 + v[15])
-    for k, x in dict(uRoom=1, uBlur=float(f["blur"]), uOld=0, uNew=0, uMix=1.0, uFloor=floor, uDim=1 - f["dark"], uAspect=f["aspect"], uTime=3.0).items(): put(room, k, x)
+    for k, x in dict(uRoom=1, uSoft=2, uBlur=float(f["blur"]), uOld=0, uNew=0, uMix=1.0, uFloor=floor, uDim=1 - f["dark"], uAspect=f["aspect"], uTime=3.0).items(): put(room, k, x)
     room_va.render(moderngl.TRIANGLE_STRIP)
     ctx.enable(moderngl.DEPTH_TEST)
     avg = np.frombuffer(glow.read(), "u1").reshape(-1, 3).mean(0) / 255
