@@ -84,7 +84,7 @@ class CapyRoom(context: Context) : View(context) {
     fun show(p: Pet.Pose) { if (p != pose) { pose = p; since = SystemClock.uptimeMillis() }; invalidate() }
     /** Something to eat goes to her mouth. */
     fun feed(i: Pet.Item) { snack = i; thrown = SystemClock.uptimeMillis(); invalidate() }
-    private val tall get() = (height - floor) * .80f
+    private val tall get() = (height - floor) * .77f
 
     fun float(i: Pet.Item, n: Int) {
         val now = SystemClock.uptimeMillis(); val s = tall
@@ -179,7 +179,7 @@ class PetWindow(private val activity: Activity, played: Long) : GlassDialog(acti
     private val coins = Glass.text(activity, 18f, bold = true)
     private val toward = bar(Color.rgb(255, 205, 80))
     private val bars = Pet.Need.entries.associateWith { bar(COLOURS[it.ordinal]) }
-    private val says = Glass.text(activity, 17f, bold = true).apply { gravity = Gravity.CENTER; background = Glass.panel(activity, 18); setPadding(dp(20), dp(11), dp(20), dp(11)); maxWidth = dp(420); setLineSpacing(0f, 1.15f) }
+    private val says = Glass.text(activity, 17f, bold = true).apply { gravity = Gravity.CENTER; background = Glass.panel(activity, 18); setPadding(dp(20), dp(11), dp(20), dp(11)); maxWidth = min(dp(420), activity.resources.displayMetrics.widthPixels - dp(424)); setLineSpacing(0f, 1.15f) }
     private val strip = LinearLayout(activity).apply { gravity = Gravity.CENTER }
     private val hints = Glass.text(activity, 13f, Glass.MUTED).apply { gravity = Gravity.CENTER; setPadding(0, dp(7), 0, dp(3)); setShadowLayer(dp(4).toFloat(), 0f, 0f, 0xB0000000.toInt()) }
     private val foot = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(12), 0, dp(12), dp(6)) }
