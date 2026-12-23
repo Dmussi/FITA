@@ -1,0 +1,56 @@
+# FITA, rebuilt
+
+FITA is a new app, not a fork. It takes over from D-Slot, which came from
+[slot. for Android](https://github.com/Baggio94/slot-for-android). D-Slot stays
+as it is, with bug fixes only, until FITA can replace it.
+
+## The idea
+
+A shelf of real boxes. Pick one, it opens the way that box opened, the
+cartridge or disc comes out and goes into the slot. In Brazil a game cartridge
+is a *fita*.
+
+## The rule: our own code
+
+- Nothing that came from slot. for Android is copied: no code, no art, no
+  shaders, no sounds. If D-Slot got it from there, FITA gets a new one, written
+  from what it should do and not from how slot. did it.
+- D-Slot files that were written for D-Slot can move here, once
+  `git blame` shows no line from slot. or from another contributor who hasn't
+  agreed. Each move says where it came from in its commit.
+- No console makers' names or logos drawn into our art, and no product photos.
+- Third-party libraries and data are listed in the README with their licences.
+
+What D-Slot is made of, by `git blame` on 23 December 2026 (tests left out):
+
+| Part | From slot. | Written for D-Slot |
+|---|---|---|
+| Rust (shelf, drawing, menus, storage) | 44,164 | 8,899 |
+| Kotlin (Android) | 18,432 | 13,183 |
+
+## How it is built
+
+- `core`: plain Kotlin, no Android. The systems, the 3D models, the shelf's
+  movement, the shaders. Tested on any computer.
+- `app`: Android. Draws the shelf with OpenGL ES 3, reads folders, starts
+  emulators, draws the menus.
+- `tools/preview`: draws the shelf on a computer with the same models and
+  shaders, to look at a change without a device.
+
+## Steps
+
+1. **Shelf** (this one): boxes for 23 systems, opening, the slot, folders,
+   ES-DE artwork, starting RetroArch and standalone emulators.
+2. **Second screen and guides**: art, info and guides beside the shelf.
+3. **Get Apps and Quick Settings**, and FITA updating itself.
+4. **Collections, stats, achievements**, search and artwork download.
+5. **RomM and Syncthing saves**. The largest: D-Slot's RomM and save code is
+   nearly all slot.'s, so it is written again.
+6. **Setup, themes, polish**, then 1.0 takes the place of today's FITA.
+
+| D-Slot feature | Source | For FITA |
+|---|---|---|
+| Emulator launching, second screen, Get Apps, Quick Settings, setup wizard | Ours | Move, then fit to the new look |
+| Guides, collections, stats, RetroAchievements, screenshots, ES-DE media | Ours | Move |
+| Shelf, menus, animations, cartridge art, wallpapers, sounds | slot. | New |
+| RomM, save folder, folder sync, label matching | slot. | New |

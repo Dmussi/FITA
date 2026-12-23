@@ -1,179 +1,117 @@
 package app.mussi.fita
 
 import android.content.Context
-import java.io.File
-import android.graphics.*
 import android.net.Uri
-import android.provider.DocumentsContract as Docs
-import android.util.LruCache
-import java.util.concurrent.Executors
-import java.lang.ref.WeakReference
+import android.provider.DocumentsContract
+import app.mussi.fita.core.GameSystem
+import app.mussi.fita.core.Systems
+import app.mussi.fita.core.Titles
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
 
-data class Entry(val system:String, val file:String, val uri:Uri, val path:String?, val label:Uri?, val cover:Uri?, val shot:Uri?, val fan:Uri?, val logo:Uri?, val manual:Uri?, val clip:Uri?=null, val description:String="",val back:Uri?=null,val spine:Uri?=null,val details:String="",val title:String=displayTitle(file),val icon:Uri?=null) {
-    val lookupTitle get()=if(system=="switch") title else searchTitle(file)
-    val missingCover get()=cover==null || cover==icon
-    val id = uri.toString()
-}
-private data class Node(val name:String, val id:String, val folder:Boolean)
-private fun Uri.document(id:String) = Docs.buildDocumentUriUsingTree(this,id)
-
-private fun Context.children(tree:Uri,id:String = Docs.getTreeDocumentId(tree)):List<Node> {
-    val cols = arrayOf(Docs.Document.COLUMN_DISPLAY_NAME, Docs.Document.COLUMN_DOCUMENT_ID, Docs.Document.COLUMN_MIME_TYPE)
-    return contentResolver.query(Docs.buildChildDocumentsUriUsingTree(tree,id),cols,null,null,null)?.use { cursor ->
-        buildList {
-            while(cursor.moveToNext()) add(Node(cursor.getString(0) ?: continue,cursor.getString(1),cursor.getString(2)==Docs.Document.MIME_TYPE_DIR))
-        }
-    } ?: error("Could not read the selected folder")
-}
-private fun Context.descriptions(uri:Uri):Map<String,Pair<String,String>> = runCatching {
-    val result=mutableMapOf<String,Pair<String,String>>()
-    val fields=mutableMapOf<String,String>()
-    contentResolver.openInputStream(uri)?.use { input ->
-        val xml=android.util.Xml.newPullParser()
-        xml.setFeature(org.xmlpull.v1.XmlPullParser.FEATURE_PROCESS_DOCDECL,false)
-        xml.setInput(input,null)
-        var path=""
-        var desc=""
-        var inGame=false
-        while(xml.next()!=org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
-            if(xml.eventType==org.xmlpull.v1.XmlPullParser.START_TAG) {
-                when(xml.name) {
-                    "game" -> { inGame=true; path=""; desc=""; fields.clear() }
-                    "developer","genre","releasedate","rating" -> if(inGame) {
-                        val name=xml.name
-                        fields[name]=xml.nextText().trim().take(120)
-                    }
-                    "path" -> if(inGame) path=xml.nextText().trim().substringAfterLast('/').lowercase()
-                    "desc" -> if(inGame) desc=synopsis(xml.nextText())
-                }
-            } else if(xml.eventType==org.xmlpull.v1.XmlPullParser.END_TAG && xml.name=="game") {
-                if(path.isNotEmpty()) result[path]=desc to facts(fields)
-                inGame=false
-            }
-        }
-    }
-    result
-}.getOrElse { emptyMap() }
-
-fun Context.scan(root:Uri, media:Uri?):List<Entry> {
-    val art = media?.let { children(it).filter { f -> f.folder }.associateBy { f -> systemFolder(f.name) } }.orEmpty()
-    val games = mutableListOf<Entry>()
-    val rootId=Docs.getTreeDocumentId(root)
-    val rootName=rootId.substringAfterLast('/').substringAfterLast(':')
-    val dirs=if(systemFolder(rootName)=="switch") listOf(Node(rootName,rootId,true))
-        else children(root).filter { it.folder }
-    val downloaded=File(filesDir,"art").list()?.toHashSet().orEmpty()
-    for (dir in dirs) {
-        val sys = systemFolder(dir.name)
-        if (sys !in systems) continue
-        val folders = art[sys]?.let { children(media!!,it.id).filter { f -> f.folder }.associateBy { f -> f.name } }.orEmpty()
-        fun images(type:String,extensions:Set<String> = setOf("jpg","jpeg","png","webp")):Map<String,Uri> {
-            val id = folders[type]?.id ?: return emptyMap()
-            return children(media!!,id).filter { !it.folder && it.name.substringAfterLast('.').lowercase() in extensions }
-                .associate { key(it.name) to media.document(it.id) }
-        }
-        val labels = images("physicalmedia")
-        val covers = images("covers")
-        val backs=images("backcovers")
-        val spines=images("spines")
-        val shots = images("screenshots")
-        val fans = images("fanart")
-        val logos = images("marquees")
-        val manuals = images("manuals",setOf("pdf"))
-        val formats=setOf("mp4","webm","mkv","m4v")
-        val clips=images("trailers",formats)+images("videos",formats)
-        val files=children(root,dir.id)
-        val info=files.firstOrNull { !it.folder && it.name.equals("gamelist.xml",true) }
-            ?.let { descriptions(root.document(it.id)) }.orEmpty()
-        fun entries(nodes:List<Node>,depth:Int):Sequence<Node> = sequence {
-            for(node in nodes) {
-                if(!node.folder) yield(node)
-                else if(sys=="switch" && depth<3 && switchSubfolder(node.name) &&
-                    !(node.name.equals("peanuts",true) && nodes.any { isNativeSwitch(sys,it.name) })) {
-                    yieldAll(entries(runCatching { children(root,node.id) }.getOrDefault(emptyList()),depth+1))
-                }
-            }
-        }
-        for (f in entries(files,0)) {
-            if (f.folder || !accepts(sys,f.name)) continue
-            val k = key(f.name)
-            val path = if(root.authority=="com.android.externalstorage.documents") storagePath(f.id) else null
-            val metadata=info[f.name.lowercase()]
-            val uri=root.document(f.id)
-            val native=if(isNativeSwitch(sys,f.name)) runCatching {
-                contentResolver.openFileDescriptor(uri,"r")?.let { fd ->
-                    android.os.ParcelFileDescriptor.AutoCloseInputStream(fd).use { readNativeArt(it.channel) }
-                }
-            }.getOrNull() else null
-            val title=native?.title ?: if(sys=="switch") switchTitle(f.name) else displayTitle(f.name)
-            fun local(media:Map<String,Uri>)=media[k] ?: if(sys=="switch") media[title.lowercase()] else null
-            val game=Entry(sys,f.name,uri,path,local(labels),local(covers),local(shots),local(fans),local(logos),local(manuals),local(clips),metadata?.first.orEmpty(),local(backs),local(spines),metadata?.second.orEmpty(),title)
-            val loaded=if(downloaded.isEmpty()) game else game.withDownloads(filesDir,downloaded)
-            val icon=if(loaded.cover==null) native?.icon?.let { bytes ->
-                runCatching {
-                    val folder=File(cacheDir,"switch-icons").apply { mkdirs() }
-                    val target=File(folder,game.artId())
-                    target.writeBytes(bytes)
-                    Uri.fromFile(target)
-                }.getOrNull()
-            } else null
-            games.add(if(icon==null) loaded else loaded.copy(cover=icon,icon=icon))
-        }
-    }
-    return games.sortedWith(compareBy({it.system},{it.title.lowercase()}))
+/** One game on the shelf, and the pictures found for it. */
+class Game(
+    val system: GameSystem,
+    val file: String,
+    val rom: Uri,
+    /** Its real place, for RetroArch: it reads paths, not documents. */
+    val path: String?,
+    val art: Map<String, Uri>,
+) {
+    val title = Titles.of(file)
+    val id get() = rom.toString()
 }
 
-object Pictures {
-    private val covers = Decoder(768,24)
-    private val thumbnails = Decoder(240,12)
-    fun get(view:android.view.View,uri:Uri?,small:Boolean=false):Bitmap? =
-        (if(small) thumbnails else covers).get(view,uri)
-    fun refresh() {
-        covers.reset()
-        thumbnails.reset()
-    }
-}
+/** The ROM folder and ES-DE's artwork folder, read once and remembered. */
+object Library {
+    /** ES-DE's folder names under downloaded_media/<system>. */
+    val ART = listOf("covers", "backcovers", "spines", "screenshots", "titlescreens", "physicalmedia")
+    private val PICTURES = setOf("png", "jpg", "jpeg", "webp")
 
-private class Decoder(private val limit:Int,megabytes:Int) {
-    private val pool = Executors.newFixedThreadPool(2)
-    private val cache = object:LruCache<Uri,Bitmap>(megabytes*1024*1024) {
-        override fun sizeOf(key:Uri,value:Bitmap) = value.allocationByteCount
+    private class Entry(val name: String, val id: String, val folder: Boolean)
+
+    private fun list(context: Context, tree: Uri, id: String): List<Entry> {
+        val doc = DocumentsContract.Document.COLUMN_DOCUMENT_ID
+        val name = DocumentsContract.Document.COLUMN_DISPLAY_NAME
+        val type = DocumentsContract.Document.COLUMN_MIME_TYPE
+        val found = ArrayList<Entry>()
+        context.contentResolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, id), arrayOf(doc, name, type), null, null, null)?.use {
+            while (it.moveToNext()) found += Entry(it.getString(1) ?: continue, it.getString(0),
+                it.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR)
+        } ?: error("The folder can't be read")
+        return found
     }
-    private val pending = mutableMapOf<Uri,MutableList<WeakReference<android.view.View>>>()
-    private val failed = mutableSetOf<Uri>()
-    private val main=android.os.Handler(android.os.Looper.getMainLooper())
-    @Volatile private var generation=0
-    fun reset() {
-        generation++
-        pending.clear()
-        cache.evictAll()
-        failed.clear()
-    }
-    fun get(view:android.view.View,uri:Uri?):Bitmap? {
-        if(uri==null || uri in failed) return null
-        cache.get(uri)?.let { return it }
-        pending[uri]?.let { list ->
-            if(list.none { it.get()===view }) list.add(WeakReference(view))
-            return null
-        }
-        val token=generation
-        pending[uri] = mutableListOf(WeakReference(view))
-        val resolver = view.context.contentResolver
-        pool.execute {
-            if(token!=generation) return@execute
-            val bmp = runCatching {
-                ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver,uri)) { d,info,_ ->
-                    d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                    val edge = maxOf(info.size.width,info.size.height)
-                    d.setTargetSampleSize(maxOf(1,(edge+limit-1)/limit))
-                }
+
+    /** Reads everything again. Slow on a big card: never on the main thread. */
+    fun scan(context: Context, roms: Uri, media: Uri?): List<Game> {
+        val root = DocumentsContract.getTreeDocumentId(roms)
+        val own = Systems.ofFolder(root.substringAfterLast('/').substringAfterLast(':'))
+        // The folder of all systems, or one system's folder on its own.
+        val folders = if (own != null) listOf(own to root)
+            else list(context, roms, root).filter { it.folder }.mapNotNull { f -> Systems.ofFolder(f.name)?.to(f.id) }
+        val mediaFolders = media?.let { tree ->
+            runCatching {
+                list(context, tree, DocumentsContract.getTreeDocumentId(tree)).filter { it.folder }
+                    .mapNotNull { f -> Systems.ofFolder(f.name)?.let { it.id to f.id } }.toMap()
             }.getOrNull()
-            main.post {
-                if(token!=generation) return@post
-                if(bmp!=null) cache.put(uri,bmp) else failed.add(uri)
-                pending.remove(uri)?.forEach { it.get()?.invalidate() }
+        }.orEmpty()
+        val games = ArrayList<Game>()
+        for ((system, folder) in folders) {
+            val pictures = HashMap<String, Map<String, Uri>>()
+            mediaFolders[system.id]?.let { id ->
+                val kinds = runCatching { list(context, media!!, id) }.getOrDefault(emptyList())
+                for (kind in kinds) if (kind.folder && kind.name.lowercase() in ART) pictures[kind.name.lowercase()] =
+                    runCatching { list(context, media!!, kind.id) }.getOrDefault(emptyList())
+                        .filter { !it.folder && it.name.substringAfterLast('.', "").lowercase() in PICTURES }
+                        .associate { Titles.key(it.name) to DocumentsContract.buildDocumentUriUsingTree(media, it.id) }
             }
+            collect(context, roms, folder, system, pictures, games, 0)
         }
-        return null
+        val order = Systems.all.withIndex().associate { it.value.id to it.index }
+        return games.sortedWith(compareBy({ order[it.system.id] }, { Titles.sortKey(it.title) }, { it.file }))
     }
+
+    private fun collect(context: Context, roms: Uri, folder: String, system: GameSystem,
+                        pictures: Map<String, Map<String, Uri>>, into: MutableList<Game>, depth: Int) {
+        for (e in runCatching { list(context, roms, folder) }.getOrDefault(emptyList())) {
+            if (e.folder) { if (depth < 2 && !e.name.startsWith(".")) collect(context, roms, e.id, system, pictures, into, depth + 1); continue }
+            if (!Systems.accepts(system, e.name)) continue
+            val key = Titles.key(e.name)
+            into += Game(system, e.name, DocumentsContract.buildDocumentUriUsingTree(roms, e.id), pathOf(roms, e.id),
+                pictures.mapNotNull { (kind, all) -> all[key]?.let { kind to it } }.toMap())
+        }
+    }
+
+    /** The file's path on the device, when its storage has one. */
+    private fun pathOf(tree: Uri, id: String): String? {
+        if (tree.authority != "com.android.externalstorage.documents") return null
+        val volume = id.substringBefore(':')
+        val rest = id.substringAfter(':', "")
+        if (rest.isEmpty() || ".." in rest.split('/')) return null
+        return if (volume == "primary") "/storage/emulated/0/$rest" else "/storage/$volume/$rest"
+    }
+
+    // ---- Kept between starts, so the shelf is there at once ------------
+
+    private fun file(context: Context) = File(context.filesDir, "library.json")
+
+    fun keep(context: Context, games: List<Game>) {
+        val all = JSONArray()
+        for (g in games) all.put(JSONObject().put("s", g.system.id).put("f", g.file).put("r", g.rom.toString())
+            .put("p", g.path ?: JSONObject.NULL).put("a", JSONObject(g.art.mapValues { it.value.toString() })))
+        val next = File(context.filesDir, "library.json.new")
+        next.writeText(all.toString())
+        next.renameTo(file(context))
+    }
+
+    fun kept(context: Context): List<Game> = runCatching {
+        val all = JSONArray(file(context).readText())
+        (0 until all.length()).mapNotNull { i ->
+            val o = all.getJSONObject(i)
+            val art = o.getJSONObject("a")
+            Game(Systems[o.getString("s")] ?: return@mapNotNull null, o.getString("f"), Uri.parse(o.getString("r")),
+                if (o.isNull("p")) null else o.getString("p"), art.keys().asSequence().associateWith { Uri.parse(art.getString(it)) })
+        }
+    }.getOrDefault(emptyList())
 }

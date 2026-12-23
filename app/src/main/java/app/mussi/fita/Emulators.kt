@@ -1,0 +1,117 @@
+package app.mussi.fita
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import app.mussi.fita.core.Systems
+
+/** FITA plays nothing itself: it hands a game to the player's own emulators. */
+object Emulators {
+    /** How an app is told which game to start. */
+    internal enum class By { DATA, URI, TEXT, PATH }
+
+    class App(
+        val name: String, val packages: List<String>, val systems: Set<String>,
+        internal val screen: String, internal val by: By, internal val key: String = "",
+        internal val action: String = Intent.ACTION_VIEW, internal val category: String? = null,
+        internal val extras: Map<String, Boolean> = emptyMap(),
+    )
+
+    /** One way to play a system here: an app, and for RetroArch a core. */
+    class Choice(val id: String, val name: String, internal val pkg: String, internal val app: App?, internal val core: String?)
+
+    private val RETROARCH = listOf("com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32")
+    private const val SWITCH = "android.nfc.action.TECH_DISCOVERED"
+
+    private val apps = listOf(
+        App("melonDS", listOf("me.magnum.melonds"), setOf("nds"), "me.magnum.melonds.ui.emulator.EmulatorActivity", By.URI, "uri", "me.magnum.melonds.LAUNCH_ROM"),
+        App("melonDS Nightly", listOf("me.magnum.melonds.nightly"), setOf("nds"), "me.magnum.melonds.ui.emulator.EmulatorActivity", By.URI, "uri", "me.magnum.melonds.nightly.LAUNCH_ROM"),
+        App("MelonDualDS", listOf("me.magnum.melondualds"), setOf("nds"), "me.magnum.melonds.ui.emulator.EmulatorActivity", By.URI, "uri", "me.magnum.melondualds.LAUNCH_ROM"),
+        App("DraStic", listOf("com.dsemu.drastic"), setOf("nds"), "com.dsemu.drastic.DraSticActivity", By.DATA),
+        App("Azahar", listOf("org.azahar_emu.azahar", "io.github.rfandango.azahar", "io.github.lime3ds.android"), setOf("3ds"), "org.citra.citra_emu.activities.EmulationActivity", By.DATA),
+        App("Borked3DS", listOf("io.github.borked3ds.android"), setOf("3ds"), "io.github.borked3ds.android.activities.EmulationActivity", By.DATA),
+        App("Citra MMJ", listOf("org.citra.emu"), setOf("3ds"), "org.citra.emu.ui.EmulationActivity", By.PATH, "GamePath"),
+        App("Pizza Boy GBA", listOf("it.dbtecno.pizzaboygbapro", "it.dbtecno.pizzaboygba"), setOf("gba"), "MainActivity", By.TEXT, "rom_uri", Intent.ACTION_MAIN),
+        App("Pizza Boy GB", listOf("it.dbtecno.pizzaboypro", "it.dbtecno.pizzaboy"), setOf("gb", "gbc"), "MainActivity", By.TEXT, "rom_uri", Intent.ACTION_MAIN),
+        App("DuckStation", listOf("com.github.stenzek.duckstation"), setOf("psx"), "com.github.stenzek.duckstation.EmulationActivity", By.TEXT, "bootPath", Intent.ACTION_MAIN, extras = mapOf("resumeState" to false)),
+        App("M64Plus FZ", listOf("org.mupen64plusae.v3.fzurita.pro", "org.mupen64plusae.v3.fzurita"), setOf("n64"), "paulscode.android.mupen64plusae.SplashActivity", By.DATA),
+        App("PPSSPP", listOf("org.ppsspp.ppssppgold", "org.ppsspp.ppsspp"), setOf("psp"), "org.ppsspp.ppsspp.PpssppActivity", By.DATA, category = Intent.CATEGORY_DEFAULT),
+        App("Flycast", listOf("com.flycast.emulator"), setOf("dreamcast"), "com.reicast.emulator.MainActivity", By.DATA),
+        App("Redream", listOf("io.recompiled.redream"), setOf("dreamcast"), "io.recompiled.redream.MainActivity", By.DATA),
+        App("Dolphin", listOf("org.dolphinemu.dolphinemu"), setOf("gc", "wii"), "org.dolphinemu.dolphinemu.ui.main.TvMainActivity", By.TEXT, "AutoStartFile", Intent.ACTION_MAIN, "android.intent.category.LEANBACK_LAUNCHER"),
+        App("Eden", listOf("dev.eden.eden_emulator"), setOf("switch"), "org.yuzu.yuzu_emu.activities.EmulationActivity", By.DATA, action = SWITCH),
+        App("Citron", listOf("org.citron.citron_emu"), setOf("switch"), "org.citron.citron_emu.activities.EmulationActivity", By.DATA, action = SWITCH),
+        App("Sudachi", listOf("org.sudachi.sudachi_emu"), setOf("switch"), "org.sudachi.sudachi_emu.activities.EmulationActivity", By.DATA, action = SWITCH),
+        App("NetherSX2 / AetherSX2", listOf("xyz.aethersx2.android"), setOf("ps2"), "xyz.aethersx2.android.EmulationActivity", By.TEXT, "bootPath", Intent.ACTION_MAIN),
+        App("ARMSX2", listOf("com.armsx2", "com.armsx2.nightly"), setOf("ps2"), "com.armsx2.BootSplashActivity", By.DATA),
+    )
+    /** Peanuts Native's own games (.nup) open only there. */
+    private val native = App("Peanuts Native", listOf("dev.nxnative.android.peanuts", "dev.bananative.android"), setOf("switch"), "Launch", By.DATA)
+
+    /** RetroArch does these well enough to come first when it is here. */
+    private val coreFirst = setOf("gb", "gbc", "gba", "nes", "snes", "n64", "mastersystem", "megadrive", "gamegear", "psx",
+        "pcengine", "atari2600", "lynx", "ngp", "wonderswan")
+
+    private fun here(context: Context, packages: List<String>): String? = packages.firstOrNull {
+        runCatching { context.packageManager.getApplicationInfo(it, 0).enabled }.getOrDefault(false)
+    }
+
+    /** Every installed way to play [system], the likeliest first. */
+    fun choices(context: Context, system: String): List<Choice> {
+        val own = apps.filter { system in it.systems }.mapNotNull { app -> here(context, app.packages)?.let { Choice(it, app.name, it, app, null) } }
+        val cores = here(context, RETROARCH)?.let { pkg ->
+            Systems[system]!!.cores.map { Choice("core:$it", "RetroArch · $it", pkg, null, it) }
+        }.orEmpty()
+        return if (system in coreFirst) cores + own else own + cores
+    }
+
+    private fun prefs(context: Context) = context.getSharedPreferences("emulators", Context.MODE_PRIVATE)
+    fun choose(context: Context, system: String, id: String) = prefs(context).edit().putString(system, id).apply()
+    fun chosen(context: Context, system: String): Choice? = choices(context, system).let { all ->
+        all.firstOrNull { it.id == prefs(context).getString(system, null) } ?: all.firstOrNull()
+    }
+
+    /** Starts the game. Null when it is on its way, else what to tell the player. */
+    fun play(activity: Activity, game: Game): String? {
+        val nup = game.file.endsWith(".nup", true)
+        val choice = if (nup) here(activity, native.packages)?.let { Choice(it, native.name, it, native, null) }
+                ?: return "This game needs Peanuts Native, which isn't installed."
+            else chosen(activity, game.system.id) ?: return "No emulator for ${game.system.name} is installed."
+        val intent = if (choice.core != null) retroArch(choice.pkg, choice.core, game.path ?: return "RetroArch can't reach this folder. Pick ROMs on the device or its card.")
+            else open(choice.pkg, choice.app!!, game) ?: return "${choice.name} can't reach this folder."
+        return try { activity.startActivity(intent); null }
+            catch (_: ActivityNotFoundException) { "${choice.name} couldn't start this game." }
+            catch (_: SecurityException) { "${choice.name} doesn't let other apps start games." }
+    }
+
+    private fun open(pkg: String, app: App, game: Game): Intent? = Intent(app.action).apply {
+        component = ComponentName(pkg, if ('.' in app.screen) app.screen else "$pkg.${app.screen}")
+        when (app.by) {
+            By.DATA -> setDataAndType(game.rom, "application/octet-stream")
+            By.URI -> putExtra(app.key, game.rom)
+            By.TEXT -> putExtra(app.key, game.rom.toString())
+            By.PATH -> putExtra(app.key, game.path ?: return null)
+        }
+        if (app === native && game.path != null) putExtra("game", game.path)
+        app.category?.let { addCategory(it) }
+        app.extras.forEach { (k, v) -> putExtra(k, v) }
+        // Only this one file, and only to this one app.
+        clipData = ClipData.newRawUri("game", game.rom)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    }
+
+    private fun retroArch(pkg: String, core: String, path: String): Intent = Intent(Intent.ACTION_MAIN).apply {
+        val files = "/storage/emulated/0/Android/data/$pkg/files"
+        component = ComponentName(pkg, "com.retroarch.browser.retroactivity.RetroActivityFuture")
+        putExtra("ROM", path)
+        putExtra("LIBRETRO", "/data/data/$pkg/cores/${core}_libretro_android.so")
+        putExtra("CONFIGFILE", "$files/retroarch.cfg")
+        putExtra("DATADIR", "/data/data/$pkg")
+        putExtra("SDCARD", "/storage/emulated/0")
+        putExtra("EXTERNAL", files)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    }
+}

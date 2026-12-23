@@ -1,0 +1,148 @@
+package app.mussi.fita.core
+
+import org.junit.Assert.*
+import org.junit.Test
+import kotlin.math.*
+
+class CoreTest {
+    private fun shelf(vararg ids: String, index: Int = 0): Shelf {
+        val systems = ids.map { Systems[it]!! }
+        val boxes = systems.map { Models.box(it) }
+        return Shelf({ boxes[it] }, { Models.media(systems[it]) }).apply { show(ids.size, index) }
+    }
+    private fun Shelf.run(seconds: Float) = repeat((seconds * 60).roundToInt()) { step(1 / 60f) }
+
+    @Test fun foldersFindTheirSystem() {
+        assertEquals("gba", Systems.ofFolder("GBA")!!.id)
+        assertEquals("gba", Systems.ofFolder("Game Boy Advance")!!.id)
+        assertEquals("megadrive", Systems.ofFolder("genesis")!!.id)
+        assertEquals("gc", Systems.ofFolder("ngc")!!.id)
+        assertNull(Systems.ofFolder("saves"))
+        val claimed = Systems.all.flatMap { it.folders }
+        assertEquals("two systems claim one folder", claimed.size, claimed.toSet().size)
+    }
+
+    @Test fun hiddenAndForeignFilesStayOff() {
+        val gba = Systems["gba"]!!
+        assertTrue(Systems.accepts(gba, "Orbit.GBA"))
+        assertFalse(Systems.accepts(gba, "._Orbit.gba"))
+        assertFalse(Systems.accepts(gba, "Orbit.sav"))
+    }
+
+    @Test fun titlesReadLikeTitles() {
+        assertEquals("The Tale of Orbit: Moon", Titles.of("Tale of Orbit, The - Moon (USA) (Rev 1).gba"))
+        assertEquals("Orbit", Titles.of("Orbit [!].sfc"))
+        assertEquals("Dr. Orbit", Titles.of("Dr. Orbit.nes"))
+        assertEquals('T', Titles.letter("The Tale"))
+        assertEquals('E', Titles.letter("Épico"))
+        assertEquals('#', Titles.letter("1942"))
+    }
+
+    @Test fun everyModelIsWholeAndFitsItsBox() {
+        for (sys in Systems.all) {
+            val box = Models.box(sys)
+            val media = Models.media(sys)
+            assertTrue("${sys.id}: its media is wider than its box", media.width < box.width && media.height < box.height)
+            assertTrue("${sys.id}: its media is thicker than its box", media.depth < box.depth)
+            assertTrue(media.parts.any { it.picture == Picture.LABEL })
+            assertTrue(box.parts.any { it.picture == Picture.FRONT } && box.parts.any { it.picture == Picture.SPINE })
+            for (part in box.parts + media.parts) {
+                val n = part.mesh.corners.size / 8
+                assertTrue(n in 3..32767 && part.mesh.order.size % 3 == 0)
+                assertTrue(part.mesh.order.all { it in 0 until n })
+                assertTrue("${sys.id}: a broken corner", part.mesh.corners.all { it.isFinite() })
+                for (i in 0 until n) {
+                    val (x, y, z) = List(3) { part.mesh.corners[i * 8 + 3 + it] }
+                    assertEquals("${sys.id}: a normal of the wrong length", 1f, sqrt(x * x + y * y + z * z), .02f)
+                }
+            }
+        }
+    }
+
+    @Test fun hollowShapesFillExactly() {
+        // An L: two triangles too many would cover its missing corner.
+        val l = listOf(P(0f, 0f), P(2f, 0f), P(2f, 1f), P(1f, 1f), P(1f, 2f), P(0f, 2f))
+        val area = Shaper.triangles(l).sumOf { (a, b, c) ->
+            val (p, q, r) = listOf(l[a], l[b], l[c])
+            abs((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)) / 2.0
+        }
+        assertEquals(3.0, area, 1e-4)
+    }
+
+    @Test fun aScanSetsTheBoxShape() {
+        val snes = Systems["snes"]!!
+        val wide = Models.box(snes, 1.4f)
+        val tall = Models.box(snes, .7f)
+        assertTrue(wide.width > wide.height && tall.height > tall.width)
+        assertEquals("a nonsense scan is ignored", Models.box(snes).width, Models.box(snes, 9f).width, 0f)
+    }
+
+    @Test fun theSpringSettlesAtAnyFrameRate() {
+        for (fps in listOf(30, 60, 120)) {
+            val s = Spring(0f, 13f).apply { target = 5f }
+            repeat(fps * 2) { s.step(1f / fps); assertTrue("overshoot at $fps", s.value <= 5.001f) }
+            assertEquals(5f, s.value, .001f)
+        }
+    }
+
+    @Test fun theShelfStopsAtItsEnds() {
+        val s = shelf("gba", "snes")
+        assertFalse(s.move(-1)); assertTrue(s.move(1)); assertFalse(s.move(1))
+        assertEquals(1, s.index)
+    }
+
+    @Test fun aOpensThenPlaysOnce() {
+        val s = shelf("gba", "psx", "switch", index = 2)
+        val played = ArrayList<Int>()
+        s.onInserted = { played += it }
+        s.press(); s.run(2f)
+        assertEquals(Shelf.Stage.OPEN, s.stage)
+        assertFalse("the shelf holds still while a box is open", s.move(-1))
+        s.press(); s.run(2f)
+        assertEquals(listOf(2), played)
+        assertEquals(Shelf.Stage.INSIDE, s.stage)
+        s.returned(); s.run(.1f)
+        assertEquals(Shelf.Stage.BROWSING, s.stage)
+    }
+
+    @Test fun twoQuickPressesPlayToo() {
+        val s = shelf("snes")
+        var played = 0
+        s.onInserted = { played++ }
+        s.press(); s.run(.1f); s.press(); s.run(3f)
+        assertEquals(1, played)
+    }
+
+    @Test fun bPutsTheGameBack() {
+        val s = shelf("gba")
+        s.onInserted = { fail("started a game after B") }
+        assertFalse(s.back())
+        s.press(); s.run(2f); s.press(); s.run(.4f)
+        assertTrue(s.back()); s.run(3f)
+        assertEquals(Shelf.Stage.BROWSING, s.stage)
+    }
+
+    @Test fun theOpenGameStaysOnScreen() {
+        for (sys in Systems.all) for (aspect in listOf(1f, 4 / 3f, 1.5f, 16 / 9f, 20 / 9f)) {
+            val s = shelf(sys.id)
+            s.press(); s.run(2f)
+            val f = s.frame(aspect)
+            val see = f.project * f.view
+            for (d in f.draws.filter { it.part.picture == Picture.LABEL }) {
+                val c = d.part.mesh.corners
+                for (i in 0 until c.size / 8) {
+                    val w = d.at.point(c[i * 8], c[i * 8 + 1], c[i * 8 + 2])
+                    val p = see.point(w[0], w[1], w[2])
+                    assertTrue("${sys.id} at $aspect: label off screen (${p[0] / p[3]}, ${p[1] / p[3]})",
+                        abs(p[0] / p[3]) < 1.02f && abs(p[1] / p[3]) < 1.0f)
+                }
+            }
+        }
+    }
+
+    @Test fun anEmptyShelfDrawsNothing() {
+        val s = shelf()
+        assertFalse(s.press()); s.run(.1f)
+        assertTrue(s.frame(1.5f).draws.isEmpty())
+    }
+}

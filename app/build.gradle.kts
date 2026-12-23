@@ -1,9 +1,8 @@
-import java.util.Base64
-
 plugins {
     id("com.android.application") version "8.7.3"
     id("org.jetbrains.kotlin.android") version "2.0.21"
 }
+
 android {
     namespace = "app.mussi.fita"
     compileSdk = 35
@@ -11,25 +10,21 @@ android {
         applicationId = "app.mussi.fita.launcher"
         minSdk = 28
         targetSdk = 35
-        versionCode = 19
-        versionName = "0.9.1"
+        versionCode = 100
+        versionName = "1.0.0"
+        resValue("string", "app_name", "FITA")
     }
-    buildTypes.getByName("debug") { applicationIdSuffix = ".debug" }
-    buildTypes.all {
-        for(key in listOf("SCREENSCRAPER_DEV_ID","SCREENSCRAPER_DEV_PASSWORD","SCREENSCRAPER_SOFTNAME","THEGAMESDB_API_KEY")) {
-            val raw=if(name=="release") System.getenv(key).orEmpty().trim() else ""
-            val encoded=Base64.getEncoder().encodeToString(raw.toByteArray())
-            resValue("string",key.lowercase(),encoded)
-        }
+    buildTypes.getByName("debug") {
+        // The preview is an app of its own: it sits beside today's FITA.
+        applicationIdSuffix = ".next"
+        versionNameSuffix = "-preview" + (System.getenv("GITHUB_RUN_NUMBER")?.let { ".$it" } ?: "")
+        resValue("string", "app_name", "FITA Next")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    kotlinOptions { jvmTarget = "17" }
 }
-dependencies {
-    implementation("androidx.core:core:1.13.1")
-    testImplementation("junit:junit:4.13.2")
-    // Android's own org.json is a stub in unit tests; PlayLogTest needs the real one.
-    testImplementation("org.json:json:20240303")
-}
+
+dependencies { implementation(project(":core")) }

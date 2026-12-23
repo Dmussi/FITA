@@ -1,0 +1,151 @@
+package app.mussi.fita
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ImageDecoder
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.net.Uri
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import app.mussi.fita.core.Picture
+import kotlin.math.max
+import kotlin.math.min
+
+/** A game's pictures, ready for its box. What no scan has, FITA prints itself. */
+class GameArt(val front: Bitmap, val pictures: Map<Picture, Bitmap>, val glow: Bitmap, val aspect: Float?)
+
+object Art {
+    private const val EDGE = 720
+    private val bold: Typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+
+    private fun load(context: Context, uri: Uri?, edge: Int = EDGE): Bitmap? = uri?.let {
+        runCatching {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, it)) { d, info, _ ->
+                d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val big = max(info.size.width, info.size.height)
+                if (big > edge) d.setTargetSize(max(1, info.size.width * edge / big), max(1, info.size.height * edge / big))
+            }
+        }.getOrNull()
+    }
+
+    fun of(context: Context, game: Game, boxOf: (Float?) -> Pair<Float, Float>, depth: Float, label: Pair<Float, Float>, round: Boolean): GameArt {
+        val scan = load(context, game.art["covers"])
+        val aspect = scan?.let { it.width / it.height.toFloat() }
+        val (w, h) = boxOf(aspect)
+        val tall = EDGE
+        val front = scan ?: printed(game, (tall * w / max(w, h)).toInt(), (tall * h / max(w, h)).toInt())
+        val glow = Bitmap.createScaledBitmap(front, 16, 16, true).let { soften(it) }
+        val mean = average(glow)
+        val shot = load(context, game.art["screenshots"] ?: game.art["titlescreens"], 480)
+        val pictures = mapOf(
+            Picture.FRONT to front,
+            Picture.SPINE to (load(context, game.art["spines"])?.takeIf { it.height > it.width } ?: spine(game.title, depth / h, mean)),
+            Picture.BACK to (load(context, game.art["backcovers"]) ?: back(game, w / h, mean, shot)),
+            Picture.INSIDE to booklet(game, w / h, shot ?: front),
+            // A disc's own scan is its face; a cartridge's shows the whole
+            // cartridge, so its label is cut from the cover for now.
+            Picture.LABEL to ((if (round) load(context, game.art["physicalmedia"], 512) else null) ?: cut(front, label.first / label.second, 512)))
+        return GameArt(front, pictures, glow, aspect)
+    }
+
+    private fun canvas(w: Int, h: Int, draw: (Canvas) -> Unit): Bitmap =
+        Bitmap.createBitmap(max(2, w), max(2, h), Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) }
+
+    private fun average(b: Bitmap): Int {
+        val p = Bitmap.createScaledBitmap(b, 1, 1, true)
+        return p.getPixel(0, 0)
+    }
+
+    private fun soften(b: Bitmap): Bitmap = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(b, 5, 5, true), 32, 32, true)
+
+    private fun tone(c: Int, by: Float) = Color.rgb((Color.red(c) * by).toInt().coerceIn(0, 255), (Color.green(c) * by).toInt().coerceIn(0, 255), (Color.blue(c) * by).toInt().coerceIn(0, 255))
+
+    private fun cut(b: Bitmap, shape: Float, edge: Int): Bitmap {
+        val w = min(b.width.toFloat(), b.height * shape)
+        val h = w / shape
+        val x = (b.width - w) / 2f
+        // A little above the middle: where covers keep their title and hero.
+        val y = (b.height - h) * .32f
+        val ow = if (shape > 1) edge else (edge * shape).toInt()
+        val oh = if (shape > 1) (edge / shape).toInt() else edge
+        return canvas(ow, oh) { it.drawBitmap(b, Rect(x.toInt(), y.toInt(), (x + w).toInt(), (y + h).toInt()), Rect(0, 0, ow, oh), Paint(Paint.FILTER_BITMAP_FLAG)) }
+    }
+
+    private fun text(size: Float, colour: Int = Color.WHITE) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size; color = colour; typeface = bold }
+
+    private fun block(s: String, paint: TextPaint, width: Int, align: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL, lines: Int = 4): StaticLayout =
+        StaticLayout.Builder.obtain(s, 0, s.length, paint, max(1, width)).setAlignment(align).setMaxLines(lines)
+            .setEllipsize(android.text.TextUtils.TruncateAt.END).build()
+
+    /** A cover for a game with none: its title on its system's colours. */
+    private fun printed(game: Game, w: Int, h: Int): Bitmap = canvas(w, h) { c ->
+        val hue = (game.title.hashCode().ushr(8) % 360).toFloat()
+        val top = Color.HSVToColor(floatArrayOf(hue, .55f, .62f))
+        val low = Color.HSVToColor(floatArrayOf((hue + 28) % 360, .70f, .22f))
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = LinearGradient(0f, 0f, w * .4f, h.toFloat(), top, low, Shader.TileMode.CLAMP) })
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = w * .035f; color = Color.argb(38, 255, 255, 255) }
+        for (i in 1..4) c.drawCircle(w * .82f, h * .84f, w * .16f * i, ring)
+        val m = w * .08f
+        val title = block(game.title, text(min(w, h) * .115f), (w - 2 * m).toInt(), lines = 5)
+        c.save(); c.translate(m, h * .13f); title.draw(c); c.restore()
+        c.drawText(game.system.name.uppercase(), m, h - m, text(min(w, h) * .042f, Color.argb(200, 255, 255, 255)).apply { letterSpacing = .08f })
+    }
+
+    private fun spine(title: String, shape: Float, mean: Int): Bitmap {
+        val long = 640
+        val wide = max(24, (long * shape).toInt())
+        return canvas(wide, long) { c ->
+            c.drawColor(tone(mean, .62f))
+            c.rotate(90f); c.translate(0f, -wide.toFloat())
+            val p = text(min(wide * .56f, 46f))
+            while (p.measureText(title) > long * .9f && p.textSize > 11f) p.textSize -= 1f
+            c.drawText(title, long * .05f, wide / 2f - (p.ascent() + p.descent()) / 2f, p)
+        }
+    }
+
+    private fun back(game: Game, shape: Float, mean: Int, shot: Bitmap?): Bitmap {
+        val h = 420
+        val w = (h * shape).toInt()
+        return canvas(w, h) { c ->
+            c.drawColor(tone(mean, .5f))
+            shot?.let { fit(c, it, RectF(w * .1f, h * .1f, w * .9f, h * .55f)) }
+            c.save(); c.translate(w * .1f, h * .62f); block(game.title, text(26f), (w * .8f).toInt(), lines = 3).draw(c); c.restore()
+        }
+    }
+
+    /** The page inside the lid: a screenshot, the title, the system. */
+    private fun booklet(game: Game, shape: Float, shot: Bitmap): Bitmap {
+        val h = 640
+        val w = (h * shape).toInt()
+        return canvas(w, h) { c ->
+            c.drawColor(Color.rgb(238, 234, 224))
+            val m = w * .07f
+            val box = RectF(m, m, w - m, m + min((w - 2 * m) * .75f, h * .5f))
+            fit(c, shot, box)
+            val ink = Color.rgb(44, 42, 48)
+            c.save(); c.translate(m, box.bottom + h * .035f)
+            val title = block(game.title, text(h * .056f, ink), (w - 2 * m).toInt(), lines = 3)
+            title.draw(c)
+            c.translate(0f, title.height + h * .015f)
+            block(game.system.name, text(h * .036f, Color.rgb(128, 118, 104)), (w - 2 * m).toInt(), lines = 1).draw(c)
+            c.restore()
+        }
+    }
+
+    private fun fit(c: Canvas, b: Bitmap, into: RectF) {
+        val k = max(into.width() / b.width, into.height() / b.height)
+        val w = into.width() / k
+        val h = into.height() / k
+        val x = (b.width - w) / 2
+        val y = (b.height - h) / 2
+        c.drawBitmap(b, Rect(x.toInt(), y.toInt(), (x + w).toInt(), (y + h).toInt()), into, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+    }
+}

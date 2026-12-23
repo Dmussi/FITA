@@ -1,0 +1,98 @@
+package app.mussi.fita
+
+import android.app.Activity
+import android.app.Dialog
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+
+/** FITA's look for everything that isn't 3D: smoked glass over the shelf. */
+object Glass {
+    val INK = Color.rgb(244, 244, 248)
+    val MUTED = Color.argb(190, 220, 222, 232)
+    val MINT = Color.rgb(139, 233, 180)
+
+    fun dp(context: Context, v: Int) = (v * context.resources.displayMetrics.density).toInt()
+
+    fun panel(context: Context, radius: Int = 24) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(Color.argb(214, 48, 50, 62), Color.argb(224, 24, 25, 33))).apply {
+        cornerRadius = dp(context, radius).toFloat()
+        setStroke(maxOf(1, dp(context, 1)), Color.argb(64, 255, 255, 255))
+    }
+
+    fun pill(context: Context, lit: Boolean) = GradientDrawable().apply {
+        cornerRadius = dp(context, 14).toFloat()
+        setColor(if (lit) Color.argb(54, 255, 255, 255) else Color.TRANSPARENT)
+        if (lit) setStroke(maxOf(1, dp(context, 1)), Color.argb(120, 255, 255, 255))
+    }
+
+    fun text(context: Context, size: Float, colour: Int = INK, bold: Boolean = false) = TextView(context).apply {
+        textSize = size
+        setTextColor(colour)
+        typeface = Typeface.create("sans-serif-medium", if (bold) Typeface.BOLD else Typeface.NORMAL)
+        includeFontPadding = false
+    }
+}
+
+/** One menu: a title and rows. B closes it. */
+class GlassMenu(private val activity: Activity, title: String, note: String? = null) :
+    Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar) {
+    private val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+    private val dp = { v: Int -> Glass.dp(activity, v) }
+
+    init {
+        val column = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            background = Glass.panel(activity)
+            setPadding(dp(18), dp(20), dp(18), dp(14))
+            addView(Glass.text(activity, 20f, bold = true).apply { text = title; setPadding(dp(12), 0, 0, dp(if (note == null) 12 else 6)) })
+            if (note != null) addView(Glass.text(activity, 13f, Glass.MUTED).apply { text = note; setPadding(dp(12), 0, dp(12), dp(12)); setLineSpacing(0f, 1.15f) })
+            addView(ScrollView(activity).apply { isVerticalFadingEdgeEnabled = true; overScrollMode = View.OVER_SCROLL_NEVER; addView(rows) },
+                LinearLayout.LayoutParams(-1, 0, 1f).apply { height = ViewGroup.LayoutParams.WRAP_CONTENT; weight = 0f })
+        }
+        setContentView(column)
+        window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(.45f)
+            setGravity(Gravity.CENTER)
+            val wide = activity.resources.displayMetrics.widthPixels
+            setLayout(minOf(dp(460), wide * 9 / 10), ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+    }
+
+    fun row(name: String, value: String? = null, act: () -> Unit): GlassMenu {
+        val line = LinearLayout(activity).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            isFocusable = true; isClickable = true
+            defaultFocusHighlightEnabled = false
+            background = Glass.pill(activity, false)
+            setOnFocusChangeListener { v, on -> v.background = Glass.pill(activity, on) }
+            addView(Glass.text(activity, 16f).apply { text = name }, LinearLayout.LayoutParams(0, -2, 1f))
+            if (value != null) addView(Glass.text(activity, 14f, Glass.MUTED).apply { text = value; maxLines = 1; maxWidth = dp(210); ellipsize = android.text.TextUtils.TruncateAt.MIDDLE })
+            setOnClickListener { dismiss(); act() }
+        }
+        rows.addView(line, LinearLayout.LayoutParams(-1, -2))
+        return this
+    }
+
+    fun open(at: Int = 0) { show(); rows.getChildAt(at.coerceIn(0, maxOf(0, rows.childCount - 1)))?.requestFocus() }
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        // A is Enter to Android's own views; B is Back.
+        val key = when (e.keyCode) { KeyEvent.KEYCODE_BUTTON_A -> KeyEvent.KEYCODE_DPAD_CENTER; KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_START -> KeyEvent.KEYCODE_BACK; else -> return super.dispatchKeyEvent(e) }
+        if (key == KeyEvent.KEYCODE_BACK) { if (e.action == KeyEvent.ACTION_UP) dismiss(); return true }
+        return super.dispatchKeyEvent(KeyEvent(e.downTime, e.eventTime, e.action, key, e.repeatCount))
+    }
+}

@@ -1,57 +1,57 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
-    <uses-permission android:name="android.permission.INTERNET"/>
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
-    <!-- Screenshots: a game's pictures, once the player allows it. -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
-    <!-- Quick Settings: Bluetooth, Do Not Disturb and brightness, once the player allows them. -->
-    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
-    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
-    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions"/>
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+    <!-- The emulators FITA can start (Emulators.kt). -->
     <queries>
-        <intent>
-            <action android:name="android.intent.action.MAIN"/>
-            <category android:name="android.intent.category.LAUNCHER"/>
-        </intent>
-        <package android:name="dev.nxnative.android.peanuts"/>
-        <package android:name="dev.bananative.android"/>
+        <package android:name="com.retroarch.aarch64"/>
+        <package android:name="com.retroarch"/>
+        <package android:name="com.retroarch.ra32"/>
+        <package android:name="me.magnum.melonds"/>
+        <package android:name="me.magnum.melonds.nightly"/>
+        <package android:name="me.magnum.melondualds"/>
+        <package android:name="com.dsemu.drastic"/>
+        <package android:name="org.azahar_emu.azahar"/>
+        <package android:name="io.github.rfandango.azahar"/>
+        <package android:name="io.github.lime3ds.android"/>
+        <package android:name="io.github.borked3ds.android"/>
+        <package android:name="org.citra.emu"/>
+        <package android:name="it.dbtecno.pizzaboygbapro"/>
+        <package android:name="it.dbtecno.pizzaboygba"/>
+        <package android:name="it.dbtecno.pizzaboypro"/>
+        <package android:name="it.dbtecno.pizzaboy"/>
+        <package android:name="com.github.stenzek.duckstation"/>
+        <package android:name="org.mupen64plusae.v3.fzurita.pro"/>
+        <package android:name="org.mupen64plusae.v3.fzurita"/>
+        <package android:name="org.ppsspp.ppssppgold"/>
+        <package android:name="org.ppsspp.ppsspp"/>
+        <package android:name="com.flycast.emulator"/>
+        <package android:name="io.recompiled.redream"/>
         <package android:name="org.dolphinemu.dolphinemu"/>
         <package android:name="dev.eden.eden_emulator"/>
-        <package android:name="org.yuzu.yuzu_emu"/>
-        <package android:name="org.sudachi.sudachi_emu"/>
         <package android:name="org.citron.citron_emu"/>
-        <intent>
-            <action android:name="android.intent.action.VIEW"/>
-            <data android:scheme="content" android:mimeType="*/*"/>
-        </intent>
-        <package android:name="com.retroarch"/>
-        <package android:name="com.retroarch.aarch64"/>
+        <package android:name="org.sudachi.sudachi_emu"/>
+        <package android:name="xyz.aethersx2.android"/>
+        <package android:name="com.armsx2"/>
+        <package android:name="com.armsx2.nightly"/>
+        <package android:name="dev.nxnative.android.peanuts"/>
+        <package android:name="dev.bananative.android"/>
     </queries>
-    <application android:label="FITA" android:icon="@drawable/capybara" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:resizeableActivity="true">
-        <!-- Quick Settings' notifications, once the player gives access. -->
-        <service
-            android:name=".FitaNotifications"
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/capybara"
+        android:label="@string/app_name"
+        android:resizeableActivity="true"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"
             android:exported="true"
-            android:label="FITA Quick Settings"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService"/>
-            </intent-filter>
-        </service>
-        <activity android:name=".ShelfActivity" android:exported="true" android:screenOrientation="sensorLandscape">
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <activity android:name=".CompanionActivity" android:exported="false" android:launchMode="singleTask" android:taskAffinity="${applicationId}.companion"/>
-        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.updates" android:exported="false" android:grantUriPermissions="true">
-            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/updates"/>
-        </provider>
     </application>
 </manifest>

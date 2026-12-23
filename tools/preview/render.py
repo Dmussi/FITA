@@ -1,0 +1,86 @@
+"""Draws Preview.kt's frames with FITA's own shaders. Covers are made up here."""
+import json, sys, math, colorsys, random
+from pathlib import Path
+import moderngl, numpy as np
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+src = Path(sys.argv[1]); names = sys.argv[2:]; H = 720
+ctx = moderngl.create_standalone_context(backend="egl", require=430)
+prog = lambda n: ctx.program(vertex_shader=(src/f"{n}.vert").read_text(), fragment_shader=(src/f"{n}.frag").read_text())
+solid, room, shade = prog("solid"), prog("room"), prog("shade")
+def put(p, k, v):
+    if k in p: p[k].value = v
+def mat(p, k, m): p[k].write(np.array(m, "f4").tobytes())
+
+def buffers(meshes, p):
+    out = []
+    for m in meshes:
+        v = ctx.buffer(np.array(m["v"], "f4").tobytes()); i = ctx.buffer(np.array(m["i"], "u2").tobytes())
+        out.append(ctx.vertex_array(p, [(v, "3f 3f 2f", "aPlace", "aNormal", "aUv")], i, index_element_size=2))
+    return out
+meshes = buffers(json.loads((src/"meshes.json").read_text()), solid)
+quad = ctx.buffer(np.array([-1,-1,1,-1,-1,1,1,1], "f4").tobytes())
+room_va = ctx.vertex_array(room, [(quad, "2f", "aPlace")]); shade_va = ctx.vertex_array(shade, [(quad, "2f", "aPlace")])
+font = lambda s: ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", s)
+TITLES = ["MOON PATROL","CAPY QUEST","NEON RIVER","LAST LANTERN","ORBIT","TIN HEROES","SALT ROAD","DUSK RALLY","PAPER KINGS","OWL CITY","DEEP BELL","COMET CAFE"]
+def cover(i, w, h):
+    r = random.Random(i * 7 + 3); hue = (i * .137 + .55) % 1
+    c = lambda s, v, d=0: tuple(int(x * 255) for x in colorsys.hsv_to_rgb((hue + d) % 1, s, v))
+    im = Image.new("RGB", (w, h)); d = ImageDraw.Draw(im)
+    for y in range(h):
+        t = y / h; a, b = c(.75, .30, .08), c(.65, .95)
+        d.line([(0, y), (w, y)], fill=tuple(int(a[k] * (1 - t) + b[k] * t) for k in range(3)))
+    d.ellipse([w*.28, h*.24, w*.28 + w*.46, h*.24 + w*.46], fill=c(.35, 1, .5))
+    for _ in range(3):
+        x = r.random() * w; pts = [(x - w*.5, h), (x, h * (.45 + r.random() * .3)), (x + w*.5, h)]; d.polygon(pts, fill=c(.8, .18 + r.random() * .25, .05))
+    t = TITLES[i % len(TITLES)]; s = 10
+    while d.textlength(t, font(s)) < w * .84: s += 1
+    d.text((w/2, h*.12), t, font=font(s), fill="white", anchor="mm", stroke_width=max(2, s//14), stroke_fill=c(.9, .15)); return im
+def pictures(i, box, media):
+    f = cover(i, int(box[0] * 400), int(box[1] * 400)); avg = f.resize((1, 1), Image.BOX).getpixel((0, 0))
+    dark = tuple(int(x * .55) for x in avg)
+    sp = Image.new("RGB", (int(box[1] * 400), 64), dark); d = ImageDraw.Draw(sp); d.text((28, 32), TITLES[i % len(TITLES)], font=font(34), fill="white", anchor="lm"); sp = sp.rotate(-90, expand=True)
+    inside = Image.new("RGB", (360, 480), (236, 232, 222)); d = ImageDraw.Draw(inside); inside.paste(cover(i, 300, 190), (30, 34))
+    for k in range(8): d.rounded_rectangle([30, 256 + k*24, 330 - (k * 53) % 90, 264 + k*24], 4, fill=(170, 164, 150))
+    return {"FRONT": f, "SPINE": sp, "BACK": f.filter(ImageFilter.GaussianBlur(12)), "INSIDE": inside, "LABEL": cover(i, media[0], media[1])}
+def tex(im):
+    t = ctx.texture(im.size, 3, im.transpose(Image.FLIP_TOP_BOTTOM).transpose(Image.FLIP_TOP_BOTTOM).tobytes(), alignment=1); t.build_mipmaps(); t.anisotropy = 8; t.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR); return t
+cache = {}
+def game(i, sysname):
+    if (i, sysname) not in cache:
+        box = {"snes": (1.78, 1.27), "n64": (1.84, 1.3), "psx": (1.42, 1.25), "switch": (1.05, 1.7), "gc": (1.35, 1.9), "nds": (1.36, 1.23), "psp": (1.04, 1.77), "nes": (1.27, 1.78), "megadrive": (1.33, 1.83)}.get(sysname, (1.26, 1.26))
+        media = {"psx": (480, 480), "gc": (480, 480), "psp": (480, 480), "switch": (330, 400), "nes": (360, 480), "snes": (480, 300), "n64": (480, 300), "gba": (480, 224), "megadrive": (480, 270)}.get(sysname, (440, 380))
+        cache[i, sysname] = {k: tex(v) for k, v in pictures(i, box, media).items()}, tex(cover(i, 64, 64).resize((24, 24)).filter(ImageFilter.GaussianBlur(4)))
+    return cache[i, sysname]
+
+for name in names:
+    f = json.loads((src/f"{name}.json").read_text()); W = int(H * f["aspect"])
+    ms = ctx.framebuffer(ctx.renderbuffer((W, H), samples=4), ctx.depth_renderbuffer((W, H), samples=4)); fb = ctx.simple_framebuffer((W, H))
+    ms.use(); ms.clear(); ctx.enable(moderngl.DEPTH_TEST | moderngl.BLEND); ctx.blend_func = moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA
+    ctx.disable(moderngl.DEPTH_TEST)
+    glow = game(f["front"], f["games"][f["front"]])[1]; glow.use(0)
+    v = f["view"]; floor = (v[9]*-1.2 + v[13]) / (v[11]*-1.2 + v[15])
+    for k, x in dict(uOld=0, uNew=0, uMix=1.0, uFloor=floor, uDim=1 - f["dark"]).items(): put(room, k, x)
+    room_va.render(moderngl.TRIANGLE_STRIP)
+    ctx.enable(moderngl.DEPTH_TEST)
+    avg = np.frombuffer(glow.read(), "u1").reshape(-1, 3).mean(0) / 255
+    def draw(d, mirror):
+        mat(solid, "uView", f["view"]); mat(solid, "uAt", d["at"]); c = d["colour"]
+        for k, x in dict(uEye=tuple(f["eye"]), uColour=((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255), uGlow=tuple(avg), uAlpha=d["alpha"],
+                         uLight=d["light"] * (1 - f["dark"]), uMirror=mirror, uSurface=d["surface"], uHasPicture=d["picture"] != "NONE", uPicture=0).items(): put(solid, k, x)
+        if d["picture"] != "NONE": game(d["game"], f["games"][d["game"]])[0][d["picture"]].use(0)
+        meshes[d["mesh"]].render()
+    # The reflection: its depth first, so nothing shows through a shut box.
+    ms.color_mask = (False,) * 4; ms.use()
+    for d in f["draws"]: draw(d, -1.0)
+    ms.color_mask = (True,) * 4; ms.use(); ctx.depth_func = "<="
+    for d in f["draws"]: draw(d, -1.0)
+    ctx.depth_func = "<"; ms.color_mask = (False,) * 4; ms.use(); ms.clear(depth=1.0); ms.color_mask = (True,) * 4; ms.use()
+    mat(shade, "uView", f["view"]); ctx.disable(moderngl.DEPTH_TEST)
+    for x, z, w, dd, turn, s in f["shades"]:
+        a = math.radians(turn); shade["uBox"].value = (x, z, w, dd); shade["uTurn"].value = (math.cos(a), math.sin(a), s); shade_va.render(moderngl.TRIANGLE_STRIP)
+    ctx.enable(moderngl.DEPTH_TEST)
+    for d in f["draws"]: draw(d, 1.0)
+    for d in f["slot"]: draw(d, 1.0)
+    ctx.copy_framebuffer(fb, ms)
+    Image.frombytes("RGB", (W, H), fb.read(components=3)).transpose(Image.FLIP_TOP_BOTTOM).save(src/f"{name}.png")
