@@ -75,6 +75,8 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
     fun capy(on: Boolean) = act { painter.capyOn = on }
     /** A game became a favorite. */
     fun love() = act { painter.capy.love() }
+    /** She was held for a moment. */
+    var onCappy: () -> Unit = {}
     /** Where it was drawn last, on this view: middle x, middle y, half its height. */
     @Volatile private var capyAt: FloatArray? = null
 
@@ -108,7 +110,8 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
                     val throwBy = (-(speed?.xVelocity ?: 0f) / (height * 1.6f)).roundToInt().coerceIn(-12, 12)
                     if (throwBy != 0) move(throwBy)
                 } else if (capyAt?.let { abs(e.x - it[0]) < it[2] * .8f && abs(e.y - it[1]) < it[2] * 1.1f } == true) {
-                    act { painter.capy.poke() }
+                    // A tap pets her, a longer touch is a visit.
+                    if (e.eventTime - e.downTime > 420) { act { painter.capy.love() }; onCappy() } else act { painter.capy.poke() }
                 } else if (inLobby) {
                     val off = (e.x - width / 2f) / (height * .42f)
                     if (abs(off) < 1f) onEnter() else move(if (off > 0) 1 else -1)

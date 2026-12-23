@@ -109,6 +109,7 @@ class MainActivity : Activity() {
         shelf.onSystem = { i -> if (place == null && i >= 0) { front = i; label() } }
         shelf.onEnter = { press() }
         shelf.onPlay = ::play
+        shelf.onCappy = ::cappy
         shelf.capy(prefs.getBoolean("capy", true))
         RommHome.arrived = ::arrived
         // Android closed FITA behind a game: its time still counts.
@@ -326,6 +327,7 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_BUTTON_R2 -> letter(1)
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_MENU -> if (first) menu()
             KeyEvent.KEYCODE_BUTTON_THUMBL -> if (first) QuickPanel(this, second).show()
+            KeyEvent.KEYCODE_BUTTON_THUMBR -> if (first) cappy()
             KeyEvent.KEYCODE_BUTTON_SELECT -> if (first) system()?.let(::emulator)
             KeyEvent.KEYCODE_BUTTON_X -> if (first && stage == Shelf.Stage.BROWSING) games.getOrNull(index)?.let(::favorite)
             KeyEvent.KEYCODE_BUTTON_Y -> if (first && stage == Shelf.Stage.BROWSING) search()
@@ -377,6 +379,7 @@ class MainActivity : Activity() {
         if (game != null && saves.folders.isNotEmpty()) menu.row("Saves") { copies(game) }
         if (game != null) menu.row("Collections") { collections() }
         if (library.isNotEmpty()) menu.row("Search", "Y") { search() }.row("Play Time") { PlayWindow(this, library, plays).show() }
+        menu.row("Visit Cappy", "R3") { cappy() }
         if (RommHome.on(this)) menu.row("RomM Games", RommHome.busy.let { if (it == 0) null else "$it on the way" }) { rommGames() }
         menu.row("Get Apps") { AppsWindow(this).show() }
         menu.row("Quick Settings", "L3") { QuickPanel(this, second).show() }
@@ -590,6 +593,12 @@ class MainActivity : Activity() {
                     .onFailure { toast("Covers can't be reached. Is there internet?") }
             }
         }
+    }
+
+    /** Her own room. Not while a game is on its way in. */
+    private fun cappy() {
+        if (busy.visibility == View.VISIBLE || waiting != null || playing) return
+        PetWindow(this, plays.total()).show()
     }
 
     private fun search() {

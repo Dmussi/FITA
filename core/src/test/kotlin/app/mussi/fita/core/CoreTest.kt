@@ -466,4 +466,40 @@ wide screen and wraps early.
         assertEquals(listOf("https://romm.example.com"), RommNames.addresses("romm.example.com/login?x=1")); assertEquals(listOf("http://nas.lan"), RommNames.addresses("HTTP://nas.lan/"))
         for (t in listOf("http://romm.example.com", "ftp://nas.lan", "user@nas.lan", "a b", "")) assertEquals(t, emptyList<String>(), RommNames.addresses(t))
     }
+
+    // ---- Cappy ------------------------------------------------------------------
+
+    private val hour = 3_600_000L
+
+    @Test fun cappyIsNeverTheWorseForBeingLeftAlone() {
+        val p = Pet(at = 1000); p.pass(1000 + 1000 * hour)
+        for (n in Pet.Need.entries) assertTrue(n.name, p.of(n) >= Pet.COSY)
+        assertEquals(100f, p.of(Pet.Need.REST), .01f); assertEquals(null, p.refuses(Pet.Act.MELON)); assertEquals(0, Pet.Act.MELON.price)
+        // A clock set back changes nothing and heals itself.
+        val food = p.food; p.pass(5); assertEquals(food, p.food, 0f); assertEquals(5L, p.at)
+    }
+
+    @Test fun cappyGrowsByWhatSheNeeded() {
+        val p = Pet(food = 50f, joy = 100f, rest = 100f, clean = 100f)
+        assertEquals(1, p.level); p.give(Pet.Act.MELON); assertEquals(25 / 4f, p.love, .01f)
+        p.food = 96f; assertTrue(p.refuses(Pet.Act.MELON) != null); val love = p.love; p.give(Pet.Act.CUDDLE); assertEquals(love, p.love, .01f)
+        assertTrue(p.refuses(Pet.Act.SUN)!!.contains("5")); p.love = 400f; assertEquals(5, p.level); assertEquals(0f, p.toward, .01f); assertEquals(null, p.refuses(Pet.Act.SUN))
+        p.love = 24f; p.clean = 40f; assertTrue(p.give(Pet.Act.BATH)); assertEquals(2, p.level)
+        p.coins = 1; p.food = 50f; assertTrue(p.refuses(Pet.Act.DRINK)!!.contains("2 coins"))
+        p.rest = 5f; assertTrue(p.refuses(Pet.Act.BALL) != null); p.asleep = true; assertTrue(p.refuses(Pet.Act.CUDDLE) != null); p.doze(60f); assertFalse(p.asleep)
+    }
+
+    @Test fun coinsComeFromPlaying() {
+        val p = Pet(coins = 0); assertEquals(20, p.earn(100 * 3600)); assertEquals(0, p.earn(100 * 3600)); assertEquals(0, p.earn(100 * 3600 + 299)); assertEquals(1, p.earn(100 * 3600 + 300)); assertEquals(21, p.coins)
+        assertEquals(0, Pet(coins = 0).earn(0)); assertEquals(0, p.earn(10)); assertEquals(2, p.earn(610))
+        assertEquals(5, p.gift(9)); assertEquals(0, p.gift(9)); assertEquals(5, p.gift(10))
+        assertEquals(6, p.caught(99, 3).first); assertEquals(6, p.caught(99, 3).first); assertEquals(0, p.caught(99, 3).first); assertEquals(4, p.caught(20, 4).first)
+    }
+
+    @Test fun treatsAreCaughtByStandingUnderThem() {
+        // Someone who always runs to the lowest treat, and someone who sleeps.
+        fun play(good: Boolean): Catch { val c = Catch(kotlin.random.Random(7)); while (!c.over) { if (good) c.goal = c.falling.filter { it.y < Catch.MOUTH + .1f }.maxByOrNull { it.y }?.x; c.step(1 / 60f) }; return c }
+        val a = play(true).score; val b = play(false).score
+        assertTrue("$a and $b", a in 25..70 && b < a / 2)
+    }
 }
