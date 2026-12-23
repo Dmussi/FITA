@@ -73,6 +73,8 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
     fun returned() = act { painter.shelf.returned(); painter.capy.wave() }
     /** The capybara on the shelf: there, or not. */
     fun capy(on: Boolean) = act { painter.capyOn = on }
+    /** A game became a favorite. */
+    fun love() = act { painter.capy.love() }
     /** Where it was drawn last, on this view: middle x, middle y, half its height. */
     @Volatile private var capyAt: FloatArray? = null
 
@@ -153,6 +155,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         val capy = Capy()
         var capyOn = true
         private var capySheet = 0
+        private var lookedLate = 0L
         private var capyStage = Shelf.Stage.BROWSING
         var lobbyUp = true; private set
         private var consoles: List<Place> = emptyList()
@@ -258,6 +261,8 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             shelf.step(dt); lobby.step(dt); lobbyAway.step(min(dt, .05f)); shelfAway.step(min(dt, .05f))
             clock = (clock + min(dt, .05f)) % 3600f
             capy.step(dt)
+            // Once a minute is often enough to look at the clock.
+            if (now - lookedLate > 60_000_000_000L || lookedLate == 0L) { lookedLate = now; capy.late = java.time.LocalTime.now().hour.let { it >= 22 || it < 7 } }
             if (shelf.stage != capyStage) {
                 capyStage = shelf.stage
                 if (capyStage == Shelf.Stage.OPENING) capy.jump() else if (capyStage == Shelf.Stage.INSERTING) capy.cheer()
@@ -383,7 +388,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glColorMask(true, true, true, true); glDepthFunc(GL_LEQUAL)
             for (d in f.draws) part(d, 1f - f.dark)
             val him = if (capyOn) capy.draws(1f - f.dark) else emptyList()
-            him.lastOrNull()?.let { part(it, 1f, capySheet) }
+            him.getOrNull(1)?.let { part(it, 1f, capySheet) }
             glClear(GL_DEPTH_BUFFER_BIT)
             // The varnish over it lets a little of the reflection through.
             glDepthFunc(GL_LESS)

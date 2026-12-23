@@ -56,7 +56,12 @@ What D-Slot is made of, by `git blame` on 23 December 2026 (tests left out):
 4. **Collections, stats, achievements**, search and artwork download.
 5. **RomM and Syncthing saves**. The largest: D-Slot's RomM and save code is
    nearly all slot.'s, so it is written again.
-6. **Setup, themes, polish**, then 1.0 takes the place of today's FITA.
+6. **Cappy to look after**, Diego's idea of 23 December 2026: feed her, play
+   with her, let her sleep, watch her grow as you play. She is never lost or
+   ill for being left alone. Her sheets are in `art/capy` (`pack.png`,
+   `stickers.png`, `assets.png`). No other company's name, mushrooms or
+   question blocks.
+7. **Setup, themes, polish**, then 1.0 takes the place of today's FITA.
 
 | D-Slot feature | Source | For FITA |
 |---|---|---|

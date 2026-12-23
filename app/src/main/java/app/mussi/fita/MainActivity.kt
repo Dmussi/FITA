@@ -329,7 +329,7 @@ class MainActivity : Activity() {
         menu.row("ROM Folder", name(roms())) { pick(ROMS) }
         menu.row("Artwork Folder", name(media())) { pick(MEDIA) }
         val capy = prefs.getBoolean("capy", true)
-        menu.row("Capybara on the Shelf", if (capy) "On" else "Off") { prefs.edit().putBoolean("capy", !capy).apply(); shelf.capy(!capy); settings(3) }
+        menu.row("Cappy on the Shelf", if (capy) "On" else "Off") { prefs.edit().putBoolean("capy", !capy).apply(); shelf.capy(!capy); settings(3) }
         if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings(4) }
         menu.row("Check for a New FITA", packageManager.getPackageInfo(packageName, 0).versionName?.substringAfter("-")) {
             toast("Looking…")
@@ -344,7 +344,7 @@ class MainActivity : Activity() {
         SearchWindow(this, library) { g -> remember(); places.firstOrNull { it.system === g.system }?.let { enter(it, g) } }.show()
     }
 
-    private fun favorite(game: Game) { collections.flip(Collections.FAVORITES, game); label() }
+    private fun favorite(game: Game) { if (collections.flip(Collections.FAVORITES, game)) shelf.love(); label() }
 
     /** Which collections the game in front is in. In the lobby: which there are. */
     private fun collections(at: Int = 0) {
@@ -380,7 +380,7 @@ class MainActivity : Activity() {
     }
 
     private fun credits() {
-        GlassMenu(this, "Credits", "FITA is made by Diego Mussi, with ChatGPT and Claude.\n\n" +
+        GlassMenu(this, "Credits", "FITA and Cappy the capybara are made by Diego Mussi, with ChatGPT and Claude.\n\n" +
             "Cartridge art for Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, PC Engine, Lynx, " +
             "Neo Geo Pocket and WonderSwan: slot. for Android by Baggio94, a port of slot. by Brandon Kowalski, with artwork by Markus. GPL-3.0.\n\n" +
             "Get Apps lists the Obtainium Emulation Pack by RJNY and others, public domain. Each app belongs to its makers.\n\nSome console photos: Evan Amos, public domain.\n\nConsole names and designs belong to their makers. FITA isn't connected with them.", R.drawable.capy_wink)

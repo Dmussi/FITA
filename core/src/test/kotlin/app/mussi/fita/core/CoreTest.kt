@@ -274,11 +274,12 @@ class CoreTest {
         }
     }
 
-    @Test fun theCapybaraSitsDownAndLetsTheScreenRest() {
+    @Test fun theCapybaraRestsAndLetsTheScreenRest() {
         val c = Capy(kotlin.random.Random(3)); c.fit(16 / 9f)
         assertTrue(c.busy)
         c.run(45f)
-        assertEquals(Capy.Doing.SITTING, c.doing); assertFalse(c.busy)
+        assertTrue(c.doing == Capy.Doing.PLAYING || c.doing == Capy.Doing.SLEEPING); assertFalse(c.busy)
+        c.stir(); c.late = true; c.run(45f); assertEquals(Capy.Doing.SLEEPING, c.doing)
         c.stir(); assertEquals(Capy.Doing.STANDING, c.doing); assertTrue(c.busy)
         c.jump(); assertEquals(Capy.Doing.JUMPING, c.doing); c.run(1f); assertEquals(Capy.Doing.STANDING, c.doing)
     }

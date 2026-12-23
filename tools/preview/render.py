@@ -87,7 +87,7 @@ for name in names:
         meshes[d["mesh"]].render()
     # The reflection: its depth first, so nothing shows through a shut box.
     ms.color_mask = (False,) * 4; ms.use()
-    mirrored = [d for d in f["draws"] if d["surface"] != 7 or d["game"] == -2 and d is f["draws"][-1]]
+    mirrored = [d for d in f["draws"] if d["surface"] != 7 or d["game"] == -2 and d["alpha"] == 1 and d["at"][5] != 0]
     for d in mirrored: draw(d, -1.0)
     ms.color_mask = (True,) * 4; ms.use(); ctx.depth_func = "<="
     for d in mirrored: draw(d, -1.0)

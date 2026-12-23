@@ -28,6 +28,14 @@ STRIPS = [
 # From the row of poses: thumbs up, showing a cartridge, waving, playing. The
 # one that runs is left out: the run has frames of its own.
 POSES = (0, 1, 2, 4)
+# The row after: single figures from the bigger sheets. Where each one is, and
+# its size against the sheet's, so that every head is as big as the standing one's.
+SINGLES = [  # playing, asleep, in love, hurray, thumbs up, hugging a cartridge
+    ("stickers", (15, 285, 345, 618), .67), ("stickers", (1240, 1520, 155, 326), .74), ("stickers", (815, 1002, 90, 338), .71),
+    ("stickers", (552, 800, 38, 322), .62), ("assets", (672, 836, 250, 500), .84), ("assets", (1305, 1496, 258, 500), .84),
+    # What floats over her: a heart, and sleep.
+    ("stickers", (1286, 1354, 644, 712), 1.0), ("assets", (492, 570, 518, 574), 1.1),
+]
 FACES = ["neutral", "happy", "wink", "excited", "surprised", "thinking", "laughing", "sleeping"]
 USED = {"happy", "wink", "excited", "thinking"}  # the others are here when the app wants them
 
@@ -58,7 +66,7 @@ def shrink(cut, k):
     return Image.fromarray(np.dstack([out[..., :3], alpha]).clip(0, 255).astype("u1"))
 
 def sheet(a):
-    out = Image.new("RGBA", (CELL * 8, CELL * len(STRIPS)))
+    out = Image.new("RGBA", (CELL * 8, CELL * (len(STRIPS) + 1)))
     for row, (name, area, ground, tall) in enumerate(STRIPS):
         found = figures(a, area, 2000 if name != "pose" else 15000)
         if name == "pose": found = [found[i] for i in POSES]
@@ -67,9 +75,23 @@ def sheet(a):
         for col, (low, cut) in enumerate(found):
             im = shrink(cut, k)
             solid = np.array(im)[..., 3] > 128
-            middle = round((np.nonzero(solid)[1]).mean())
+            # In step by the head: legs and arms swing, the head doesn't.
+            head = solid[:round(im.height * .45)] if name != "pose" else solid
+            middle = round((np.nonzero(head)[1]).mean())
+            if name == "walk": middle -= 10
             y = FEET - im.height + 2 - (0 if ground is None else round((ground - low) * k))
             out.paste(im, (col * CELL + CELL // 2 - middle, row * CELL + y))
+    for col, (name, area, k) in enumerate(SINGLES):
+        x0, x1, y0, y1 = area
+        part = np.array(Image.open(ART / f"{name}.png").convert("RGBA"))[y0:y1, x0:x1]
+        lab, n = nd.label(part[..., 3] > 90); size = nd.sum(np.ones_like(lab), lab, range(1, n + 1))
+        # The figure alone; the letters of her sleep are several pieces.
+        mine = lab > 0 if col == 7 else nd.binary_fill_holes(lab == 1 + int(np.argmax(size)))
+        part = part.copy(); part[~nd.binary_dilation(mine, iterations=1)] = 0
+        ys, xs = np.nonzero(mine); im = shrink(part[ys.min():ys.max() + 1, xs.min():xs.max() + 1], k)
+        print("single", col, im.size)
+        y = FEET - im.height + 2 if col < 6 else (CELL - im.height) // 2
+        out.paste(im, (col * CELL + (CELL - im.width) // 2, len(STRIPS) * CELL + max(2, y)))
     # The last cell: the soft shadow under its feet.
     y, x = np.mgrid[0:CELL, 0:CELL].astype("f4")
     d = np.hypot((x - CELL / 2) / (CELL * .36), (y - CELL / 2) / (CELL * .36))
