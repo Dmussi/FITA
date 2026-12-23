@@ -581,6 +581,7 @@ class MainActivity : Activity() {
         val now = Emulators.chosen(this, system.id)?.id
         val menu = GlassMenu(this, system.name, "What plays every ${system.name} game.", R.drawable.capy_thinking)
         for (c in all) menu.row(c.name, if (c.id == now) "Current" else null) { Emulators.choose(this, system.id, c.id) }
+        menu.row("Get More", "Opens Get Apps") { AppsWindow(this, AppsWindow.EMULATORS).show() }
         menu.open(all.indexOfFirst { it.id == now })
     }
 
