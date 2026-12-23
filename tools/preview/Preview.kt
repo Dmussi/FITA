@@ -17,7 +17,7 @@ fun main(args: Array<String>) {
     for ((name, list, index, presses, aspect) in shots) {
         val systems = list.split(',').map { Systems[it]!! }
         val boxes = systems.map { Models.box(it) }
-        val shelf = Shelf({ boxes[it] }, { Models.media(systems[it]) })
+        val shelf = Shelf({ boxes[it] }, { systems[it] })
         shelf.show(systems.size, index.toInt())
         // "a1.0a.6" presses A, waits a second, presses A, waits .6.
         Regex("([a-z]?)([0-9.]+)").findAll(presses).forEach { m ->
@@ -41,13 +41,13 @@ fun main(args: Array<String>) {
                 "jump" -> { run(4f); jump(); run(.42f) }; "alone" -> run(45f); "kick" -> { run(4f); while (doing != Capy.Doing.KICKING) poke(); run(.25f) }; "love" -> { run(4f); love(); run(.75f) }; "play" -> { run(4f); while (doing != Capy.Doing.PLAYING) { stir(); run(30f) } }; "sleep" -> { late = true; run(45f) }; "hurray" -> { run(4f); while (doing != Capy.Doing.HURRAY) poke(); run(.25f) }; else -> run(4.5f)
             }
         }.draws()
-        val f = Frame(seen.view, seen.project, seen.eye, seen.draws + consoles + capy, shadesHere, seen.board, seen.slot, seen.dark)
+        val f = Frame(seen.view, seen.project, seen.eye, seen.draws + consoles + capy, shadesHere, seen.board, seen.dark)
         fun draw(d: Draw): String {
             val id = meshes.getOrPut(d.part.mesh) { meshes.size }
             return """{"mesh":$id,"at":${nums(d.at.m)},"game":${d.game},"alpha":${d.alpha},"light":${d.light},"surface":${d.part.surface.id},"colour":${d.part.colour},"picture":"${d.part.picture}"}"""
         }
         File(out, "$name.json").writeText("""{"aspect":$aspect,"view":${nums((f.project * f.view).m)},"eye":${nums(f.eye)},"dark":${f.dark},"games":[${systems.joinToString(",") { "\"${it.id}\"" }}],"front":${shelf.index},"blur":${if (lobby) 0 else 1},
-"draws":[${f.draws.joinToString(",\n", transform = ::draw)}],"board":${draw(f.board)},"edge":${Models.EDGE},"slot":[${f.slot.joinToString(",\n", transform = ::draw)}],
+"draws":[${f.draws.joinToString(",\n", transform = ::draw)}],"board":${draw(f.board)},"edge":${Models.EDGE},
 "shades":[${f.shades.joinToString(",") { "[${it.x},${it.z},${it.w},${it.d},${it.turn},${it.strength}]" }}]}""")
     }
     File(out, "meshes.json").writeText(meshes.keys.joinToString(",\n", "[", "]") { """{"v":${nums(it.corners)},"i":${it.order.joinToString(",", "[", "]")}}""" })

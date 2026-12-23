@@ -105,6 +105,5 @@ for name in names:
     for d in f["draws"]:
         (ctx.disable if d["surface"] == 7 and d["game"] != -2 else ctx.enable)(moderngl.DEPTH_TEST); draw(d, 1.0)
     ctx.enable(moderngl.DEPTH_TEST)
-    for d in f["slot"]: draw(d, 1.0)
     ctx.copy_framebuffer(fb, ms)
     Image.frombytes("RGB", (W, H), fb.read(components=3)).transpose(Image.FLIP_TOP_BOTTOM).save(src/f"{name}.png")

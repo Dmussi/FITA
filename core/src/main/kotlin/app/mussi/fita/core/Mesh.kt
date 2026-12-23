@@ -130,6 +130,19 @@ class Shaper {
         return this
     }
 
+    /** A wall with a hole whose outer upper edge is softened: a case's top with an opening in it. */
+    fun tray(outer: List<P>, inner: List<P>, back: Float, front: Float, bevel: Float): Shaper {
+        require(outer.size == inner.size)
+        val top = Outline.inset(outer, bevel)
+        wall(outer, outer, back, front - bevel, 0f, 0f)
+        wall(outer, top, front - bevel, front, .7f, .7f)
+        wall(inner, inner, back, front, 0f, 0f, inside = true)
+        val first = corners.size / 8
+        for (i in outer.indices) for (p in listOf(top[i], inner[i])) corner(p.x, p.y, front, 0f, 0f, 1f, p.x, p.y)
+        for (i in outer.indices) { val a = first + 2 * i; val c = first + 2 * ((i + 1) % outer.size); face(a, c, c + 1); face(a, c + 1, a + 1) }
+        return this
+    }
+
     private fun wall(low: List<P>, high: List<P>, z0: Float, z1: Float, tilt0: Float, tilt1: Float, inside: Boolean = false) {
         val n = low.size
         val edges = List(n) { Outline.normal(low[it], low[(it + 1) % n]) }

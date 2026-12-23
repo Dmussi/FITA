@@ -157,7 +157,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         private var games: List<Game> = emptyList()
         private val shapes = ConcurrentHashMap<Int, Float>()
         private val boxes = ConcurrentHashMap<String, BoxModel>()
-        val shelf = Shelf(::box) { Models.media(games[it].system) }
+        val shelf = Shelf(::box) { games[it].system }
         val lobby = Lobby()
         val capy = Capy()
         var capyOn = true
@@ -433,7 +433,6 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glUseProgram(solid.id)
             glUniform1f(solid["uMirror"], 1f)
             for (d in f.draws) part(d, 1f - f.dark)
-            for (d in f.slot) part(d, 1f - f.dark)
             glDisable(GL_DEPTH_TEST)
             for (d in front) photo(d)
             // In front of the consoles, behind a box that has come forward.

@@ -8,7 +8,7 @@ class CoreTest {
     private fun shelf(vararg ids: String, index: Int = 0): Shelf {
         val systems = ids.map { Systems[it]!! }
         val boxes = systems.map { Models.box(it) }
-        return Shelf({ boxes[it] }, { Models.media(systems[it]) }).apply { show(ids.size, index) }
+        return Shelf({ boxes[it] }, { systems[it] }).apply { show(ids.size, index) }
     }
     private fun Shelf.run(seconds: Float) = repeat((seconds * 60).roundToInt()) { step(1 / 60f) }
 

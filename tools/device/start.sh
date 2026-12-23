@@ -36,7 +36,9 @@ adb push start/library /data/local/tmp/ > /dev/null; adb shell chmod -R a+rX /da
 adb shell run-as $P sh -c "'mkdir -p files/made && cp /data/local/tmp/library/*.jpg files/made/ && cp /data/local/tmp/library/library.json files/library.json && cp /data/local/tmp/library/plays.json files/plays.json && cp /data/local/tmp/library/collections.json files/collections.json'"
 adb shell am start -W -n $A; up 10-consoles 9
 key 22; up 11-next-console; key 96; up 12-shelf 5; key 22; key 22; up 13-game
-key 96; up 14-open 5; key 97; up 15-back 4; key 103; up 16-next-system 4; key 96; up 17-open 5; key 97 4; key 97; up 18-consoles 4
+key 96; up 14-open 5; key 97; up 15-back 4; key 103; up 16-next-system 4; key 96; up 17-open 5
+# In it goes. No emulator is here, so FITA says so.
+key 96 0; up 17-going-in 1; up 17-no-emulator 7; key 97 2; key 97 4; key 97; up 18-consoles 4
 for s in menu settings quick apps search time; do show $s; up "20-$s" 4; key 97 2; done
 show looks; up 30-look; for n in 1 2 3 4 5; do key 22; up "31-room-$n" 1; done; key 22; key 97; up 32-after
 show cappy; up 40-cappy 3; sleep 3; key 96; up 41-food 1; key 96; up 42-melon 1; sleep 5; key 97; key 22; key 96; key 96; up 43-catching 5; key 97; up 44-caught; key 97; key 97; up 45-shelf
