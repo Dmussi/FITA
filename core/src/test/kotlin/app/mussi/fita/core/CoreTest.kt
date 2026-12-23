@@ -289,4 +289,52 @@ class CoreTest {
             assertEquals(i % Capy.COLUMNS, (v[k + 6] * Capy.COLUMNS).toInt()); assertEquals(i / Capy.COLUMNS, (v[k + 7] * Capy.ROWS).toInt())
         } }
     }
+
+    // ---- Guides ----------------------------------------------------------
+
+    private val faq = """
+CAPY QUEST WALKTHROUGH
+======================
+
+This guide was written for a
+wide screen and wraps early.
+
+=================================================
+1. THE RIVER                              [RIV01]
+=================================================
+
+  Item        Price
+  Melon       300
+
+- First thing
+- Second thing
+""".trimIndent()
+
+    @Test fun aTextGuideFlowsAndKeepsItsTables() {
+        val p = Guides.plain(faq)
+        assertEquals(listOf("CAPY QUEST WALKTHROUGH", "1. THE RIVER"), p.headings.map { it.title })
+        assertTrue("<p>This guide was written for a wide screen and wraps early.</p>" in p.body)
+        assertTrue("<pre>  Item        Price\n  Melon       300</pre>" in p.body)
+        assertTrue("First thing<br>- Second thing" in p.body)
+        assertTrue("&lt;b&gt;" in Guides.plain("<b>x</b>").body)
+    }
+
+    @Test fun aWebGuideKeepsItsHeadingsAndRunsNothing() {
+        val p = Guides.web("<h2 class=x>Start &amp; <b>go</b></h2><img src=x onerror=alert(1)><script>alert(2)</script><h3 id=own>Next</h3>")
+        assertEquals(listOf("Start & go", "Next"), p.headings.map { it.title })
+        val page = Guides.document(p)
+        assertTrue(page.indexOf("Content-Security-Policy") < page.indexOf("<main>"))
+        assertTrue(Guides.ALLOWED.startsWith("default-src 'none'")); assertFalse("script" in Guides.ALLOWED)
+    }
+
+    @Test fun guideAddressesAreTold() {
+        val game = "https://gamefaqs.gamespot.com/gba/123456-capy-quest"
+        assertEquals(GuideSites.Place.GAME, GuideSites.place(game)); assertEquals(GuideSites.Place.GAME, GuideSites.place("$game?x=1"))
+        assertEquals(GuideSites.Place.LIST, GuideSites.place("$game/faqs")); assertEquals("$game/faqs", GuideSites.listOf("$game/"))
+        assertEquals(GuideSites.Place.GUIDE, GuideSites.place("$game/faqs/9876/part-2"))
+        assertEquals(GuideSites.Place.ELSEWHERE, GuideSites.place("$game/reviews")); assertEquals(GuideSites.Place.ELSEWHERE, GuideSites.place("https://evil.example/gamefaqs.gamespot.com/gba/1-x/faqs/1"))
+        assertTrue(GuideSites.sameGuide("$game/faqs/9876", "$game/faqs/9876/part-2")); assertFalse(GuideSites.sameGuide("$game/faqs/9876", "$game/faqs/5"))
+        assertFalse(GuideSites.sameGuide("$game/faqs/9876", "https://other.example/gba/123456-capy-quest/faqs/9876"))
+        assertFalse(GuideSites.isWeb("javascript:alert(1)")); assertFalse(GuideSites.isWeb("file:///x")); assertFalse(GuideSites.isWeb("http://a.b/"))
+    }
 }

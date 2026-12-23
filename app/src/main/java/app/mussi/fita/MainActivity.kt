@@ -185,12 +185,14 @@ class MainActivity : Activity() {
     private fun play(i: Int) {
         val game = games.getOrNull(i) ?: return shelf.returned()
         remember()
+        // These emulators draw on both screens.
+        val both = game.system.id in setOf("nds", "3ds")
+        if (!both) second.beside()
         val problem = Emulators.play(this, game)
         if (problem == null) {
             playing = true
-            // These emulators draw on both screens: theirs now.
-            if (game.system.id in setOf("nds", "3ds")) second.close()
-        } else { shelf.returned(); toast(problem) }
+            if (both) second.close()
+        } else { second.alone(); second.start(); shelf.returned(); toast(problem) }
     }
 
     override fun onResume() {
@@ -229,7 +231,7 @@ class MainActivity : Activity() {
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
         val first = e.repeatCount == 0
         // The emulator never came up: any button takes the shelf back.
-        if (stage == Shelf.Stage.INSIDE) { if (first) { playing = false; shelf.returned() }; return true }
+        if (stage == Shelf.Stage.INSIDE) { if (first) { playing = false; second.start(); shelf.returned() }; return true }
         when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT -> shelf.move(-1)
             KeyEvent.KEYCODE_DPAD_RIGHT -> shelf.move(1)
@@ -281,6 +283,9 @@ class MainActivity : Activity() {
         if (busy.visibility == View.VISIBLE) return
         val at = system ?: systems.getOrNull(front)
         val menu = GlassMenu(this, "FITA")
+        games.getOrNull(index)?.let { g -> menu.row("Guide", if (GuideShelf(this, g).any()) "Kept" else "Find One") {
+            if (!second.on || second.other() == null || !SecondView.guide()) GuideDialog(this, g).show()
+        } }
         if (at != null) menu.row("Emulator for ${at.name}", Emulators.chosen(this, at.id)?.name ?: "None") { emulator(at) }
         if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on }
         menu.row("Scan for Games") { if (roms() == null) pick(ROMS) else scan() }

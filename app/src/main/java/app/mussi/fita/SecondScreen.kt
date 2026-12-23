@@ -61,8 +61,43 @@ class SecondScreen(private val main: Activity) : DisplayManager.DisplayListener 
 
     fun start() {
         if (!watching) { watching = true; displays.registerDisplayListener(this, handler) }
+        alone()
         SecondActivity.keys = { main.dispatchKeyEvent(it) }
         open()
+    }
+
+    /**
+     * A game is about to start on the main screen. FITA's own activity takes
+     * the second one: Android may freeze an app whose activities are all
+     * hidden, and then the guide would stop answering. Call it before the
+     * emulator starts, so the emulator is the last to be given the buttons.
+     */
+    fun beside() {
+        val display = other()
+        if (!on || display == null) return
+        SecondActivity.beside = true
+        SecondView.note()
+        SecondActivity.keys = null
+        SecondActivity.up?.let { it.hands(); return }
+        runCatching {
+            main.startActivity(Intent(main, SecondActivity::class.java).putExtra("main", mine())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+                ActivityOptions.makeBasic().setLaunchDisplayId(display.displayId).toBundle())
+        }.onSuccess { shown?.let { w -> handler.postDelayed({ if (SecondActivity.beside) { runCatching { w.dismiss() }; if (shown === w) shown = null } }, 450) } }
+    }
+
+    /** Back at the shelf, or the emulator never started. */
+    fun alone() {
+        if (!SecondActivity.beside) return
+        SecondActivity.beside = false
+        val up = SecondActivity.up
+        if (other()?.let { it.flags and Display.FLAG_PRESENTATION != 0 } == true) {
+            up?.finishAndRemoveTask()
+            SecondActivity.up = null
+            // The buttons go where Android last put a task: the shelf again.
+            main.getSystemService(ActivityManager::class.java).appTasks
+                .firstOrNull { it.taskInfo?.baseIntent?.component?.className == main.javaClass.name }?.moveToFront()
+        } else up?.hands()
     }
 
     fun stop() {
@@ -72,6 +107,7 @@ class SecondScreen(private val main: Activity) : DisplayManager.DisplayListener 
 
     fun open() {
         val display = other() ?: return
+        if (SecondActivity.beside) return
         if (!on || main.isFinishing || shown?.isShowing == true && shown?.display?.displayId == display.displayId) return
         if (SecondActivity.up?.display() == display.displayId) return
         // A presentation is a window of the shelf's own activity: the buttons
@@ -143,12 +179,20 @@ class SecondActivity : Activity() {
         // Android may put it on the main screen when the other is gone.
         if (display() == intent.getIntExtra("main", -1)) { finish(); return }
         up = this
+        hands()
+    }
+
+    /** Beside a game it is touch only: the buttons are the game's. */
+    fun hands() {
+        val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        if (beside) window.addFlags(f) else window.clearFlags(f)
     }
 
     override fun onDestroy() { if (up === this) up = null; super.onDestroy() }
 
     companion object {
         internal var up: SecondActivity? = null
+        internal var beside = false
         internal var keys: ((KeyEvent) -> Boolean)? = null
     }
 }
@@ -157,7 +201,7 @@ class SecondActivity : Activity() {
 class SecondView(context: Context) : FrameLayout(context) {
     private enum class Page(val title: String, vararg val art: String) {
         BOX("Box", "covers"), SCREEN("Screenshot", "screenshots"), TITLE("Title screen", "titlescreens"), BACK("Back of the box", "backcovers"),
-        MEDIA("Cartridge or disc", "physicalmedia"), LOGO("Logo", "marquees"), ART("Fan art", "fanart"), ABOUT("About"),
+        MEDIA("Cartridge or disc", "physicalmedia"), LOGO("Logo", "marquees"), ART("Fan art", "fanart"), ABOUT("About"), GUIDE("Guide"),
     }
 
     private lateinit var picture: ImageView
@@ -166,6 +210,11 @@ class SecondView(context: Context) : FrameLayout(context) {
     private lateinit var title: TextView
     private lateinit var line: TextView
     private lateinit var dots: TextView
+    /** The guide page: what a tap does. */
+    private lateinit var card: LinearLayout
+    private lateinit var cardSays: TextView
+    private lateinit var cardDoes: TextView
+    private var guide: GuideView? = null
     private var loader = Executors.newSingleThreadExecutor()
     private val prefs = context.getSharedPreferences("fita", Context.MODE_PRIVATE)
     @Volatile private var token = 0
@@ -189,7 +238,14 @@ class SecondView(context: Context) : FrameLayout(context) {
         title = Glass.text(context, 21f, bold = true).apply { gravity = Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
         line = Glass.text(context, 14f, Glass.MUTED).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0); maxLines = 2 }
         dots = Glass.text(context, 13f, Glass.MINT).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) }
-        val stage = FrameLayout(context).apply { addView(picture, FrameLayout.LayoutParams(-1, -1)); addView(scroll, FrameLayout.LayoutParams(-1, -1)) }
+        cardSays = Glass.text(context, 16f, Glass.MUTED).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.2f); setPadding(dp(20), dp(14), dp(20), dp(18)) }
+        cardDoes = Glass.text(context, 17f, bold = true).apply { gravity = Gravity.CENTER; background = Glass.pill(context, true); setPadding(dp(26), dp(14), dp(26), dp(14)) }
+        card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; visibility = View.GONE
+            addView(ImageView(context).apply { setImageResource(R.drawable.capy_thinking) }, LinearLayout.LayoutParams(dp(120), dp(120)))
+            addView(cardSays); addView(cardDoes, LinearLayout.LayoutParams(-2, -2))
+        }
+        val stage = FrameLayout(context).apply { addView(picture, FrameLayout.LayoutParams(-1, -1)); addView(scroll, FrameLayout.LayoutParams(-1, -1)); addView(card, FrameLayout.LayoutParams(-1, -1)) }
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = Glass.panel(context, 26).apply { alpha = 175 }
@@ -206,14 +262,18 @@ class SecondView(context: Context) : FrameLayout(context) {
     private val swipes by lazy {
         GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
-            override fun onSingleTapUp(e: MotionEvent): Boolean { turn(1); return true }
+            // On the guide's page the page itself is the button.
+            override fun onSingleTapUp(e: MotionEvent): Boolean { if (card.isShown && e.y < title.top) open() else turn(1); return true }
             override fun onFling(a: MotionEvent?, b: MotionEvent, vx: Float, vy: Float): Boolean {
                 if (abs(vx) > abs(vy) * 1.3f) turn(if (vx < 0) 1 else -1)
                 return true
             }
         })
     }
-    override fun dispatchTouchEvent(e: MotionEvent): Boolean { swipes.onTouchEvent(e); super.dispatchTouchEvent(e); return true }
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (guide != null) return super.dispatchTouchEvent(e)
+        swipes.onTouchEvent(e); super.dispatchTouchEvent(e); return true
+    }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -222,9 +282,20 @@ class SecondView(context: Context) : FrameLayout(context) {
         render()
     }
 
+    /** The guide of the game shown, over everything here. */
+    private fun open() {
+        val game = (showing as? Showing.OneGame)?.game ?: return
+        if (guide?.game?.id == game.id) return
+        shut()
+        reading = game.id
+        guide = GuideView(context, game) { reading = null; shut(); render() }.also { addView(it, LayoutParams(-1, -1)) }
+    }
+
+    private fun shut() { guide?.let { removeView(it); it.end() }; guide = null }
+
     override fun onDetachedFromWindow() { if (up === this) up = null; token++; loader.shutdownNow(); super.onDetachedFromWindow() }
 
-    private fun pages(game: Game) = Page.entries.filter { p -> p == Page.BOX || p.art.any { it in game.art } || p == Page.ABOUT && (game.about.isNotBlank() || game.facts.isNotBlank()) }
+    private fun pages(game: Game) = Page.entries.filter { p -> p == Page.BOX || p == Page.GUIDE || p.art.any { it in game.art } || p == Page.ABOUT && (game.about.isNotBlank() || game.facts.isNotBlank()) }
 
     private fun turn(by: Int) {
         val game = (showing as? Showing.OneGame)?.game ?: return
@@ -237,6 +308,10 @@ class SecondView(context: Context) : FrameLayout(context) {
 
     private fun render() {
         val mine = ++token
+        // Another game is in front: its guide isn't this one.
+        val open = reading != null && reading == (showing as? Showing.OneGame)?.game?.id
+        if (!open) { reading = null; shut() }
+        card.visibility = View.GONE
         when (val now = showing) {
             is Showing.Console -> {
                 title.text = now.system.name
@@ -255,10 +330,16 @@ class SecondView(context: Context) : FrameLayout(context) {
                 if (at == Page.ABOUT) {
                     picture.visibility = View.GONE; scroll.visibility = View.VISIBLE; scroll.scrollTo(0, 0)
                     about.text = listOf(g.facts, g.about).filter { it.isNotBlank() }.joinToString("\n\n")
+                } else if (at == Page.GUIDE) {
+                    picture.visibility = View.GONE; scroll.visibility = View.GONE; card.visibility = View.VISIBLE
+                    val has = GuideShelf(context, g).any()
+                    cardSays.text = if (has) "Your guide is here, where you left it. It works without internet." else "Stuck? Find a walkthrough and keep it here while you play."
+                    cardDoes.text = if (has) "Read the Guide" else "Find a Guide"
                 } else put(mine) { at.art.firstNotNullOfOrNull { Art.load(context, g.art[it], 900) } ?: Consoles.picture(context, g.system) }
             }
             Showing.Nothing -> { title.text = "FITA"; line.text = ""; dots.text = ""; picture.setImageResource(R.drawable.capybara); picture.visibility = View.VISIBLE; scroll.visibility = View.GONE }
         }
+        if (open) open()
     }
 
     /** Loads off the main thread; quick browsing skips what was passed. */
@@ -275,6 +356,11 @@ class SecondView(context: Context) : FrameLayout(context) {
 
     companion object {
         private var up: SecondView? = null
+        /** The game whose guide is open: it stays open as its game starts. */
+        private var reading: String? = null
+        /** Opens the guide of the game shown. False with no second screen up. */
+        fun note() { up?.guide?.note() }
+        fun guide(): Boolean { up?.open() ?: return false; return true }
         var showing: Showing = Showing.Nothing
             set(value) { field = value; up?.render() }
     }
