@@ -173,7 +173,7 @@ class MainActivity : Activity() {
         titleText.visibility = if (open) View.GONE else View.VISIBLE
         hints.background = if (open) Glass.panel(this, 16) else null
         hints.setTextColor(if (open) Glass.INK else Glass.MUTED)
-        SecondActivity.showing = if (g != null) Showing.OneGame(g)
+        SecondView.showing = if (g != null) Showing.OneGame(g)
             else console?.let { c -> Showing.Console(c, library.count { it.system === c }) } ?: Showing.Nothing
         val away = stage == Shelf.Stage.INSERTING || stage == Shelf.Stage.INSIDE
         foot.animate().alpha(if (away) 0f else 1f).setDuration(180).start()
@@ -212,7 +212,7 @@ class MainActivity : Activity() {
         super.onStop()
     }
 
-    override fun onDestroy() { worker.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() { second.stop(); second.close(); worker.shutdownNow(); super.onDestroy() }
 
     override fun onWindowFocusChanged(has: Boolean) {
         super.onWindowFocusChanged(has)

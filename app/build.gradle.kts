@@ -14,6 +14,10 @@ android {
         versionName = "1.0.0"
         resValue("string", "app_name", "FITA")
     }
+    // The previews' one key (android.yml). Named here because Android's build
+    // looks for its debug key in another folder on GitHub's machines, and made
+    // a new one each time: every preview had to be installed from scratch.
+    System.getenv("FITA_PREVIEW_KEY")?.let { signingConfigs.getByName("debug").storeFile = file(it) }
     buildTypes.getByName("debug") {
         // The preview is an app of its own: it sits beside today's FITA.
         applicationIdSuffix = ".next"

@@ -3,6 +3,7 @@ package app.mussi.fita
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.ActivityOptions
+import android.app.Presentation
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -55,6 +56,9 @@ class SecondScreen(private val main: Activity) : DisplayManager.DisplayListener 
         it.displayId != mine() && it.isValid && it.state != Display.STATE_OFF && it.flags and Display.FLAG_PRIVATE == 0
     }
 
+    /** Up on a screen made for presentations: a window of FITA's own. */
+    private var shown: SecondWindow? = null
+
     fun start() {
         if (!watching) { watching = true; displays.registerDisplayListener(this, handler) }
         SecondActivity.keys = { main.dispatchKeyEvent(it) }
@@ -68,7 +72,15 @@ class SecondScreen(private val main: Activity) : DisplayManager.DisplayListener 
 
     fun open() {
         val display = other() ?: return
-        if (!on || SecondActivity.up?.display() == display.displayId) return
+        if (!on || main.isFinishing || shown?.isShowing == true && shown?.display?.displayId == display.displayId) return
+        if (SecondActivity.up?.display() == display.displayId) return
+        // A presentation is a window of the shelf's own activity: the buttons
+        // stay with the shelf. An activity over there would take them.
+        if (display.flags and Display.FLAG_PRESENTATION != 0) {
+            shown?.let { runCatching { it.dismiss() } }
+            shown = runCatching { SecondWindow(main, display).apply { show() } }.getOrNull()
+            if (shown != null) return
+        }
         // Android says a new screen changed many times over: one try is enough.
         val now = android.os.SystemClock.uptimeMillis()
         if (now - tried < 2500) return
@@ -81,6 +93,8 @@ class SecondScreen(private val main: Activity) : DisplayManager.DisplayListener 
     }
 
     fun close() {
+        shown?.let { runCatching { it.dismiss() } }
+        shown = null
         SecondActivity.up?.finishAndRemoveTask()
         main.getSystemService(ActivityManager::class.java).appTasks
             .filter { it.taskInfo?.baseIntent?.component?.className == SecondActivity::class.java.name }.forEach { it.finishAndRemoveTask() }
@@ -91,8 +105,56 @@ class SecondScreen(private val main: Activity) : DisplayManager.DisplayListener 
     override fun onDisplayRemoved(id: Int) {}
 }
 
-/** The second screen itself. Touch only: the buttons stay with the shelf. */
+/** The second screen as a window of FITA's. Touch only: it never takes the buttons. */
+private class SecondWindow(main: Activity, display: Display) :
+    Presentation(main, display, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen) {
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        window?.apply {
+            addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            setBackgroundDrawable(ColorDrawable(Color.rgb(14, 16, 24)))
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+        }
+        setCancelable(false)
+        setContentView(SecondView(context))
+    }
+}
+
+/**
+ * The second screen on a handheld whose other screen takes no presentations.
+ * Android gives this activity the buttons when it opens, so it has to be able
+ * to take them: it passes each one to the shelf. One that refused them would
+ * leave Android waiting, and FITA would be said to have stopped responding.
+ */
 class SecondActivity : Activity() {
+    fun display(): Int = @Suppress("DEPRECATION") windowManager.defaultDisplay.displayId
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.setBackgroundDrawable(ColorDrawable(Color.rgb(14, 16, 24)))
+        setContentView(SecondView(this).apply { isFocusableInTouchMode = true; requestFocus() })
+    }
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean = keys?.invoke(e) ?: super.dispatchKeyEvent(e)
+
+    override fun onStart() {
+        super.onStart()
+        // Android may put it on the main screen when the other is gone.
+        if (display() == intent.getIntExtra("main", -1)) { finish(); return }
+        up = this
+    }
+
+    override fun onDestroy() { if (up === this) up = null; super.onDestroy() }
+
+    companion object {
+        internal var up: SecondActivity? = null
+        internal var keys: ((KeyEvent) -> Boolean)? = null
+    }
+}
+
+/** What is on the second screen, whoever holds it. */
+class SecondView(context: Context) : FrameLayout(context) {
     private enum class Page(val title: String, vararg val art: String) {
         BOX("Box", "covers"), SCREEN("Screenshot", "screenshots"), TITLE("Title screen", "titlescreens"), BACK("Back of the box", "backcovers"),
         MEDIA("Cartridge or disc", "physicalmedia"), LOGO("Logo", "marquees"), ART("Fan art", "fanart"), ABOUT("About"),
@@ -104,51 +166,45 @@ class SecondActivity : Activity() {
     private lateinit var title: TextView
     private lateinit var line: TextView
     private lateinit var dots: TextView
-    private val loader = Executors.newSingleThreadExecutor()
+    private var loader = Executors.newSingleThreadExecutor()
+    private val prefs = context.getSharedPreferences("fita", Context.MODE_PRIVATE)
     @Volatile private var token = 0
     private var page = Page.BOX
 
-    fun display(): Int = @Suppress("DEPRECATION") windowManager.defaultDisplay.displayId
-
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
-        window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        window.setBackgroundDrawable(ColorDrawable(Color.rgb(14, 16, 24)))
-        val dp = { v: Int -> Glass.dp(this, v) }
-        page = Page.entries.getOrElse(getSharedPreferences("fita", MODE_PRIVATE).getInt("page", 0)) { Page.BOX }
-        val room = ImageView(this).apply {
+    init {
+        val dp = { v: Int -> Glass.dp(context, v) }
+        page = Page.entries.getOrElse(prefs.getInt("page", 0)) { Page.BOX }
+        val room = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             // Shrunk to almost nothing and stretched: far out of focus.
             setImageBitmap(runCatching {
-                val small = assets.open("bedroom.webp").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 8 }) }!!
+                val small = context.assets.open("bedroom.webp").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 8 }) }!!
                 Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(small, 40, 23, true), 320, 184, true)
             }.getOrNull())
             alpha = .75f
         }
-        picture = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
-        about = Glass.text(this, 16f).apply { setLineSpacing(0f, 1.25f); setPadding(dp(4), dp(4), dp(4), dp(12)) }
-        scroll = ScrollView(this).apply { isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dp(24)); addView(about); visibility = View.GONE }
-        title = Glass.text(this, 21f, bold = true).apply { gravity = Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
-        line = Glass.text(this, 14f, Glass.MUTED).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0); maxLines = 2 }
-        dots = Glass.text(this, 13f, Glass.MINT).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) }
-        val stage = FrameLayout(this).apply { addView(picture, FrameLayout.LayoutParams(-1, -1)); addView(scroll, FrameLayout.LayoutParams(-1, -1)) }
-        val column = LinearLayout(this).apply {
+        picture = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+        about = Glass.text(context, 16f).apply { setLineSpacing(0f, 1.25f); setPadding(dp(4), dp(4), dp(4), dp(12)) }
+        scroll = ScrollView(context).apply { isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dp(24)); addView(about); visibility = View.GONE }
+        title = Glass.text(context, 21f, bold = true).apply { gravity = Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
+        line = Glass.text(context, 14f, Glass.MUTED).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0); maxLines = 2 }
+        dots = Glass.text(context, 13f, Glass.MINT).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) }
+        val stage = FrameLayout(context).apply { addView(picture, FrameLayout.LayoutParams(-1, -1)); addView(scroll, FrameLayout.LayoutParams(-1, -1)) }
+        val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = Glass.panel(context, 26).apply { alpha = 175 }
             setPadding(dp(20), dp(18), dp(20), dp(14))
             addView(stage, LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = dp(12) })
             addView(title); addView(line); addView(dots)
         }
-        setContentView(FrameLayout(this).apply {
-            addView(room, FrameLayout.LayoutParams(-1, -1))
-            addView(column, FrameLayout.LayoutParams(-1, -1).apply { setMargins(dp(12), dp(12), dp(12), dp(12)) })
-        })
-        @Suppress("DEPRECATION") run { window.decorView.systemUiVisibility = 5894 }
+        addView(room, LayoutParams(-1, -1))
+        addView(column, LayoutParams(-1, -1).apply { setMargins(dp(12), dp(12), dp(12), dp(12)) })
+        @Suppress("DEPRECATION") run { systemUiVisibility = 5894 }
     }
 
     // Every touch passes here first, so a swipe works over the text too.
     private val swipes by lazy {
-        GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+        GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             override fun onSingleTapUp(e: MotionEvent): Boolean { turn(1); return true }
             override fun onFling(a: MotionEvent?, b: MotionEvent, vx: Float, vy: Float): Boolean {
@@ -159,18 +215,14 @@ class SecondActivity : Activity() {
     }
     override fun dispatchTouchEvent(e: MotionEvent): Boolean { swipes.onTouchEvent(e); super.dispatchTouchEvent(e); return true }
 
-    /** Some handhelds send the buttons to the screen touched last. */
-    override fun dispatchKeyEvent(e: KeyEvent): Boolean = keys?.invoke(e) ?: super.dispatchKeyEvent(e)
-
-    override fun onStart() {
-        super.onStart()
-        // Android may put it on the main screen when the other is gone.
-        if (display() == intent.getIntExtra("main", -1)) { finish(); return }
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (loader.isShutdown) loader = Executors.newSingleThreadExecutor()
         up = this
         render()
     }
 
-    override fun onDestroy() { if (up === this) up = null; loader.shutdownNow(); super.onDestroy() }
+    override fun onDetachedFromWindow() { if (up === this) up = null; token++; loader.shutdownNow(); super.onDetachedFromWindow() }
 
     private fun pages(game: Game) = Page.entries.filter { p -> p == Page.BOX || p.art.any { it in game.art } || p == Page.ABOUT && (game.about.isNotBlank() || game.facts.isNotBlank()) }
 
@@ -179,7 +231,7 @@ class SecondActivity : Activity() {
         val all = pages(game)
         val at = all.indexOf(page).coerceAtLeast(0)
         page = all[Math.floorMod(at + by, all.size)]
-        getSharedPreferences("fita", MODE_PRIVATE).edit().putInt("page", page.ordinal).apply()
+        prefs.edit().putInt("page", page.ordinal).apply()
         render()
     }
 
@@ -190,7 +242,7 @@ class SecondActivity : Activity() {
                 title.text = now.system.name
                 line.text = "${now.games} ${if (now.games == 1) "game" else "games"}"
                 dots.text = ""
-                put(mine) { Consoles.picture(this, now.system) }
+                put(mine) { Consoles.picture(context, now.system) }
             }
             is Showing.OneGame -> {
                 val g = now.game
@@ -203,7 +255,7 @@ class SecondActivity : Activity() {
                 if (at == Page.ABOUT) {
                     picture.visibility = View.GONE; scroll.visibility = View.VISIBLE; scroll.scrollTo(0, 0)
                     about.text = listOf(g.facts, g.about).filter { it.isNotBlank() }.joinToString("\n\n")
-                } else put(mine) { at.art.firstNotNullOfOrNull { Art.load(this, g.art[it], 900) } ?: Consoles.picture(this, g.system) }
+                } else put(mine) { at.art.firstNotNullOfOrNull { Art.load(context, g.art[it], 900) } ?: Consoles.picture(context, g.system) }
             }
             Showing.Nothing -> { title.text = "FITA"; line.text = ""; dots.text = ""; picture.setImageResource(R.drawable.capybara); picture.visibility = View.VISIBLE; scroll.visibility = View.GONE }
         }
@@ -216,14 +268,13 @@ class SecondActivity : Activity() {
             loader.execute {
                 if (mine != token) return@execute
                 val made = runCatching(make).getOrNull()
-                runOnUiThread { if (mine == token && !isDestroyed) { picture.setImageBitmap(made); picture.alpha = .3f; picture.animate().alpha(1f).setDuration(160).start() } }
+                post { if (mine == token) { picture.setImageBitmap(made); picture.alpha = .3f; picture.animate().alpha(1f).setDuration(160).start() } }
             }
         }
     }
 
     companion object {
-        internal var up: SecondActivity? = null
-        internal var keys: ((KeyEvent) -> Boolean)? = null
+        private var up: SecondView? = null
         var showing: Showing = Showing.Nothing
             set(value) { field = value; up?.render() }
     }
