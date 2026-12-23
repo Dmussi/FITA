@@ -141,8 +141,8 @@ class Capy(private val chance: Random = Random.Default) {
         // A breath, and a rock from side to side while it waves or cheers.
         val breath = if (doing == Doing.WALKING || doing == Doing.RUNNING || doing == Doing.JUMPING) 0f else sin(alone * 2.6f) * .010f
         val rock = when (doing) { Doing.WAVING -> sin(time * 9f) * 3.2f; Doing.CHEERING, Doing.SHOWING, Doing.LOVING -> sin(time * 7f) * 2f; Doing.RUNNING -> -LEAN * facing; else -> 0f }
-        // Its cartridge has words on it, which never read backwards.
-        val look = if (doing == Doing.SHOWING) 1f else facing
+        // Its cartridge and its Zs have letters, which never read backwards.
+        val look = if (doing == Doing.SHOWING || cell().let { it.first == 6 && it.second == 5 }) 1f else facing
         val size = TALL * CELL / STANDING
         val foot = size * (CELL - FEET) / CELL
         val under = 1f - up / TALL * .5f
