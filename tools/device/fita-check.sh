@@ -30,32 +30,46 @@ shot() {
 input keyevent 224; sleep 1; wm dismiss-keyguard; sleep 1
 logcat -c
 am force-stop $P
-screenrecord --time-limit 100 --bit-rate 6000000 $O/tour.mp4 >/dev/null 2>&1 &
+screenrecord --time-limit 180 --bit-rate 6000000 $O/tour.mp4 >/dev/null 2>&1 &
 R=$!
 sleep 1
 am start -W -n $P/app.mussi.fita.MainActivity > $O/start.txt 2>&1
-sleep 5;  shot 01-consoles
-key 22;   shot 02-next-console
-key 96 3; shot 03-shelf
-key 22; key 22; shot 04-third-game
-key 96 .7; shot 05-opening
-sleep 1.5; shot 06-open
-key 97 2; shot 07-put-back
-key 103 3; shot 08-next-system
-key 96 3; shot 09-its-box-open
-key 97 2
-key 108 2; shot 10-menu-after-letting-go
-key 97 1; shot 11-menu-closed
-key 97 2; shot 12-back-to-consoles
-key 106 2; shot 13-quick-settings
+sleep 6;  shot 01-consoles
+key 22 1.5; shot 02-next-console
+key 22 1.5; shot 03-another-console
+key 96 3; shot 04-shelf
+key 22 .4; key 22 1.5; shot 05-third-game
+key 96 .6; shot 06-opening
+sleep 1.5; shot 07-open
+key 97 2; shot 08-put-back
+# Three more systems: the shelf, and a box of each open.
+for n in 1 2 3; do key 103 3; shot 1$n-system; key 96 2.4; shot 1$n-system-open; key 97 1.6; done
+key 97 2.5; shot 19-back-to-consoles
+# Its own screens, each by name. The menus' places change with what you use.
+open() { am start -n $P/app.mussi.fita.MainActivity --es show $1 >/dev/null 2>&1; sleep ${2:-2}; }
+open menu; shot 20-menu; key 97 1
+open settings; shot 21-settings; key 97 1
+open quick; shot 22-quick-settings; key 97 1
+open apps 4; shot 23-get-apps; key 97 1
+open search; key 96 .4; key 22 .4; key 96 1; shot 24-search; key 97 1
+open time; shot 25-play-time; key 97 1
+open romm 5; shot 26-romm
 key 97 1
-key 100 1; key 96 .5; key 22 .5; key 96 1; shot 16-search
-key 97 1
-key 108 1; key 20 .5; key 96 2; shot 17-play-time
-key 97 1
-# Get Apps is the third row of the menu here. It is only looked at: nothing is installed.
-key 108 1; key 20 .5; key 20 .5; key 96 4; shot 14-get-apps
-key 103 2; key 103 2; shot 15-another-kind
-key 97 1
+# The rooms: some steps on, a picture of each, as many steps back.
+open looks; shot 30-look
+for n in 1 2 3 4 5; do key 22 1.6; shot 31-room-$n; done
+sleep 4; shot 32-room-5-later
+for n in 1 2 3 4 5; do key 21 .5; done
+key 97 1.5; shot 33-your-room-again
+# Cappy: hello, a melon, a round of catching.
+open cappy 2; shot 40-cappy
+sleep 4; key 96 1; shot 41-food; key 96 2.2; shot 42-melon
+sleep 5; key 97 1; key 22 .4; key 96 1; shot 43-play; key 96 5; shot 44-catching
+key 22 .3; key 22 .3; key 22 3; shot 45-catching-more
+key 97 2; shot 46-after-the-game; sleep 2; key 97 1; key 97 1.5
+# The setup, page by page. The last press ends it.
+open setup 2.5; shot 50-setup
+for n in 1 2 3 4 5 6; do key 103 1.5; shot 5$n-setup; done
+key 103 2; shot 57-ready
 save
 echo done

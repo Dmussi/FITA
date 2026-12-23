@@ -4,8 +4,8 @@ title Check FITA
 cd /d "%~dp0"
 rem Finds adb, gets and installs the newest FITA Next if you say so,
 rem takes a fixed tour of FITA Next on the handheld and saves pictures, a video
-rem and FITA's own log in the "check" folder here. It starts no game and
-rem changes no settings.
+rem and FITA's own log in the "check" folder here. It starts no game. It looks
+rem at the rooms and puts yours back, and gives Cappy a melon.
 
 set "ADB="
 where adb >nul 2>nul && set "ADB=adb"
@@ -52,7 +52,7 @@ pause
 echo.
 echo Version on the handheld:
 "%ADB%" shell "dumpsys package app.mussi.fita.launcher.next | grep -m1 versionName"
-echo Touring FITA. Leave the handheld alone for about a minute.
+echo Touring FITA. Leave the handheld alone for about four minutes.
 "%ADB%" shell mkdir -p /data/local/tmp/fita-check
 "%ADB%" push "%~dp0fita-check.sh" /data/local/tmp/fita-check/tour.sh >nul
 "%ADB%" shell sh /data/local/tmp/fita-check/tour.sh

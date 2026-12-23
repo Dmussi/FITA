@@ -122,6 +122,17 @@ class MainActivity : Activity() {
         if (at >= 0) foot.post { if (!isDestroyed) setUp(at) }
     }
 
+    /** Opens one of FITA's own screens by name: tools/device looks at each of them this way. */
+    override fun onNewIntent(to: Intent) {
+        super.onNewIntent(to)
+        if (busy.visibility == View.VISIBLE || waiting != null || playing) return
+        when (to.getStringExtra("show")) {
+            "menu" -> menu(); "settings" -> settings(); "looks" -> looks(); "apps" -> AppsWindow(this).show(); "quick" -> QuickPanel(this, second).show()
+            "search" -> search(); "time" -> PlayWindow(this, library, plays).show(); "cappy" -> cappy(); "setup" -> if (setup == null) setUp(0)
+            "romm" -> if (RommHome.on(this)) rommGames()
+        }
+    }
+
     private var setup: SetupWindow? = null
     private fun setUp(at: Int) {
         setup = SetupWindow(this, object : SetupWindow.Host {
