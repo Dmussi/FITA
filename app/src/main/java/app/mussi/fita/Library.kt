@@ -91,8 +91,43 @@ object Library {
             collect(context, roms, folder, system, pictures, facts, games, 0)
             tell(system.name, games.size)
         }
+        return sorted(games)
+    }
+
+    private fun sorted(games: List<Game>): List<Game> {
         val order = Systems.all.withIndex().associate { it.value.id to it.index }
         return games.sortedWith(compareBy({ order[it.system.id] }, { Titles.sortKey(it.title) }, { it.file }))
+    }
+
+    /** The library with a few games more. */
+    fun with(library: List<Game>, more: List<Game>): List<Game> = more.mapTo(HashSet()) { it.id }.let { new -> sorted(library.filter { it.id !in new } + more) }
+
+    // ---- Putting games in ----------------------------------------------
+
+    fun writable(context: Context, roms: Uri) = context.contentResolver.persistedUriPermissions.any { it.uri == roms && it.isWritePermission }
+
+    /** The document called [name] in a folder, and its size. */
+    fun find(context: Context, tree: Uri, folder: String, name: String): Pair<String, Long>? {
+        val c = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_SIZE)
+        context.contentResolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, folder), c, null, null, null)?.use {
+            while (it.moveToNext()) if (it.getString(1).equals(name, true)) return it.getString(0) to it.getLong(2)
+        } ?: error("Your ROM folder can't be read. Choose it again.")
+        return null
+    }
+
+    fun folder(context: Context, tree: Uri, parent: String, name: String): String =
+        list(context, tree, parent).firstOrNull { it.folder && it.name.equals(name, true) }?.id
+            ?: DocumentsContract.createDocument(context.contentResolver, DocumentsContract.buildDocumentUriUsingTree(tree, parent), DocumentsContract.Document.MIME_TYPE_DIR, name)?.let(DocumentsContract::getDocumentId)
+            ?: error("A folder can't be made in your ROM folder.")
+
+    /** Where a system's games lie, made when there is no such folder yet. */
+    fun home(context: Context, roms: Uri, system: GameSystem): String {
+        val root = DocumentsContract.getTreeDocumentId(roms)
+        Systems.ofFolder(root.substringAfterLast('/').substringAfterLast(':'))?.let { own ->
+            check(own === system) { "Your ROM folder is the one of ${own.name} only. Choose the folder above it." }
+            return root
+        }
+        return list(context, roms, root).firstOrNull { it.folder && Systems.ofFolder(it.name) === system }?.id ?: folder(context, roms, root, system.id)
     }
 
     private fun collect(context: Context, roms: Uri, folder: String, system: GameSystem,

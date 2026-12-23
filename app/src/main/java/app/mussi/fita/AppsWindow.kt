@@ -254,7 +254,7 @@ class CodeWindow(private val activity: Activity, address: String, code: String) 
         setContentView(LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = Glass.panel(activity); setPadding(dp(30), dp(24), dp(30), dp(20))
             addView(line(15f, Glass.MUTED, "On your phone or computer, go to", 0))
-            addView(line(22f, Glass.MINT, address.removePrefix("https://").removePrefix("www."), 8))
+            addView(line(22f, Glass.MINT, address.removePrefix("https://").removePrefix("http://").removePrefix("www."), 8))
             addView(line(15f, Glass.MUTED, "and type this code", 18))
             addView(line(40f, Glass.INK, code, 8).apply { letterSpacing = .08f })
             addView(line(14f, Glass.MUTED, "FITA waits here until you're done.", 18))

@@ -143,7 +143,9 @@ class Saves(context: Context) {
     private var made: Drive? = null
     @Synchronized fun drive(): Drive = made ?: Drive(app, keep = { r -> prefs.edit().apply { if (r == null) remove("drive") else putString("drive", r) }.apply() }, refresh = prefs.getString("drive", null)).also { made = it }
     fun driveOff() { drive().leave(); marks.edit().clear().apply() }
-    private fun cloud(): Cloud? = if (driveReady && driveOn) drive() else null
+    /** RomM when the player chose it, else Drive: one place, so nobody has to ask which is right. */
+    private fun cloud(): Cloud? = RommHome.saves(context) ?: if (driveReady && driveOn) drive() else null
+    fun forget(cloud: String) = marks.edit().apply { for (k in marks.all.keys) if (k.startsWith("$cloud:")) remove(k) }.apply()
 
     private fun mark(c: Cloud, game: Game, name: String) = "${c.name}:${game.system.id}/${name.lowercase()}"
     private val by get() = android.os.Build.MODEL ?: "Android"
@@ -155,7 +157,7 @@ class Saves(context: Context) {
         // On a thread of its own, so nobody has to wait for a slow answer.
         val stem = SaveNames.stem(game.file); val mine = ours(found)
         class Here(val f: Found, val print: String)
-        val here = mine.associate { it.name.lowercase() to Here(it, print(read(it.doc))) }
+        val here = mine.associate { it.name.lowercase() to Here(it, c.print(read(it.doc))) }
         val job = java.util.concurrent.FutureTask {
             c.list(game.system.id, stem).filter { SaveNames.ofGame(it.name, game.file, game.system.extensions) && Exchange.travels(it.name) }.mapNotNull { i ->
                 val h = here[i.name.lowercase()]
@@ -174,7 +176,7 @@ class Saves(context: Context) {
         if (skip()) return emptyList()
         val asks = ArrayList<Clash>()
         for ((i, bytes, ask) in got) {
-            val h = here[i.name.lowercase()]?.f; val print = print(bytes)
+            val h = here[i.name.lowercase()]?.f; val print = c.print(bytes)
             fun done(p: String) = marks.edit().putString(mark(c, game, i.name), p).apply()
             if (!ask) {
                 // What is here was copied by whoever called this.
@@ -185,7 +187,7 @@ class Saves(context: Context) {
                 if (other) { write(h.tree, h.parent, h.name, bytes); done(print) }
                 else {
                     store(game, listOf(Piece(h.name, bytes, h.tree, h.parent, i.time)))
-                    val b = read(h.doc); c.put(game.system.id, stem, h.name, b, i, by); done(print(b))
+                    val b = read(h.doc); c.put(game.system.id, stem, h.name, b, i, by); done(c.print(b))
                 }
             }
         }
@@ -203,9 +205,10 @@ class Saves(context: Context) {
     fun push(game: Game): String? {
         val c = cloud() ?: return null
         return runCatching {
-            val stem = SaveNames.stem(game.file); val there = c.list(game.system.id, stem).associateBy { it.name.lowercase() }; var sent = 0; var both = false
+            val stem = SaveNames.stem(game.file); if (!c.knows(game.system.id, stem)) return null
+            val there = c.list(game.system.id, stem).associateBy { it.name.lowercase() }; var sent = 0; var both = false
             for (f in ours(of(game))) {
-                val b = read(f.doc); val p = print(b); val i = there[f.name.lowercase()]; val m = mark(c, game, f.name)
+                val b = read(f.doc); val p = c.print(b); val i = there[f.name.lowercase()]; val m = mark(c, game, f.name)
                 when (Exchange.decide(p, i?.print, marks.getString(m, null))) {
                     Exchange.Do.SEND -> { c.put(game.system.id, stem, f.name, b, i, by); marks.edit().putString(m, p).apply(); sent++ }
                     Exchange.Do.NOTHING -> marks.edit().putString(m, p).apply()

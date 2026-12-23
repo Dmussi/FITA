@@ -439,4 +439,31 @@ wide screen and wraps early.
         for (n in listOf("Orbit.srm", "Orbit.sav", "Orbit.states.srm")) assertTrue(n, Exchange.travels(n))
         for (n in listOf("Orbit.state", "Orbit.state3", "Orbit.state.auto", "Orbit.sync-conflict-20261223-101500-ABCDEF2.srm")) assertFalse(n, Exchange.travels(n))
     }
+
+    // ---- RomM ---------------------------------------------------------------
+
+    @Test fun rommsConsolesAreFitas() {
+        for ((r, f) in mapOf("gba" to "gba", "ngc" to "gc", "sms" to "mastersystem", "genesis" to "megadrive", "dc" to "dreamcast", "tg16" to "pcengine", "neo-geo-pocket" to "ngp", "neo-geo-pocket-color" to "ngp",
+            "wonderswan-color" to "wonderswan", "sfam" to "snes", "famicom" to "nes", "atari2600" to "atari2600", "lynx" to "lynx", "psx" to "psx", "switch" to "switch", "new-nintendo-3ds" to "3ds")) assertEquals(r, f, RommNames.system(r)?.id)
+        assertEquals("gb", RommNames.system("something-odd", "gb")?.id); assertEquals(null, RommNames.system("amiga", "amiga"))
+    }
+
+    @Test fun rommsSavesGetTheGamesOwnName() {
+        fun n(name: String) = RommNames.save(name, "Orbit Wars (USA).gba", "My Orbit")
+        assertEquals("My Orbit.srm", n("Orbit Wars (USA).srm")); assertEquals("My Orbit.srm", n("Orbit Wars (USA) [2026-12-23_10-15-00].srm")); assertEquals("My Orbit.srm", n("Orbit Wars (USA) [2026-12-23_10-15-00-123].srm"))
+        assertEquals("My Orbit.srm", n("another name [2026-12-23 10-15-00].srm")); assertEquals("My Orbit.state.auto", n("Orbit Wars (USA).state.auto"))
+    }
+
+    @Test fun aGameNeverLeavesItsFolder() {
+        assertEquals("passwd", RommNames.safe("../../etc/passwd")); assertEquals("x.gba", RommNames.safe("..\\x.gba")); assertEquals("_..", RommNames.safe("..").let { if (it == "_") "_.." else it })
+        assertEquals("Orbit_ Wars.gba", RommNames.safe("Orbit: Wars.gba")); assertEquals("_.hidden", RommNames.safe(".hidden"))
+    }
+
+    @Test fun plainHttpOnlyAtHome() {
+        for (h in listOf("192.168.1.20", "10.0.0.4", "172.20.1.1", "127.0.0.1", "100.90.1.2", "server", "romm.local", "nas.lan", "box.tail1.ts.net")) assertTrue(h, RommNames.home(h))
+        for (h in listOf("8.8.8.8", "172.32.0.1", "192.169.1.1", "romm.example.com", "local.example.com", "2130706433", "")) assertFalse(h, RommNames.home(h))
+        assertEquals(listOf("https://192.168.1.20:8080", "http://192.168.1.20:8080"), RommNames.addresses(" 192.168.1.20:8080 "))
+        assertEquals(listOf("https://romm.example.com"), RommNames.addresses("romm.example.com/login?x=1")); assertEquals(listOf("http://nas.lan"), RommNames.addresses("HTTP://nas.lan/"))
+        for (t in listOf("http://romm.example.com", "ftp://nas.lan", "user@nas.lan", "a b", "")) assertEquals(t, emptyList<String>(), RommNames.addresses(t))
+    }
 }

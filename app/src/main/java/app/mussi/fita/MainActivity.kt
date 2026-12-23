@@ -105,11 +105,12 @@ class MainActivity : Activity() {
         }
         root.addView(busy, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
 
-        shelf.onChange = { i, s -> if (place != null) { index = i.coerceAtLeast(0); stage = s; label() } }
+        shelf.onChange = { i, s -> if (place != null) { index = i.coerceAtLeast(0); stage = s; label(); if (unseen) foot.post { settle() } } }
         shelf.onSystem = { i -> if (place == null && i >= 0) { front = i; label() } }
         shelf.onEnter = { press() }
         shelf.onPlay = ::play
         shelf.capy(prefs.getBoolean("capy", true))
+        RommHome.arrived = ::arrived
         // Android closed FITA behind a game: its time still counts.
         plays.finish()
         show(Library.kept(this))
@@ -263,6 +264,7 @@ class MainActivity : Activity() {
         shelf.onResume()
         if (playing) { playing = false; shelf.returned() }
         if (plays.finish()) label()
+        settle()
         played?.let { g -> played = null; if (saves.folders.isNotEmpty()) keeper.execute {
             fun say(s: String?) { if (s != null) runOnUiThread { if (!isDestroyed) toast(s) } }
             runCatching { saves.after(g) }.onSuccess { changed -> kotlin.concurrent.thread(isDaemon = true, name = "fita-send") { say(saves.push(g)); if (changed) say(saves.send()) } }.onFailure { say("Saves not copied: ${it.message}") }
@@ -286,7 +288,7 @@ class MainActivity : Activity() {
         super.onStop()
     }
 
-    override fun onDestroy() { second.stop(); second.close(); worker.shutdownNow(); keeper.shutdown(); super.onDestroy() }
+    override fun onDestroy() { RommHome.arrived = null; second.stop(); second.close(); worker.shutdownNow(); keeper.shutdown(); super.onDestroy() }
 
     override fun onWindowFocusChanged(has: Boolean) {
         super.onWindowFocusChanged(has)
@@ -375,6 +377,7 @@ class MainActivity : Activity() {
         if (game != null && saves.folders.isNotEmpty()) menu.row("Saves") { copies(game) }
         if (game != null) menu.row("Collections") { collections() }
         if (library.isNotEmpty()) menu.row("Search", "Y") { search() }.row("Play Time") { PlayWindow(this, library, plays).show() }
+        if (RommHome.on(this)) menu.row("RomM Games", RommHome.busy.let { if (it == 0) null else "$it on the way" }) { rommGames() }
         menu.row("Get Apps") { AppsWindow(this).show() }
         menu.row("Quick Settings", "L3") { QuickPanel(this, second).show() }
         if (at != null) menu.row("Emulator for ${at.name}", Emulators.chosen(this, at.id)?.name ?: "None") { emulator(at) }
@@ -391,10 +394,11 @@ class MainActivity : Activity() {
         val bare = Covers.missing(library).size
         menu.row("Get Missing Covers", if (bare == 0) "None missing" else "$bare games") { if (bare > 0) covers() else toast("Every game has its cover.") }
         menu.row("RetroAchievements", Trophies.player(this) ?: "Sign In") { account() }
-        menu.row("Saves", saves.folders.size.let { if (it == 0) "Off" else listOfNotNull(if (saves.linked) "Syncthing" else null, if (saves.driveOn) "Google Drive" else null).joinToString(", ").ifEmpty { "Copied" } }) { saveSettings() }
+        menu.row("Saves", saves.folders.size.let { if (it == 0) "Off" else listOfNotNull(if (saves.linked) "Syncthing" else null, if (RommHome.savesOn(this)) "RomM" else if (saves.driveOn) "Google Drive" else null).joinToString(", ").ifEmpty { "Copied" } }) { saveSettings() }
+        menu.row("RomM", if (RommHome.on(this)) RommHome.host(this) else "Sign In") { romm() }
         val capy = prefs.getBoolean("capy", true)
-        menu.row("Cappy on the Shelf", if (capy) "On" else "Off") { prefs.edit().putBoolean("capy", !capy).apply(); shelf.capy(!capy); settings(6) }
-        if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings(7) }
+        menu.row("Cappy on the Shelf", if (capy) "On" else "Off") { prefs.edit().putBoolean("capy", !capy).apply(); shelf.capy(!capy); settings(7) }
+        if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings(8) }
         menu.row("Check for a New FITA", packageManager.getPackageInfo(packageName, 0).versionName?.substringAfter("-")) {
             toast("Looking…")
             Updater.look(this, true) { v -> if (v != null) update(v) else toast("There is no newer FITA to get.") }
@@ -412,7 +416,12 @@ class MainActivity : Activity() {
             GlassMenu(this, "Stop looking after it?", "${saves.name(t)} stays as it is, and so do the copies FITA has.", R.drawable.capy_thinking).row("Keep It") { saveSettings() }.row("Stop") { saves.drop(t); saveSettings() }.open()
         }
         menu.row("Add a Save Folder") { pick(SAVES) }
-        if (saves.driveReady) menu.row("Google Drive", if (saves.driveOn) "Signed In" else "Sign In") { drive() }
+        if (RommHome.may(this)) menu.row("Keep Saves in RomM", if (RommHome.savesOn(this)) "On" else "Off") {
+            val on = !RommHome.savesOn(this); RommHome.saves(this, on)
+            toast(if (!on) "Saves stay on this device. Those in RomM stay there." else if (saves.folders.isEmpty()) "Now add your save folders." else "FITA asks RomM for your newest save before a game, and sends it there after.")
+            saveSettings()
+        }
+        if (saves.driveReady) menu.row("Google Drive", if (saves.driveOn && RommHome.savesOn(this)) "Resting, RomM is on" else if (saves.driveOn) "Signed In" else "Sign In") { drive() }
         menu.row("Syncthing", if (saves.linked) "Connected" else "Connect") { syncthing() }
         menu.row("Close") {}
         menu.open()
@@ -441,6 +450,64 @@ class MainActivity : Activity() {
                 saveSettings()
             }
         }
+    }
+
+    // ---- RomM -------------------------------------------------------------
+
+    private fun rommGames() {
+        val r = RommHome.romm(this) ?: return romm()
+        RommWindow(this, r, { library }, { roms() }, { pick(ROMS) }) { g -> unseen = false; remember(); arrange(g.system.id); places.firstOrNull { it.system === g.system }?.let { enter(it, g) } }.show()
+    }
+
+    private fun romm() {
+        if (RommHome.on(this)) {
+            GlassMenu(this, "RomM", "Signed in at ${RommHome.host(this)}. Downloaded games go into your ROM folder.").row("Look at the Games") { rommGames() }
+                .row("Sign Out") { keeper.execute { runCatching { RommHome.leave(this); saves.forget("RomM") }; runOnUiThread { toast("Signed out. Your games and saves stay where they are.") } } }.row("Close") {}.open()
+            return
+        }
+        GlassAsk(this, "Your RomM Server", "Its address, as you type it in your browser. FITA never asks for your password.", "192.168.1.20:8080 or romm.example.com") { typed ->
+            busyTitle.text = "Looking for RomM…"; busyLine.text = ""; busy.visibility = View.VISIBLE
+            kotlin.concurrent.thread(isDaemon = true) {
+                val r = runCatching { val (base, _) = Romm.meet(typed); base to Romm.begin(base, RommHome.device(this), "FITA on ${android.os.Build.MODEL}") }
+                runOnUiThread {
+                    busy.visibility = View.GONE; if (isDestroyed) return@runOnUiThread
+                    r.onSuccess { (base, code) -> if (code != null) approve(base, code) else trade(base) }.onFailure { toast(it.message ?: "It didn't work.") }
+                }
+            }
+        }.show()
+    }
+
+    private fun approve(base: String, code: Romm.Code) {
+        val window = CodeWindow(this, code.address, code.code).apply { show() }
+        kotlin.concurrent.thread(isDaemon = true) {
+            val r = runCatching { Romm.finish(base, code) { isDestroyed || window.gone } }
+            runOnUiThread { if (!isDestroyed) { window.dismiss(); r.onSuccess { if (it != null) signed(base, it) }.onFailure { toast(it.message ?: "It didn't work.") } } }
+        }
+    }
+
+    /** An older RomM shows the code itself. */
+    private fun trade(base: String) = GlassAsk(this, "A Code from RomM", "In RomM's settings open Client API Tokens. Make one that may read ROMs and platforms, and read and write assets for your saves. Pair it, and type its code here within a minute.", "ABCD-2345") { typed ->
+        busyTitle.text = "Signing in…"; busyLine.text = ""; busy.visibility = View.VISIBLE
+        kotlin.concurrent.thread(isDaemon = true) {
+            val r = runCatching { Romm.trade(base, typed) }
+            runOnUiThread { busy.visibility = View.GONE; if (!isDestroyed) r.onSuccess { signed(base, it) }.onFailure { toast(it.message ?: "It didn't work.") } }
+        }
+    }.show()
+
+    private fun signed(base: String, pass: Romm.Pass) { RommHome.enter(this, base, pass); toast("Signed in to RomM"); rommGames() }
+
+    /** Games that came from RomM join the library at once, and the shelf when nothing is moving on it. */
+    private var unseen = false
+    private fun arrived(new: List<Game>) {
+        library = Library.with(library, new); unseen = true
+        val all = library; worker.execute { Library.keep(this, all) }
+        settle()
+    }
+    private fun settle() {
+        if (!unseen || playing || waiting != null || busy.visibility == View.VISIBLE || place != null && stage != Shelf.Stage.BROWSING) return
+        unseen = false; remember()
+        if (place == null) places.getOrNull(front)?.let { prefs.edit().putString("system", it.id).apply() }
+        show(library)
     }
 
     private fun syncthing() {
@@ -594,7 +661,7 @@ class MainActivity : Activity() {
 
     private fun pick(what: Int) {
         runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or if (what == SAVES) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0), what) }
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or if (what != MEDIA) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0), what) }
             .onFailure { toast("This device has no folder picker.") }
     }
 
@@ -606,7 +673,9 @@ class MainActivity : Activity() {
             runCatching { contentResolver.takePersistableUriPermission(tree, Saves.RIGHTS) }.onSuccess { saves.add(tree) }.onFailure { toast("Android didn't let FITA have that folder.") }
             saveSettings(); return
         }
-        runCatching { contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        // Writing is only for games the player downloads. A folder that can't be written still plays.
+        if (what == MEDIA || runCatching { contentResolver.takePersistableUriPermission(tree, Saves.RIGHTS) }.isFailure)
+            runCatching { contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         prefs.edit().putString(if (what == ROMS) "roms" else "media", tree.toString()).apply()
         if (what == MEDIA) asked = true
         if (roms() != null) scan()

@@ -54,7 +54,7 @@ What D-Slot is made of, by `git blame` on 23 December 2026 (tests left out):
 2. **Second screen and guides**: art, info and guides beside the shelf.
 3. **Get Apps and Quick Settings**, and FITA updating itself.
 4. **Collections, stats, achievements**, search and artwork download.
-5. **RomM and Syncthing saves**. The largest: D-Slot's RomM and save code is
+5. **RomM and Syncthing saves** (built: Romm.kt, RommHome.kt, RommWindow.kt, Saves.kt). The largest: D-Slot's RomM and save code is
    nearly all slot.'s, so it is written again.
 6. **Cappy to look after**, Diego's idea of 23 December 2026: feed her, play
    with her, let her sleep, watch her grow as you play. She is never lost or

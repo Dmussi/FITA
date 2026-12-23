@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false"/>
-    <!-- Syncthing on this device, for players who switched its HTTPS off. -->
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">127.0.0.1</domain>
-    </domain-config>
+    <!-- A RomM server at home seldom has https, and its address can't be known
+         here. RommNames.addresses lets plain http through to private networks
+         only; everything else FITA asks for is https by its own code. -->
+    <base-config cleartextTrafficPermitted="true"/>
 </network-security-config>

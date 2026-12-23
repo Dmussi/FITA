@@ -22,6 +22,13 @@ object Covers {
         kind to dir(context, system, kind).listFiles().orEmpty().filter { it.name.endsWith(".png") }.associate { it.name.removeSuffix(".png") to Uri.fromFile(it) }
     }.filterValues { it.isNotEmpty() }
 
+    /** A cover from elsewhere, for a game that has none. */
+    fun put(context: Context, game: Game, bytes: ByteArray) {
+        val to = File(dir(context, game.system.id, "covers").apply { mkdirs() }, Titles.key(game.file) + ".png")
+        if (to.isFile || BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, it) }.outWidth <= 0) return
+        val next = File(to.path + ".new"); next.writeBytes(bytes); next.renameTo(to)
+    }
+
     fun missing(library: List<Game>) = library.filter { it.art["covers"] == null && it.system.id in Names.libretro }
 
     /**
