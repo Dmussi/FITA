@@ -128,6 +128,8 @@ object Store {
     /** The page's text and where it really was. */
     private fun page(address: String, headers: List<Pair<String, String>> = emptyList()) = open(address, headers) { String(it.inputStream.most(6 shl 20)) to it.url.toString() }
     private fun text(address: String) = page(address).first
+    /** A file from the internet, no bigger than [most]. */
+    fun bytes(address: String, most: Int): ByteArray = open(address) { it.inputStream.most(most) }
 
     // ---- What is offered -------------------------------------------------------
 

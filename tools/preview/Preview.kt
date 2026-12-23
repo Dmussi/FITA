@@ -33,12 +33,12 @@ fun main(args: Array<String>) {
             draws(0f)
         }
         // "shelf_wave": what the capybara is doing, after the last underscore.
-        val capy = Capy(kotlin.random.Random(4)).apply {
+        val capy = Capy(kotlin.random.Random(name.sumOf { it.code })).apply {
             fit(aspect.toFloat())
             fun run(seconds: Float) { var t = seconds; while (t > 0) { step(1 / 60f); t -= 1 / 60f } }
             when (name.substringAfterLast('_', "")) {
                 "run" -> run(.35f); "wave" -> run(1.4f); "cheer" -> { run(4f); cheer(); run(.3f) }
-                "jump" -> { run(4f); jump(); run(.42f) }; "love" -> { run(4f); love(); run(.75f) }; "play" -> { run(4f); while (doing != Capy.Doing.PLAYING) { stir(); run(30f) } }; "sleep" -> { late = true; run(45f) }; "hurray" -> { run(4f); while (doing != Capy.Doing.HURRAY) poke(); run(.25f) }; else -> run(4.5f)
+                "jump" -> { run(4f); jump(); run(.42f) }; "alone" -> run(45f); "kick" -> { run(4f); while (doing != Capy.Doing.KICKING) poke(); run(.25f) }; "love" -> { run(4f); love(); run(.75f) }; "play" -> { run(4f); while (doing != Capy.Doing.PLAYING) { stir(); run(30f) } }; "sleep" -> { late = true; run(45f) }; "hurray" -> { run(4f); while (doing != Capy.Doing.HURRAY) poke(); run(.25f) }; else -> run(4.5f)
             }
         }.draws()
         val f = Frame(seen.view, seen.project, seen.eye, seen.draws + consoles + capy, shadesHere, seen.board, seen.slot, seen.dark)

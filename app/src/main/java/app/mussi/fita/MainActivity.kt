@@ -252,6 +252,8 @@ class MainActivity : Activity() {
 
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
         val first = e.repeatCount == 0
+        // Folders or covers being read: nothing else but to stop the covers.
+        if (busy.visibility == View.VISIBLE) { if (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK) stopped = true; return code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN }
         // The emulator never came up: any button takes the shelf back.
         if (stage == Shelf.Stage.INSIDE) { if (first) { playing = false; second.start(); shelf.returned() }; return true }
         when (code) {
@@ -313,6 +315,9 @@ class MainActivity : Activity() {
         if (game != null) menu.row("Guide", if (GuideShelf(this, game).any()) "Kept" else "Find One") {
             if (!second.on || second.other() == null || !SecondView.guide()) GuideDialog(this, game).show()
         }
+        if (game != null && Trophies.has(game)) menu.row("Achievements", if (Trophies.player(this) == null) "Sign In" else null) {
+            if (Trophies.player(this) == null) account() else if (!second.on || second.other() == null || !SecondView.trophies()) TrophyWindow(this, game).show()
+        }
         if (game != null) menu.row("Collections") { collections() }
         if (library.isNotEmpty()) menu.row("Search", "Y") { search() }.row("Play Time") { PlayWindow(this, library, plays).show() }
         menu.row("Get Apps") { AppsWindow(this).show() }
@@ -328,15 +333,64 @@ class MainActivity : Activity() {
         menu.row("Scan for Games") { if (roms() == null) pick(ROMS) else scan() }
         menu.row("ROM Folder", name(roms())) { pick(ROMS) }
         menu.row("Artwork Folder", name(media())) { pick(MEDIA) }
+        val bare = Covers.missing(library).size
+        menu.row("Get Missing Covers", if (bare == 0) "None missing" else "$bare games") { if (bare > 0) covers() else toast("Every game has its cover.") }
+        menu.row("RetroAchievements", Trophies.player(this) ?: "Sign In") { account() }
         val capy = prefs.getBoolean("capy", true)
-        menu.row("Cappy on the Shelf", if (capy) "On" else "Off") { prefs.edit().putBoolean("capy", !capy).apply(); shelf.capy(!capy); settings(3) }
-        if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings(4) }
+        menu.row("Cappy on the Shelf", if (capy) "On" else "Off") { prefs.edit().putBoolean("capy", !capy).apply(); shelf.capy(!capy); settings(5) }
+        if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings(6) }
         menu.row("Check for a New FITA", packageManager.getPackageInfo(packageName, 0).versionName?.substringAfter("-")) {
             toast("Looking…")
             Updater.look(this, true) { v -> if (v != null) update(v) else toast("There is no newer FITA to get.") }
         }
         menu.row("Credits") { credits() }
         menu.open(at)
+    }
+
+    /** Signs in to RetroAchievements, or out. */
+    private fun account() {
+        val who = Trophies.player(this)
+        if (who != null) {
+            GlassMenu(this, "RetroAchievements", "Signed in as $who. Achievements are earned in your emulator, signed in there too.")
+                .row("Keep It") {}.row("Sign Out") { Trophies.leave(this); SecondView.again(); toast("Signed out") }.open()
+            return
+        }
+        GlassMenu(this, "RetroAchievements", "FITA shows your achievements beside your games. It needs your username, and the web API key from the site's settings page. Both stay on this device.", R.drawable.capy_excited)
+            .row("Sign In") {
+                GlassAsk(this, "RetroAchievements", "Your username on retroachievements.org.", "Username") { user ->
+                    GlassAsk(this, "Web API Key", "From the site's settings page, under Keys. Hold a finger on the line to paste it.", "Key", secret = true) { key ->
+                        busyTitle.text = "Signing in…"; busyLine.text = ""; busy.visibility = View.VISIBLE
+                        worker.execute {
+                            val r = runCatching { Trophies.enter(this, user.trim(), key.trim()) }
+                            runOnUiThread {
+                                busy.visibility = View.GONE; SecondView.again()
+                                toast(r.fold({ "Welcome, ${Trophies.player(this)}: $it points" }, { it.message ?: "It didn't work." }))
+                            }
+                        }
+                    }.show()
+                }.show()
+            }
+            .row("Open the Site's Settings Page") { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Trophies.KEYS))) } }
+            .row("Not Now") {}
+            .open()
+    }
+
+    @Volatile private var stopped = false
+    private fun covers() {
+        val mine = ++scans; stopped = false
+        busyTitle.text = "Getting covers…"; busyLine.text = "B  Stop"; busy.visibility = View.VISIBLE
+        worker.execute {
+            val got = runCatching {
+                Covers.fetch(this, library, { system, done, all, found -> runOnUiThread { if (mine == scans) busyLine.text = "$system  ·  $done of $all, $found found     B  Stop" } }) { stopped || isDestroyed }
+            }
+            got.onSuccess { if (it.second > 0) Library.keep(this, it.first) }
+            runOnUiThread {
+                if (isDestroyed || mine != scans) return@runOnUiThread
+                busy.visibility = View.GONE
+                got.onSuccess { (list, n) -> if (n > 0) show(list); toast(if (n == 0) "No covers found for these games." else "$n ${if (n == 1) "game has its cover" else "games have their covers"} now") }
+                    .onFailure { toast("Covers can't be reached. Is there internet?") }
+            }
+        }
     }
 
     private fun search() {
@@ -383,7 +437,7 @@ class MainActivity : Activity() {
         GlassMenu(this, "Credits", "FITA and Cappy the capybara are made by Diego Mussi, with ChatGPT and Claude.\n\n" +
             "Cartridge art for Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, PC Engine, Lynx, " +
             "Neo Geo Pocket and WonderSwan: slot. for Android by Baggio94, a port of slot. by Brandon Kowalski, with artwork by Markus. GPL-3.0.\n\n" +
-            "Get Apps lists the Obtainium Emulation Pack by RJNY and others, public domain. Each app belongs to its makers.\n\nSome console photos: Evan Amos, public domain.\n\nConsole names and designs belong to their makers. FITA isn't connected with them.", R.drawable.capy_wink)
+            "Covers FITA fetches come from the libretro project. Achievements come from RetroAchievements.\n\nGet Apps lists the Obtainium Emulation Pack by RJNY and others, public domain. Each app belongs to its makers.\n\nSome console photos: Evan Amos, public domain.\n\nConsole names and designs belong to their makers. FITA isn't connected with them.", R.drawable.capy_wink)
             .row("FITA on GitHub", "Source and licences") { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Dmussi/FITA"))) } }
             .row("Close") {}
             .open(1)

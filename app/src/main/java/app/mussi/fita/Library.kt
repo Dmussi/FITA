@@ -78,6 +78,8 @@ object Library {
                         .filter { !it.folder && it.name.substringAfterLast('.', "").lowercase() in PICTURES }
                         .associate { Titles.key(it.name) to DocumentsContract.buildDocumentUriUsingTree(media, it.id) }
             }
+            // FITA's own downloads, where the player's folder has nothing.
+            for ((kind, all) in Covers.mine(context, system.id)) pictures[kind] = all + pictures[kind].orEmpty()
             val facts = HashMap<String, Gamelist.Entry>()
             fun read(tree: Uri, dir: String) = runCatching {
                 list(context, tree, dir).firstOrNull { !it.folder && it.name.equals("gamelist.xml", true) }?.let { f ->

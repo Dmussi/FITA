@@ -389,4 +389,22 @@ wide screen and wraps early.
         assertEquals(listOf("Orbit 2", "The Orbit", "Super Orbit", "Exorbitant"), Played.find("ORBIT", all) { it })
         assertEquals(listOf("Pok\u00e9 Melon"), Played.find("poke", all) { it }); assertTrue(Played.find("  ", all) { it }.isEmpty())
     }
+
+    // ---- The same game in other lists --------------------------------------
+
+    @Test fun aGameIsFoundUnderItsOtherNames() {
+        val set = listOf("Legend of Orbit, The: The Minish Moon", "Melon Emerald Version | Melon Ruby Version", "~Hack~ Melon Emerald Kaizo", "Orbit 2")
+        fun at(t: String) = Names.pick(set, t) { it }
+        assertEquals(set[0], at("The Legend of Orbit: The Minish Moon")); assertEquals(set[1], at("Melon Ruby Version")); assertEquals(set[3], at("Orbit 2")); assertEquals(null, at("Or"))
+        assertEquals(Names.plain("Pok\u00e9mon & Friends"), Names.plain("Pokemon and Friends (USA)"))
+    }
+
+    @Test fun coversAreMatchedByNameThenRegion() {
+        val c = Names.Covers(listOf("Orbit Wars (Europe).png", "Orbit Wars (USA).png", "Orbit Wars (USA) (Demo).png", "Orbit Wars (Japan).png", "Sun _ Moon - Saga (USA).png", "Legend of Orbit, The (USA) (Rev 1).png"))
+        assertEquals("Orbit Wars (Europe).png", c.of("Orbit Wars (Europe) (En,Fr).gba")); assertEquals("Orbit Wars (USA).png", c.of("Orbit Wars.zip"))
+        assertEquals("Sun _ Moon - Saga (USA).png", c.of("Sun & Moon - Saga (USA).gba")); assertEquals("Sun _ Moon - Saga (USA).png", c.of("Sun and Moon - Saga.gba"))
+        assertEquals("Legend of Orbit, The (USA) (Rev 1).png", c.of("The Legend of Orbit.sfc")); assertEquals(null, c.of("Another Game.gba"))
+    }
+
+    @Test fun everyListKnowsOnlyFitasSystems() { for (id in Names.libretro.keys + Names.achievements.keys) assertTrue(id, Systems[id] != null) }
 }

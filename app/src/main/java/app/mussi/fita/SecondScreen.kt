@@ -200,7 +200,7 @@ class SecondActivity : Activity() {
 class SecondView(context: Context) : FrameLayout(context) {
     private enum class Page(val title: String, vararg val art: String) {
         BOX("Box", "covers"), SCREEN("Screenshot", "screenshots"), TITLE("Title screen", "titlescreens"), BACK("Back of the box", "backcovers"),
-        MEDIA("Cartridge or disc", "physicalmedia"), LOGO("Logo", "marquees"), ART("Fan art", "fanart"), ABOUT("About"), GUIDE("Guide"),
+        MEDIA("Cartridge or disc", "physicalmedia"), LOGO("Logo", "marquees"), ART("Fan art", "fanart"), ABOUT("About"), GUIDE("Guide"), TROPHIES("Achievements"),
     }
 
     private lateinit var picture: ImageView
@@ -214,6 +214,7 @@ class SecondView(context: Context) : FrameLayout(context) {
     private lateinit var cardSays: TextView
     private lateinit var cardDoes: TextView
     private var guide: GuideView? = null
+    private lateinit var trophies: TrophyView
     private var loader = Executors.newSingleThreadExecutor()
     private val prefs = context.getSharedPreferences("fita", Context.MODE_PRIVATE)
     @Volatile private var token = 0
@@ -237,6 +238,7 @@ class SecondView(context: Context) : FrameLayout(context) {
         title = Glass.text(context, 21f, bold = true).apply { gravity = Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
         line = Glass.text(context, 14f, Glass.MUTED).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0); maxLines = 3; setLineSpacing(0f, 1.2f) }
         dots = Glass.text(context, 13f, Glass.MINT).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) }
+        trophies = TrophyView(context) { if (it.isNotEmpty()) line.text = it }.apply { visibility = View.GONE }
         cardSays = Glass.text(context, 16f, Glass.MUTED).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.2f); setPadding(dp(20), dp(14), dp(20), dp(18)) }
         cardDoes = Glass.text(context, 17f, bold = true).apply { gravity = Gravity.CENTER; background = Glass.pill(context, true); setPadding(dp(26), dp(14), dp(26), dp(14)) }
         card = LinearLayout(context).apply {
@@ -244,7 +246,7 @@ class SecondView(context: Context) : FrameLayout(context) {
             addView(ImageView(context).apply { setImageResource(R.drawable.capy_thinking) }, LinearLayout.LayoutParams(dp(120), dp(120)))
             addView(cardSays); addView(cardDoes, LinearLayout.LayoutParams(-2, -2))
         }
-        val stage = FrameLayout(context).apply { addView(picture, FrameLayout.LayoutParams(-1, -1)); addView(scroll, FrameLayout.LayoutParams(-1, -1)); addView(card, FrameLayout.LayoutParams(-1, -1)) }
+        val stage = FrameLayout(context).apply { addView(picture, FrameLayout.LayoutParams(-1, -1)); addView(scroll, FrameLayout.LayoutParams(-1, -1)); addView(card, FrameLayout.LayoutParams(-1, -1)); addView(trophies, FrameLayout.LayoutParams(-1, -1)) }
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = Glass.panel(context, 26).apply { alpha = 175 }
@@ -294,7 +296,7 @@ class SecondView(context: Context) : FrameLayout(context) {
 
     override fun onDetachedFromWindow() { if (up === this) up = null; token++; loader.shutdownNow(); super.onDetachedFromWindow() }
 
-    private fun pages(game: Game) = Page.entries.filter { p -> p == Page.BOX || p == Page.GUIDE || p.art.any { it in game.art } || p == Page.ABOUT && (game.about.isNotBlank() || game.facts.isNotBlank()) }
+    private fun pages(game: Game) = Page.entries.filter { p -> p == Page.BOX || p == Page.GUIDE || p == Page.TROPHIES && Trophies.has(game) || p.art.any { it in game.art } || p == Page.ABOUT && (game.about.isNotBlank() || game.facts.isNotBlank()) }
 
     private fun turn(by: Int) {
         val game = (showing as? Showing.OneGame)?.game ?: return
@@ -310,7 +312,9 @@ class SecondView(context: Context) : FrameLayout(context) {
         // Another game is in front: its guide isn't this one.
         val open = reading != null && reading == (showing as? Showing.OneGame)?.game?.id
         if (!open) { reading = null; shut() }
-        card.visibility = View.GONE
+        card.visibility = View.GONE; trophies.visibility = View.GONE
+        val cups = (showing as? Showing.OneGame)?.game?.takeIf { page == Page.TROPHIES && Trophies.has(it) }
+        if (cups == null) trophies.show(null)
         when (val now = showing) {
             is Showing.Console -> {
                 title.text = now.place.name
@@ -329,6 +333,9 @@ class SecondView(context: Context) : FrameLayout(context) {
                 if (at == Page.ABOUT) {
                     picture.visibility = View.GONE; scroll.visibility = View.VISIBLE; scroll.scrollTo(0, 0)
                     about.text = listOf(g.facts, g.about).filter { it.isNotBlank() }.joinToString("\n\n")
+                } else if (at == Page.TROPHIES) {
+                    picture.visibility = View.GONE; scroll.visibility = View.GONE; trophies.visibility = View.VISIBLE
+                    trophies.show(g)
                 } else if (at == Page.GUIDE) {
                     picture.visibility = View.GONE; scroll.visibility = View.GONE; card.visibility = View.VISIBLE
                     val has = GuideShelf(context, g).any()
@@ -359,6 +366,10 @@ class SecondView(context: Context) : FrameLayout(context) {
         private var reading: String? = null
         /** Opens the guide of the game shown. False with no second screen up. */
         fun note() { up?.guide?.note() }
+        /** Turns to the game's achievements. False with no second screen up. */
+        fun trophies(): Boolean { val v = up ?: return false; v.page = Page.TROPHIES; reading = null; v.render(); return true }
+        /** Signed in or out: what was said there is old. */
+        fun again() { up?.let { it.trophies.show(null); it.render() } }
         fun guide(): Boolean { up?.open() ?: return false; return true }
         var showing: Showing = Showing.Nothing
             set(value) { field = value; up?.render() }

@@ -36,6 +36,11 @@ SINGLES = [  # playing, asleep, in love, hurray, thumbs up, hugging a cartridge
     # What floats over her: a heart, and sleep.
     ("stickers", (1286, 1354, 644, 712), 1.0), ("assets", (492, 570, 518, 574), 1.1),
 ]
+# Then the things she does when nobody is about (activities.png).
+ALONE = [  # melon, drink, bath, football, a game, a pillow, a ball, the sun
+    ((30, 392, 90, 515), .42), ((405, 745, 90, 515), .42), ((752, 1118, 78, 515), .47), ((1120, 1525, 90, 508), .48),
+    ((8, 418, 605, 948), .46), ((402, 772, 550, 955), .50), ((775, 1135, 550, 970), .47), ((1122, 1526, 550, 970), .47),
+]
 FACES = ["neutral", "happy", "wink", "excited", "surprised", "thinking", "laughing", "sleeping"]
 USED = {"happy", "wink", "excited", "thinking"}  # the others are here when the app wants them
 
@@ -66,7 +71,7 @@ def shrink(cut, k):
     return Image.fromarray(np.dstack([out[..., :3], alpha]).clip(0, 255).astype("u1"))
 
 def sheet(a):
-    out = Image.new("RGBA", (CELL * 8, CELL * (len(STRIPS) + 1)))
+    out = Image.new("RGBA", (CELL * 8, CELL * (len(STRIPS) + 2)))
     for row, (name, area, ground, tall) in enumerate(STRIPS):
         found = figures(a, area, 2000 if name != "pose" else 15000)
         if name == "pose": found = [found[i] for i in POSES]
@@ -92,6 +97,19 @@ def sheet(a):
         print("single", col, im.size)
         y = FEET - im.height + 2 if col < 6 else (CELL - im.height) // 2
         out.paste(im, (col * CELL + (CELL - im.width) // 2, len(STRIPS) * CELL + max(2, y)))
+    whole = np.array(Image.open(ART / "activities.png").convert("RGBA"))
+    for col, ((x0, x1, y0, y1), k) in enumerate(ALONE):
+        part = whole[y0:y1, x0:x1].copy()
+        lab, n = nd.label(part[..., 3] > 90); size = nd.sum(np.ones_like(lab), lab, range(1, n + 1))
+        # Her and what belongs to her, not the lines drawn for movement. Never a
+        # piece of the figure next door, which touches this cell's edge.
+        edge = set(np.unique(np.concatenate([lab[:, 0], lab[:, -1]]))) - {1 + int(np.argmax(size))}
+        keep = [i + 1 for i in range(n) if size[i] > (150 if col in (2, 5) else 5000) and i + 1 not in edge]
+        mine = nd.binary_fill_holes(np.isin(lab, keep))
+        part[~nd.binary_dilation(mine, iterations=1)] = 0
+        ys, xs = np.nonzero(mine); im = shrink(part[ys.min():ys.max() + 1, xs.min():xs.max() + 1], k)
+        print("alone", col, im.size)
+        out.paste(im, (col * CELL + (CELL - im.width) // 2, 6 * CELL + max(2, FEET - im.height + 2)))
     # The last cell: the soft shadow under its feet.
     y, x = np.mgrid[0:CELL, 0:CELL].astype("f4")
     d = np.hypot((x - CELL / 2) / (CELL * .36), (y - CELL / 2) / (CELL * .36))

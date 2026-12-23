@@ -11,7 +11,7 @@ import kotlin.random.Random
  * It keeps to the sides: the middle belongs to the console or the game there.
  */
 class Capy(private val chance: Random = Random.Default) {
-    enum class Doing { STANDING, WALKING, RUNNING, JUMPING, CHEERING, SHOWING, WAVING, LOVING, HURRAY, PLAYING, SLEEPING }
+    enum class Doing { STANDING, WALKING, RUNNING, JUMPING, CHEERING, SHOWING, WAVING, LOVING, HURRAY, KICKING, PLAYING, SLEEPING }
 
     var doing = Doing.STANDING; private set
     /** Where it stands, and which way it looks: 1 is right. */
@@ -30,6 +30,8 @@ class Capy(private val chance: Random = Random.Default) {
 
     /** It is late: she sleeps instead of playing. */
     var late = false
+    /** What she passes the time with: a cell of the last row, or her controller. */
+    private var pastime = 0
     private val resting get() = doing == Doing.PLAYING || doing == Doing.SLEEPING
 
     /** It is up to something. Resting or standing, the screen may rest too. */
@@ -58,7 +60,7 @@ class Capy(private val chance: Random = Random.Default) {
     fun love() { stir(); begin(Doing.LOVING, 2.6f) }
 
     /** Tapped: petted, mostly. */
-    fun poke() { stir(); when (chance.nextInt(5)) { 0 -> begin(Doing.SHOWING, 2.6f); 1 -> begin(Doing.HURRAY, 1.8f); 2 -> begin(Doing.JUMPING, HOP); else -> love() } }
+    fun poke() { stir(); when (chance.nextInt(6)) { 0 -> begin(Doing.SHOWING, 2.6f); 3 -> begin(Doing.KICKING, 1.8f); 1 -> begin(Doing.HURRAY, 1.8f); 2 -> begin(Doing.JUMPING, HOP); else -> love() } }
 
     /** Another set of games slides in: it runs to the other side. */
     fun cross() { stir(); run(side(if (x > 0) -1f else 1f), Doing.STANDING) }
@@ -77,7 +79,7 @@ class Capy(private val chance: Random = Random.Default) {
                 } else x += sign(goal - x) * by
             }
             Doing.PLAYING, Doing.SLEEPING -> {}
-            Doing.STANDING -> if (alone > NAP) begin(if (late || chance.nextInt(3) == 0) Doing.SLEEPING else Doing.PLAYING, 0f) else if (time > lasts) next()
+            Doing.STANDING -> if (alone > NAP) { pastime = PASTIMES[chance.nextInt(PASTIMES.size)]; begin(if (late) Doing.SLEEPING else Doing.PLAYING, 0f) } else if (time > lasts) next()
             else -> if (time > lasts) begin(Doing.STANDING, rest())
         }
     }
@@ -109,6 +111,7 @@ class Capy(private val chance: Random = Random.Default) {
     /** How far off the wood it is. */
     private val lift get() = when (doing) {
         Doing.JUMPING -> { val t = ((time - .16f) / (HOP - .32f)).coerceIn(0f, 1f); 4 * t * (1 - t) * TALL * .62f }
+        Doing.KICKING -> abs(sin(time * 6f)) * TALL * .10f
         Doing.HURRAY -> abs(sin(time * 7f)) * TALL * .22f
         Doing.RUNNING -> hop(time) * TALL
         else -> 0f
@@ -122,8 +125,9 @@ class Capy(private val chance: Random = Random.Default) {
         Doing.RUNNING -> 1 to stride(time)
         Doing.JUMPING -> 3 to (time / HOP * 6f).toInt().coerceIn(0, 5)
         Doing.WAVING -> 4 to 2
-        Doing.PLAYING -> 5 to 0
-        Doing.SLEEPING -> 5 to 1
+        Doing.PLAYING -> if (pastime < 0) 5 to 0 else 6 to pastime
+        Doing.SLEEPING -> 6 to 5
+        Doing.KICKING -> 6 to 3
         Doing.LOVING -> 5 to 2
         Doing.HURRAY -> 5 to 3
         Doing.CHEERING -> 5 to 4
@@ -144,7 +148,7 @@ class Capy(private val chance: Random = Random.Default) {
         val under = 1f - up / TALL * .5f
         val shade = Draw(cells[4 * COLUMNS + 7], Mat4.move(x, .004f, Z) * Mat4.scale(TALL * 1.05f * under, 1f, TALL * .62f) * Mat4.rotX(-90f) * Mat4.move(0f, -.5f, 0f), -2, under, 1f)
         val self = Draw(cells[row * COLUMNS + col], Mat4.move(x, up + .006f, Z) * Mat4.rotZ(rock) * Mat4.scale(size * look, size * (1f + breath), 1f) * Mat4.move(0f, -foot / size, 0f), -2, 1f, light)
-        val over = when (doing) { Doing.LOVING -> 6; Doing.SLEEPING -> 7; else -> return listOf(shade, self) }
+        val over = when (doing) { Doing.LOVING -> 6; Doing.SLEEPING -> return listOf(shade, self); else -> return listOf(shade, self) }
         // A heart rises and fades; sleep only sways.
         val t = if (over == 6) (time / 1.3f) % 1f else 0f
         val (ox, oy) = if (over == 6) .13f to 1.02f + t * .30f else .20f to .84f + sin(alone * 1.6f) * .03f
@@ -158,7 +162,7 @@ class Capy(private val chance: Random = Random.Default) {
 
     companion object {
         const val COLUMNS = 8
-        const val ROWS = 6
+        const val ROWS = 7
         const val TALL = .46f
         private const val Z = .80f
         /** Half the width in sight at Z, on a square screen. */
@@ -167,6 +171,8 @@ class Capy(private val chance: Random = Random.Default) {
         private const val NEAR = 1.45f
         private const val HOP = .85f
         private const val NAP = 24f
+        /** Melon, a drink, a bath, a game, a ball, the sun; -1 is her controller. By day even a nap. */
+        private val PASTIMES = intArrayOf(0, 1, 2, 4, 5, 6, 7, -1)
         // The picture's measures (tools/capy/prepare.py).
         private const val CELL = 224f
         private const val FEET = 208f
