@@ -108,10 +108,11 @@ object Library {
     }
 
     /** The file's path on the device, when its storage has one. */
-    private fun pathOf(tree: Uri, id: String): String? {
+    fun pathOf(tree: Uri, id: String): String? {
         if (tree.authority != "com.android.externalstorage.documents") return null
         val volume = id.substringBefore(':')
         val rest = id.substringAfter(':', "")
+        if (rest.isEmpty() && volume == "primary") return "/storage/emulated/0"
         if (rest.isEmpty() || ".." in rest.split('/')) return null
         return if (volume == "primary") "/storage/emulated/0/$rest" else "/storage/$volume/$rest"
     }

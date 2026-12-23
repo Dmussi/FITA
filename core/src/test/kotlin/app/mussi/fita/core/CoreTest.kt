@@ -407,4 +407,25 @@ wide screen and wraps early.
     }
 
     @Test fun everyListKnowsOnlyFitasSystems() { for (id in Names.libretro.keys + Names.achievements.keys) assertTrue(id, Systems[id] != null) }
+
+    // ---- Saves --------------------------------------------------------------
+
+    @Test fun onlyTheGamesOwnSavesAreItsSaves() {
+        val gba = setOf("gba", "agb"); val game = "Orbit Wars (USA).gba"
+        for (n in listOf("Orbit Wars (USA).srm", "Orbit Wars (USA).state", "Orbit Wars (USA).state12", "Orbit Wars (USA).state.auto", "orbit wars (usa).sav", "Orbit Wars (USA)_1.mcd", "Orbit Wars (USA).sync-conflict-20261223-101500-ABCDEF2.srm")) assertTrue(n, SaveNames.ofGame(n, game, gba))
+        for (n in listOf("Orbit Wars (USA).gba", "Orbit Wars (USA).zip", "Orbit Wars (USA).state.png", "Orbit Wars (USA) 2.srm", "Orbit Wars (USA) (Rev 1).srm", "Orbit Wars 2 (USA).srm", "Orbit Wars (USA)", "Orbit Wars (USA).cfg", "Other.srm")) assertFalse(n, SaveNames.ofGame(n, game, gba))
+    }
+
+    @Test fun syncthingsSecondCopyIsRecognised() {
+        val c = SaveNames.conflict("Orbit (USA).sync-conflict-20261223-101500-ABCDEF2.srm")!!
+        assertEquals("Orbit (USA).srm", c.original); assertEquals("ABCDEF2", c.device); assertEquals("20261223", c.day)
+        assertEquals("Orbit.state.auto", SaveNames.conflict("Orbit.state.sync-conflict-20261223-101500-ABCDEF2.auto")!!.original)
+        assertEquals(null, SaveNames.conflict("Orbit (USA).srm"))
+    }
+
+    @Test fun foldersAndCopiesAreCounted() {
+        assertTrue(SaveNames.touches("/storage/emulated/0/RetroArch", "/storage/emulated/0/RetroArch/saves")); assertTrue(SaveNames.touches("/sdcard/RetroArch/saves/", "/storage/emulated/0/RetroArch"))
+        assertFalse(SaveNames.touches("/storage/emulated/0/RetroArch2", "/storage/emulated/0/RetroArch")); assertFalse(SaveNames.touches("", "/storage/emulated/0/x"))
+        assertEquals(listOf(2L, 1L), SaveNames.old(listOf(3, 1, 4, 2, 5), 3)); assertEquals("32 KB", SaveNames.size(32768))
+    }
 }

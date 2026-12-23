@@ -42,11 +42,18 @@ class MainActivity : Activity() {
     private var place: Place? = null
     private val collections by lazy { Collections(this) }
     private val plays by lazy { Plays(this) }
+    private val saves by lazy { Saves(this) }
+    /** Saves have a thread of their own: a long scan must not hold up a game. */
+    private val keeper = Executors.newSingleThreadExecutor()
+    /** The game whose saves are being looked after before it starts. */
+    private var waiting: Game? = null
+    @Volatile private var hurry = false
     private val second by lazy { SecondScreen(this) }
     private var games: List<Game> = emptyList()
     private var index = 0
     private var stage = Shelf.Stage.BROWSING
     private var playing = false
+    private var played: Game? = null
     private val worker = Executors.newSingleThreadExecutor()
     private val prefs by lazy { getSharedPreferences("fita", MODE_PRIVATE) }
 
@@ -199,13 +206,51 @@ class MainActivity : Activity() {
     private fun play(i: Int) {
         val game = games.getOrNull(i) ?: return shelf.returned()
         remember()
+        if (saves.folders.isEmpty()) return start(game)
+        waiting = game; hurry = false
+        // Mostly over before anyone could read it.
+        foot.postDelayed({ if (waiting === game) { busyTitle.text = "Looking after your save…"; if (busyLine.text.isEmpty()) busyLine.text = "A  Play now     B  Go back"; busy.visibility = View.VISIBLE } }, 700)
+        busyLine.text = ""
+        keeper.execute {
+            val r = saves.before(game, { s -> runOnUiThread { if (waiting === game) busyLine.text = "$s     A  Play now" } }) { hurry }
+            runOnUiThread {
+                if (waiting !== game || isDestroyed) return@runOnUiThread
+                waiting = null; busy.visibility = View.GONE
+                r.note?.let(::toast)
+                if (r.clashes.isEmpty()) start(game) else choose(game, r.clashes)
+            }
+        }
+    }
+
+    /** Two devices played on from the same save. The player knows which one matters. */
+    private fun choose(game: Game, left: List<Saves.Clash>) {
+        val c = left.firstOrNull() ?: return start(game)
+        var chosen = false
+        val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+        fun about(f: Saves.Found) = "${time.format(java.util.Date(f.time))}  ·  ${app.mussi.fita.core.SaveNames.size(f.size)}"
+        fun keep(other: Boolean) {
+            chosen = true; busyTitle.text = "Keeping that one…"; busyLine.text = ""; busy.visibility = View.VISIBLE
+            keeper.execute {
+                val r = runCatching { saves.settle(game, c, other) }
+                runOnUiThread { busy.visibility = View.GONE; r.onFailure { toast(it.message ?: "It didn't work. Nothing was changed.") }; choose(game, left.drop(1)) }
+            }
+        }
+        val menu = GlassMenu(this, "Which save?", "Two devices changed ${c.ours.name}. Choose the one to play. FITA keeps a copy of the other.", R.drawable.capy_thinking)
+            .row("The one in use here", about(c.ours)) { keep(false) }
+            .row("The other one", about(c.other)) { keep(true) }
+            .row("Decide Later", "Play the one in use") { chosen = true; choose(game, left.drop(1)) }
+        menu.setOnDismissListener { foot.post { if (!chosen) shelf.returned() } }
+        menu.open()
+    }
+
+    private fun start(game: Game) {
         // These emulators draw on both screens.
         val both = game.system.id in setOf("nds", "3ds")
         if (!both) second.beside()
         plays.start(game)
         val problem = Emulators.play(this, game)
         if (problem == null) {
-            playing = true
+            playing = true; played = game
             if (both) second.close()
         } else {
             plays.forget(); second.alone(); second.start(); shelf.returned()
@@ -218,6 +263,10 @@ class MainActivity : Activity() {
         shelf.onResume()
         if (playing) { playing = false; shelf.returned() }
         if (plays.finish()) label()
+        played?.let { g -> played = null; if (saves.folders.isNotEmpty()) keeper.execute {
+            fun say(s: String?) { if (s != null) runOnUiThread { if (!isDestroyed) toast(s) } }
+            runCatching { saves.after(g) }.onSuccess { changed -> if (changed) kotlin.concurrent.thread(isDaemon = true, name = "fita-send") { say(saves.send()) } }.onFailure { say("Saves not copied: ${it.message}") }
+        } }
         second.start()
         Store.front = this
         Updater.look(this, false) { v -> if (v != null && Store.front === this && busy.visibility != View.VISIBLE) update(v) }
@@ -237,7 +286,7 @@ class MainActivity : Activity() {
         super.onStop()
     }
 
-    override fun onDestroy() { second.stop(); second.close(); worker.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() { second.stop(); second.close(); worker.shutdownNow(); keeper.shutdown(); super.onDestroy() }
 
     override fun onWindowFocusChanged(has: Boolean) {
         super.onWindowFocusChanged(has)
@@ -252,6 +301,11 @@ class MainActivity : Activity() {
 
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
         val first = e.repeatCount == 0
+        if (waiting != null) {
+            if (first && (code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_DPAD_CENTER)) hurry = true
+            if (first && (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK)) { hurry = true; waiting = null; busy.visibility = View.GONE; shelf.returned() }
+            return true
+        }
         // Folders or covers being read: nothing else but to stop the covers.
         if (busy.visibility == View.VISIBLE) { if (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK) stopped = true; return code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN }
         // The emulator never came up: any button takes the shelf back.
@@ -318,6 +372,7 @@ class MainActivity : Activity() {
         if (game != null && Trophies.has(game)) menu.row("Achievements", if (Trophies.player(this) == null) "Sign In" else null) {
             if (Trophies.player(this) == null) account() else if (!second.on || second.other() == null || !SecondView.trophies()) TrophyWindow(this, game).show()
         }
+        if (game != null && saves.folders.isNotEmpty()) menu.row("Saves") { copies(game) }
         if (game != null) menu.row("Collections") { collections() }
         if (library.isNotEmpty()) menu.row("Search", "Y") { search() }.row("Play Time") { PlayWindow(this, library, plays).show() }
         menu.row("Get Apps") { AppsWindow(this).show() }
@@ -336,15 +391,66 @@ class MainActivity : Activity() {
         val bare = Covers.missing(library).size
         menu.row("Get Missing Covers", if (bare == 0) "None missing" else "$bare games") { if (bare > 0) covers() else toast("Every game has its cover.") }
         menu.row("RetroAchievements", Trophies.player(this) ?: "Sign In") { account() }
+        menu.row("Saves", saves.folders.size.let { if (it == 0) "Off" else if (saves.linked) "Syncthing" else "Copied" }) { saveSettings() }
         val capy = prefs.getBoolean("capy", true)
-        menu.row("Cappy on the Shelf", if (capy) "On" else "Off") { prefs.edit().putBoolean("capy", !capy).apply(); shelf.capy(!capy); settings(5) }
-        if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings(6) }
+        menu.row("Cappy on the Shelf", if (capy) "On" else "Off") { prefs.edit().putBoolean("capy", !capy).apply(); shelf.capy(!capy); settings(6) }
+        if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings(7) }
         menu.row("Check for a New FITA", packageManager.getPackageInfo(packageName, 0).versionName?.substringAfter("-")) {
             toast("Looking…")
             Updater.look(this, true) { v -> if (v != null) update(v) else toast("There is no newer FITA to get.") }
         }
         menu.row("Credits") { credits() }
         menu.open(at)
+    }
+
+    // ---- Saves ----------------------------------------------------------
+
+    private fun saveSettings() {
+        val menu = GlassMenu(this, "Saves", if (saves.folders.isEmpty()) "Choose where your emulators keep their saves, like RetroArch's saves and states folders. FITA copies a game's saves before and after you play it."
+            else "FITA copies a game's saves before and after you play it, and keeps the last ones.")
+        for (t in saves.folders) menu.row(saves.name(t), "Remove") {
+            GlassMenu(this, "Stop looking after it?", "${saves.name(t)} stays as it is, and so do the copies FITA has.", R.drawable.capy_thinking).row("Keep It") { saveSettings() }.row("Stop") { saves.drop(t); saveSettings() }.open()
+        }
+        menu.row("Add a Save Folder") { pick(SAVES) }
+        menu.row("Syncthing", if (saves.linked) "Connected" else "Connect") { syncthing() }
+        menu.row("Close") {}
+        menu.open()
+    }
+
+    private fun syncthing() {
+        if (saves.linked) {
+            GlassMenu(this, "Syncthing", "FITA waits for your newest saves before a game, and sends them on after it.").row("Keep It") { saveSettings() }.row("Disconnect") { saves.unlink(); saveSettings() }.open()
+            return
+        }
+        GlassAsk(this, "Connect Syncthing", "Open Syncthing on this device and copy its API key: in Syncthing-Fork it is under Settings, Syncthing Options. Then hold a finger on the line to paste it.", "API key", secret = true) { key ->
+            busyTitle.text = "Looking for Syncthing…"; busyLine.text = ""; busy.visibility = View.VISIBLE
+            keeper.execute {
+                val r = runCatching { saves.link(key.trim()) }
+                runOnUiThread { busy.visibility = View.GONE; toast(r.getOrElse { it.message ?: "It didn't work." }); saveSettings() }
+            }
+        }.show()
+    }
+
+    /** The copies of a game's saves, to go back to one. */
+    private fun copies(game: Game) {
+        keeper.execute {
+            val all = saves.copies(game)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                val menu = GlassMenu(this, "Saves of ${game.title}", if (all.isEmpty()) "No copies yet. FITA makes one when you play it, if its save is in one of your save folders." else "Choose one to go back to it. The saves you have now are copied first.")
+                for (c in all) menu.row(time.format(java.util.Date(c.time)), "${c.files.size} ${if (c.files.size == 1) "file" else "files"}, ${app.mussi.fita.core.SaveNames.size(c.size)}") {
+                    GlassMenu(this, "Go back to this save?", "${time.format(java.util.Date(c.time))}: ${c.files.joinToString { it.name }}. Close the game in its emulator first, or it may write over it.", R.drawable.capy_thinking)
+                        .row("Keep What I Have") {}
+                        .row("Go Back to It") {
+                            busyTitle.text = "Putting it back…"; busyLine.text = ""; busy.visibility = View.VISIBLE
+                            keeper.execute { val r = runCatching { saves.restore(game, c) }; runOnUiThread { busy.visibility = View.GONE; toast(r.fold({ "Done. The save you had is in the list too." }, { it.message ?: "It didn't work." })) } }
+                        }.open()
+                }
+                menu.row("Close") {}
+                menu.open()
+            }
+        }
     }
 
     /** Signs in to RetroAchievements, or out. */
@@ -461,7 +567,7 @@ class MainActivity : Activity() {
 
     private fun pick(what: Int) {
         runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), what) }
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or if (what == SAVES) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0), what) }
             .onFailure { toast("This device has no folder picker.") }
     }
 
@@ -469,6 +575,10 @@ class MainActivity : Activity() {
     override fun onActivityResult(what: Int, result: Int, data: Intent?) {
         val tree = data?.data
         if (result != RESULT_OK || tree == null) return
+        if (what == SAVES) {
+            runCatching { contentResolver.takePersistableUriPermission(tree, Saves.RIGHTS) }.onSuccess { saves.add(tree) }.onFailure { toast("Android didn't let FITA have that folder.") }
+            saveSettings(); return
+        }
         runCatching { contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         prefs.edit().putString(if (what == ROMS) "roms" else "media", tree.toString()).apply()
         if (what == MEDIA) asked = true
@@ -511,5 +621,5 @@ class MainActivity : Activity() {
         }
     }
 
-    private companion object { const val ROMS = 1; const val MEDIA = 2 }
+    private companion object { const val ROMS = 1; const val MEDIA = 2; const val SAVES = 3 }
 }
