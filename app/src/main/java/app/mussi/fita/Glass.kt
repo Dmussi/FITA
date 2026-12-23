@@ -89,9 +89,16 @@ class GlassMenu(private val activity: Activity, title: String, note: String? = n
 
     fun open(at: Int = 0) { show(); rows.getChildAt(at.coerceIn(0, maxOf(0, rows.childCount - 1)))?.requestFocus() }
 
+    /** Buttons pressed while the menu is up. The one that opened it was
+     *  pressed before, and letting go of it must not close the menu. */
+    private val held = HashSet<Int>()
+
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) held += e.keyCode
+        else if (e.keyCode !in held) return true
+        else if (e.action == KeyEvent.ACTION_UP) held -= e.keyCode
         // A is Enter to Android's own views; B is Back.
-        val key = when (e.keyCode) { KeyEvent.KEYCODE_BUTTON_A -> KeyEvent.KEYCODE_DPAD_CENTER; KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_START -> KeyEvent.KEYCODE_BACK; else -> return super.dispatchKeyEvent(e) }
+        val key = when (e.keyCode) { KeyEvent.KEYCODE_BUTTON_A -> KeyEvent.KEYCODE_DPAD_CENTER; KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BACK -> KeyEvent.KEYCODE_BACK; else -> return super.dispatchKeyEvent(e) }
         if (key == KeyEvent.KEYCODE_BACK) { if (e.action == KeyEvent.ACTION_UP) dismiss(); return true }
         return super.dispatchKeyEvent(KeyEvent(e.downTime, e.eventTime, e.action, key, e.repeatCount))
     }

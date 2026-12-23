@@ -115,34 +115,44 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         }
     }
 
-    fun frame(aspect: Float): Frame {
-        val eye = floatArrayOf(0f, 1.22f, 6.3f)
-        val view = Mat4.lookAt(eye, floatArrayOf(0f, .80f, 0f))
-        val project = Mat4.perspective(FOV, aspect, .5f, 30f)
+    /** [away] is how far the boxes are from coming in: 0 here, 1 off to the right. */
+    fun frame(aspect: Float, away: Float = 0f): Frame {
+        val eye = Camera.eye
+        val view = Camera.view
+        val project = Camera.project(aspect)
         val draws = ArrayList<Draw>()
         val shades = ArrayList<Shade>()
         val slot = ArrayList<Draw>()
         val board = Draw(Models.board, Mat4(), -1, 1f, 1f)
-        if (count == 0) return Frame(view, project, eye, draws, shades, board, slot, 0f)
+        if (count == 0 || away > .995f) return Frame(view, project, eye, draws, shades, board, slot, 0f)
 
         val half = ceil(EDGE * aspect / GAP).toInt() + 2
         val centre = place.value.roundToInt()
         val apart = ease(opened, 0f, .4f)
+        val room = elbow(place.value)
         for (i in (centre - half)..(centre + half)) {
             if (i !in 0 until count || i == index && opened > 0f) continue
-            standing(i, i - place.value, apart, draws, shades)
+            standing(i, i - place.value, apart, room, away, draws, shades)
         }
         if (opened > 0f) hero(aspect, draws, shades, slot)
         return Frame(view, project, eye, draws, shades, board, slot, ease(inserted, .86f, 1f))
     }
 
+    /** How much more than usual the front box needs: a wide one pushes its neighbours. */
+    private fun elbow(at: Float): Float {
+        fun half(i: Int) = modelOf(i.coerceIn(0, count - 1)).let { max(0f, it.width * fit(it) / 2f - .66f) }
+        val low = floor(at)
+        return mix(half(low.toInt()), half(low.toInt() + 1), at - low)
+    }
+
     /** A shut box in its place, [off] games from the front one. */
-    private fun standing(i: Int, off: Float, apart: Float, draws: MutableList<Draw>, shades: MutableList<Shade>) {
+    private fun standing(i: Int, off: Float, apart: Float, room: Float, away: Float, draws: MutableList<Draw>, shades: MutableList<Shade>) {
         val box = modelOf(i)
         val k = fit(box)
         val aside = ease(min(1f, abs(off)))
         val turn = TURN * aside + (1 - aside) * sin(clock * .9f) * 2.2f
-        val x = sign(off) * (min(1f, abs(off)) * FIRST + max(0f, abs(off) - 1f) * GAP) * (1f + .12f * apart) + sign(off) * apart * .9f
+        val x = sign(off) * (min(1f, abs(off)) * FIRST + max(0f, abs(off) - 1f) * GAP) * (1f + .12f * apart) + sign(off) * (apart * .9f + room * aside) +
+            away * (6.5f + max(-1f, off) * .8f)
         val z = -.75f * aside - .5f * apart
         val lift = (1 - aside) * .03f
         val at = Mat4.move(x, box.height * k / 2 + lift, z) * Mat4.rotY(turn) * Mat4.scale(k)
@@ -245,7 +255,6 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
     private fun fit(box: BoxModel): Float = 1.78f / max(1.42f, max(box.height, box.width * .92f))
 
     companion object {
-        const val FOV = 27f
         private const val HALF = .24f
         private const val EDGE = 1.75f
         private const val TURN = 57f

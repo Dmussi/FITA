@@ -24,7 +24,8 @@ is a *fita*.
   It is run at the end of each step.
 - Facts aren't code: an emulator's package name or a file format is the same
   for everyone.
-- No console makers' names or logos drawn into our art, and no product photos.
+- No console makers' names or logos drawn into our art, and no product photos,
+  except the consoles on the system select, which today's FITA already has.
 - Third-party libraries and data are listed in the README with their licences.
 
 What D-Slot is made of, by `git blame` on 23 December 2026 (tests left out):

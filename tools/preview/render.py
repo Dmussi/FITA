@@ -53,14 +53,22 @@ def game(i, sysname):
         cache[i, sysname] = {k: tex(v) for k, v in pictures(i, box, media).items()}, tex(cover(i, 64, 64).resize((24, 24)).filter(ImageFilter.GaussianBlur(4)))
     return cache[i, sysname]
 
+ART = Path(__file__).resolve().parents[2] / "app/src/main/assets"
+def picture(path):
+    im = Image.open(path).convert("RGBA"); a = np.array(im, "f4"); a[..., :3] *= a[..., 3:] / 255
+    t = ctx.texture(im.size, 4, a.astype("u1").tobytes(), alignment=1); t.build_mipmaps(); t.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR); t.repeat_x = t.repeat_y = False; return t
+bedroom = picture(ART / "bedroom.webp"); consoles = {}
+def console(n):
+    if n not in consoles: consoles[n] = picture(ART / f"consoles/{n}.webp")
+    return consoles[n]
 for name in names:
     f = json.loads((src/f"{name}.json").read_text()); W = int(H * f["aspect"])
     ms = ctx.framebuffer(ctx.renderbuffer((W, H), samples=4), ctx.depth_renderbuffer((W, H), samples=4)); fb = ctx.simple_framebuffer((W, H))
     ms.use(); ms.clear(); ctx.enable(moderngl.DEPTH_TEST | moderngl.BLEND); ctx.blend_func = moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA
     ctx.disable(moderngl.DEPTH_TEST)
-    glow = game(f["front"], f["games"][f["front"]])[1]; glow.use(0)
+    glow = game(f["front"], f["games"][f["front"]])[1]; glow.use(0); bedroom.use(1)
     v = f["view"]; floor = (v[9]*-1.2 + v[13]) / (v[11]*-1.2 + v[15])
-    for k, x in dict(uOld=0, uNew=0, uMix=1.0, uFloor=floor, uDim=1 - f["dark"], uAspect=f["aspect"], uTime=3.0).items(): put(room, k, x)
+    for k, x in dict(uRoom=1, uBlur=float(f["blur"]), uOld=0, uNew=0, uMix=1.0, uFloor=floor, uDim=1 - f["dark"], uAspect=f["aspect"], uTime=3.0).items(): put(room, k, x)
     room_va.render(moderngl.TRIANGLE_STRIP)
     ctx.enable(moderngl.DEPTH_TEST)
     avg = np.frombuffer(glow.read(), "u1").reshape(-1, 3).mean(0) / 255
@@ -68,7 +76,8 @@ for name in names:
         mat(solid, "uView", f["view"]); mat(solid, "uAt", d["at"]); c = d["colour"]
         for k, x in dict(uEye=tuple(f["eye"]), uColour=((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255), uGlow=tuple(avg), uAlpha=d["alpha"],
                          uLight=d["light"] * (1 - f["dark"]), uMirror=mirror, uEdge=f["edge"], uSurface=d["surface"], uHasPicture=d["picture"] != "NONE", uPicture=0).items(): put(solid, k, x)
-        if d["picture"] != "NONE": game(d["game"], f["games"][d["game"]])[0][d["picture"]].use(0)
+        if d["surface"] == 7: console(f["games"][d["game"]]).use(0)
+        elif d["picture"] != "NONE": game(d["game"], f["games"][d["game"]])[0][d["picture"]].use(0)
         meshes[d["mesh"]].render()
     # The reflection: its depth first, so nothing shows through a shut box.
     ms.color_mask = (False,) * 4; ms.use()

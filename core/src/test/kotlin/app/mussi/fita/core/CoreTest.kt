@@ -156,6 +156,33 @@ class CoreTest {
         }
     }
 
+    @Test fun theLobbyPutsOneConsoleInFront() {
+        val l = Lobby().apply { show(listOf(.7f, 1.4f, 1.1f), 0) }
+        assertFalse(l.move(-1)); assertTrue(l.move(1))
+        repeat(120) { l.step(1 / 60f) }
+        val shades = ArrayList<Shade>()
+        val draws = l.draws(0f, shades)
+        assertEquals("the front one is drawn last", 1, draws.last().game)
+        assertEquals(3, shades.size)
+        assertTrue(l.draws(1f, shades).isEmpty())
+    }
+
+    @Test fun boxesWaitOutsideUntilTheyComeIn() {
+        val s = shelf("snes", "gba", "nes")
+        val f = s.frame(16 / 9f, .9f)
+        val see = f.project * f.view
+        for (d in f.draws) { val w = d.at.m; val p = see.point(w[12], w[13], w[14]); assertTrue(p[0] / p[3] > 1f) }
+        assertTrue(s.frame(16 / 9f, 1f).draws.isEmpty())
+    }
+
+    @Test fun aWideBoxLeavesRoomForItsNeighbour() {
+        val s = shelf("snes", "snes", "snes", index = 1)
+        val x = s.frame(16 / 9f).draws.groupBy { it.game }.mapValues { (_, ds) ->
+            ds.flatMap { d -> val c = d.part.mesh.corners; (c.indices step 8).map { d.at.point(c[it], c[it + 1], c[it + 2])[0] } } }
+        assertTrue("the next box touches the front one", x[2]!!.min() > x[1]!!.max() - .02f)
+        assertTrue("the one before touches it", x[0]!!.max() < x[1]!!.min() + .02f)
+    }
+
     @Test fun anEmptyShelfDrawsNothing() {
         val s = shelf()
         assertFalse(s.press()); s.run(.1f)

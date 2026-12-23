@@ -25,12 +25,19 @@ fun main(args: Array<String>) {
             var t = m.groupValues[2].toFloat()
             while (t > 0) { shelf.step(minOf(t, 1 / 60f)); t -= 1 / 60f }
         }
-        val f = shelf.frame(aspect.toFloat())
+        val lobby = name.startsWith("lobby")
+        val seen = shelf.frame(aspect.toFloat(), if (lobby) 1f else 0f)
+        val shadesHere = ArrayList(seen.shades)
+        val consoles = if (!lobby) emptyList() else Lobby().run {
+            show(System.getProperty("shapes").split(',').map { it.split('=') }.associate { it[0] to it[1].toFloat() }.let { all -> systems.map { all[it.id] ?: 1f } }, index.toInt())
+            draws(0f, shadesHere)
+        }
+        val f = Frame(seen.view, seen.project, seen.eye, seen.draws + consoles, shadesHere, seen.board, seen.slot, seen.dark)
         fun draw(d: Draw): String {
             val id = meshes.getOrPut(d.part.mesh) { meshes.size }
             return """{"mesh":$id,"at":${nums(d.at.m)},"game":${d.game},"alpha":${d.alpha},"light":${d.light},"surface":${d.part.surface.id},"colour":${d.part.colour},"picture":"${d.part.picture}"}"""
         }
-        File(out, "$name.json").writeText("""{"aspect":$aspect,"view":${nums((f.project * f.view).m)},"eye":${nums(f.eye)},"dark":${f.dark},"games":[${systems.joinToString(",") { "\"${it.id}\"" }}],"front":${shelf.index},
+        File(out, "$name.json").writeText("""{"aspect":$aspect,"view":${nums((f.project * f.view).m)},"eye":${nums(f.eye)},"dark":${f.dark},"games":[${systems.joinToString(",") { "\"${it.id}\"" }}],"front":${shelf.index},"blur":${if (lobby) 0 else 1},
 "draws":[${f.draws.joinToString(",\n", transform = ::draw)}],"board":${draw(f.board)},"edge":${Models.EDGE},"slot":[${f.slot.joinToString(",\n", transform = ::draw)}],
 "shades":[${f.shades.joinToString(",") { "[${it.x},${it.z},${it.w},${it.d},${it.turn},${it.strength}]" }}]}""")
     }

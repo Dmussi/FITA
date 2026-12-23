@@ -26,7 +26,7 @@ object Art {
     private const val EDGE = 720
     private val bold: Typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
 
-    private fun load(context: Context, uri: Uri?, edge: Int = EDGE): Bitmap? = uri?.let {
+    fun load(context: Context, uri: Uri?, edge: Int = EDGE): Bitmap? = uri?.let {
         runCatching {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, it)) { d, info, _ ->
                 d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE

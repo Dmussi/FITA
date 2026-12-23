@@ -3,7 +3,7 @@ package app.mussi.fita.core
 import kotlin.math.*
 
 /** How light meets a part. The numbers are the shader's. */
-enum class Surface(val id: Int) { MATTE(0), PLASTIC(1), PRINT(2), DISC(3), CLEAR(4), WOOD(5), CARD(6) }
+enum class Surface(val id: Int) { MATTE(0), PLASTIC(1), PRINT(2), DISC(3), CLEAR(4), WOOD(5), CARD(6), PHOTO(7) }
 
 /** Which of the game's pictures a part wears. */
 enum class Picture { NONE, FRONT, SPINE, BACK, INSIDE, LABEL }

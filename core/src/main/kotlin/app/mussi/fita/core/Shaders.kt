@@ -82,6 +82,19 @@ vec3 room(vec3 r, float blur) {
 }
 
 void main() {
+    if (uSurface == 7) {
+        // A cut-out picture: as it was made, only dimmed and mirrored.
+        vec4 t = texture(uPicture, vUv);
+        float a = uAlpha;
+        if (uMirror < 0.0) {
+            float h = uEye.y / (uEye.y + vPlace.y);
+            if (vPlace.y < 0.0 || uEye.z + h * (vPlace.z - uEye.z) > uEdge) discard;
+            a *= exp(-vPlace.y * 1.5);
+        }
+        if (t.a < 0.05) discard;
+        outColour = vec4(t.rgb * uLight, t.a) * a;
+        return;
+    }
     vec3 n = normalize(vNormal);
     vec3 v = normalize(uEye - vPlace);
     if (dot(n, v) < 0.0) n = -n;
@@ -153,15 +166,17 @@ void main() { vAt = aPlace; gl_Position = vec4(aPlace, 0.9999, 1.0); }
 """
 
     /**
-     * Behind the shelf: a bedroom at night, far out of focus. A window with
-     * its curtains, a television left on, posters, a lamp, a string of
-     * lights. The game in front tints the posters and the wall.
+     * Behind the shelf: Diego's bedroom painting, brought to life. The lamp
+     * breathes, the television flickers, dust drifts. Over the shelf it
+     * falls out of focus and the set shows the front game's colours.
      */
     const val ROOM_FRAGMENT = """#version 300 es
 precision highp float;
+uniform sampler2D uRoom;
 uniform sampler2D uOld;
 uniform sampler2D uNew;
 uniform float uMix;
+uniform float uBlur;
 uniform float uFloor;
 uniform float uDim;
 uniform float uAspect;
@@ -169,80 +184,62 @@ uniform float uTime;
 in vec2 vAt;
 out vec4 outColour;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-// A soft-edged rectangle: middle, half size, softness.
 float box(vec2 p, vec2 at, vec2 size, float soft) {
     vec2 d = abs(p - at) - size;
     return smoothstep(soft, -soft, max(d.x, d.y));
 }
-vec3 art(vec2 uv) { return mix(texture(uOld, uv).rgb, texture(uNew, uv).rgb, uMix); }
 void main() {
-    vec2 p = vec2(vAt.x * uAspect, vAt.y);
-    float right = uAspect;
-    vec3 mood = art(vec2(0.5, 0.45));
-    // Wallpaper, striped, warm near the lamp.
-    vec3 c = vec3(0.150, 0.098, 0.082) * (0.94 + 0.06 * sin(p.x * 21.0));
-    c = mix(c, mood * 0.34, 0.28);
+    // Fills the screen whatever its shape, a little closer over the shelf.
+    float shape = 1672.0 / 941.0;
+    vec2 span = uAspect > shape ? vec2(1.0, shape / uAspect) : vec2(uAspect / shape, 1.0);
+    span *= mix(1.0, 0.90, uBlur);
+    // A narrow screen keeps the window and the set, not the bookcase.
+    vec2 middle = vec2(mix(0.5 + (1.0 - span.x) * 0.32, 0.5, step(1.0, span.x)), 0.5 - (1.0 - span.y) * 0.35);
+    vec2 uv = middle + vec2(vAt.x, -vAt.y) * 0.5 * span;
 
-    // The window: night outside, a frame, a curtain on each side.
-    vec2 w = vec2(-right * 0.60, 0.42);
-    float glass = box(p, w, vec2(0.34, 0.44), 0.035);
-    vec3 night = mix(vec3(0.045, 0.080, 0.190), vec3(0.120, 0.170, 0.330), smoothstep(0.9, 0.0, p.y));
-    night += vec3(0.55, 0.60, 0.72) * smoothstep(0.075, 0.045, length(p - w - vec2(0.13, 0.22)));
-    c = mix(c, night, glass);
-    float bars = max(smoothstep(0.022, 0.008, abs(p.x - w.x)), smoothstep(0.022, 0.008, abs(p.y - w.y))) * glass;
-    c = mix(c, vec3(0.085, 0.060, 0.055), bars * 0.85);
-    float fold = 0.5 + 0.5 * sin(p.x * 46.0 + sin(p.y * 2.0 + uTime * 0.25) * 0.5);
-    float cloth = max(box(p, w + vec2(-0.40, -0.04), vec2(0.11, 0.56), 0.03), box(p, w + vec2(0.40, -0.04), vec2(0.11, 0.56), 0.03));
-    c = mix(c, vec3(0.270, 0.095, 0.080) * mix(0.55, 1.05, fold), cloth);
-
-    // Two posters, wearing the game's colours.
-    vec2 a = vec2(-0.02, 0.56);
-    float one = box(p, a, vec2(0.21, 0.29), 0.022);
-    c = mix(c, art(clamp((p - a) / vec2(0.42, -0.58) + 0.5, 0.0, 1.0)) * 0.46, one);
-    vec2 b = vec2(right * 0.40, 0.62);
-    float two = box(p, b, vec2(0.17, 0.23), 0.022);
-    c = mix(c, art(clamp((p - b) / vec2(-0.34, 0.46) + 0.5, 0.0, 1.0)).brg * 0.50, two);
-
-    // The television's glow, never quite still.
-    float tick = 0.90 + 0.06 * sin(uTime * 7.3) + 0.04 * sin(uTime * 17.0);
-    vec2 t = p - vec2(-right * 0.92, uFloor + 0.22);
-    c += vec3(0.055, 0.150, 0.420) * exp(-dot(t * vec2(1.0, 1.25), t * vec2(1.0, 1.25)) * 1.6) * tick;
-
-    // The lamp: its shade, its bulb through the cloth, its light on the wall.
-    vec2 l = vec2(right * 0.80, 0.30);
-    vec2 q = p - l;
-    c += vec3(0.900, 0.440, 0.150) * exp(-dot(q, q) * 1.35) * 0.62;
-    float lean = 0.17 - q.y * 0.32;
-    float hood = smoothstep(0.035, -0.035, abs(q.x) - lean) * smoothstep(0.205, 0.165, abs(q.y));
-    vec3 lit = mix(vec3(1.00, 0.56, 0.22), vec3(1.00, 0.85, 0.56), exp(-dot(q * vec2(6.0, 5.0), q * vec2(6.0, 5.0))));
-    c = mix(c, lit, hood * 0.94);
-    float stem = box(p, l + vec2(0.0, -0.40), vec2(0.018, 0.24), 0.016);
-    c = mix(c, vec3(0.230, 0.130, 0.070), stem * (1.0 - hood));
-
-    // A string of small lights, sagging between two nails.
-    for (int i = 0; i < 13; i++) {
-        float k = (float(i) + 0.5) / 13.0;
-        vec2 at = vec2(mix(-right, right, k), 0.90 - 0.10 * sin(fract(k * 2.0) * 3.1416));
-        float far = length(p - at);
-        vec3 tint = 0.55 + 0.45 * cos(6.2831 * (hash(vec2(float(i), 2.0)) * 0.35 + vec3(0.02, 0.18, 0.34)));
-        float on = 0.75 + 0.25 * sin(uTime * (0.6 + hash(vec2(float(i), 5.0))) + float(i));
-        c += tint * vec3(1.0, 0.72, 0.42) * (smoothstep(0.034, 0.022, far) * 0.55 + exp(-far * far * 260.0) * 0.30) * on;
+    vec3 c = textureLod(uRoom, uv, 0.0).rgb;
+    if (uBlur > 0.01) {
+        // Two rings of soft samples: a lens, not a grid.
+        vec3 sum = textureLod(uRoom, uv, 2.5 * uBlur).rgb;
+        float n = 1.0;
+        for (int i = 0; i < 18; i++) {
+            float a = float(i) * 2.39996;
+            float r = sqrt((float(i) + 0.6) / 18.0) * 0.0145 * uBlur;
+            sum += textureLod(uRoom, uv + vec2(cos(a), sin(a) * shape) * r, 3.0 * uBlur).rgb;
+            n += 1.0;
+        }
+        c = sum / n;
     }
 
-    // Dust in the lamplight.
-    for (int i = 0; i < 16; i++) {
+    // The television: the game's own colours on its glass.
+    float soft = mix(0.004, 0.022, uBlur);
+    float set = box(uv, vec2(0.7245, 0.425), vec2(0.0835, 0.112), soft);
+    vec2 on = (uv - vec2(0.641, 0.313)) / vec2(0.167, 0.224);
+    vec3 show = mix(texture(uOld, on).rgb, texture(uNew, on).rgb, uMix);
+    float tick = 1.0 + 0.030 * sin(uTime * 7.3) + 0.022 * sin(uTime * 17.0);
+    c = mix(c, show * 1.05 + 0.03, set * uBlur * 0.85);
+    vec2 t = (uv - vec2(0.7245, 0.425)) * vec2(shape, 1.0);
+    c *= 1.0 + (tick - 1.0) * exp(-dot(t, t) * 9.0) * 2.0;
+    c += show * uBlur * 0.10 * exp(-dot(t, t) * 7.0);
+
+    // The lamp breathes.
+    vec2 l = (uv - vec2(0.909, 0.385)) * vec2(shape, 1.0);
+    c += vec3(0.32, 0.15, 0.04) * exp(-dot(l, l) * 14.0) * (0.35 + 0.10 * sin(uTime * 1.9) + 0.05 * sin(uTime * 5.3));
+
+    vec2 p = vec2(vAt.x * uAspect, vAt.y);
+    for (int i = 0; i < 18; i++) {
         float s = float(i);
         vec2 at = vec2(fract(hash(vec2(s, 1.0)) + uTime * 0.006 * (hash(vec2(s, 2.0)) - 0.4)),
                        fract(hash(vec2(s, 3.0)) - uTime * 0.008 * (0.4 + hash(vec2(s, 4.0)))));
-        vec2 d = p - vec2(mix(-0.2, right, at.x), mix(-0.3, 1.0, at.y));
-        c += vec3(0.90, 0.62, 0.34) * smoothstep(0.011, 0.002, length(d)) * 0.16 * (0.5 + 0.5 * sin(uTime * 0.7 + s * 2.4));
+        vec2 d = p - vec2(mix(-0.3, uAspect, at.x), mix(-0.3, 1.0, at.y));
+        c += vec3(0.95, 0.72, 0.42) * smoothstep(0.010, 0.002, length(d)) * 0.20 * (0.5 + 0.5 * sin(uTime * 0.7 + s * 2.4));
     }
 
-    // Below the board: the dark front of the shelf.
-    c *= mix(0.42, 1.0, smoothstep(uFloor - 0.30, uFloor + 0.05, vAt.y));
-    c *= 1.0 - 0.34 * smoothstep(0.55, 1.5, length(vAt * vec2(0.85, 0.95)));
+    // Under the board it is dark, so the words there read well.
+    c *= mix(0.22, 1.0, smoothstep(uFloor - 0.30, uFloor + 0.05, vAt.y));
+    c *= mix(1.0, 0.80, uBlur) * (1.0 - 0.28 * smoothstep(0.6, 1.5, length(vAt * vec2(0.85, 0.95))));
     c *= uDim;
-    outColour = vec4(max(c, 0.0) + (hash(gl_FragCoord.xy) - 0.5) / 120.0, 1.0);
+    outColour = vec4(max(c, 0.0) + (hash(gl_FragCoord.xy) - 0.5) / 160.0, 1.0);
 }
 """
 

@@ -3,6 +3,7 @@ package app.mussi.fita
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.opengl.GLES30.*
 import android.opengl.GLSurfaceView
@@ -12,11 +13,15 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import app.mussi.fita.core.BoxModel
 import app.mussi.fita.core.Draw
+import app.mussi.fita.core.GameSystem
+import app.mussi.fita.core.Lobby
 import app.mussi.fita.core.Mesh
 import app.mussi.fita.core.Models
 import app.mussi.fita.core.Picture
 import app.mussi.fita.core.Shaders
 import app.mussi.fita.core.Shelf
+import app.mussi.fita.core.Spring
+import app.mussi.fita.core.ease
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.IdentityHashMap
@@ -36,6 +41,10 @@ import kotlin.math.sin
 class ShelfView(context: Context) : GLSurfaceView(context) {
     /** Main thread: the front game or what it is doing changed. */
     var onChange: (index: Int, stage: Shelf.Stage) -> Unit = { _, _ -> }
+    /** Main thread: another console is in front. */
+    var onSystem: (Int) -> Unit = {}
+    /** Main thread: the front console was tapped. */
+    var onEnter: () -> Unit = {}
     /** Main thread: a game went into the slot. */
     var onPlay: (Int) -> Unit = {}
 
@@ -50,10 +59,14 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
     }
 
     /** Main thread. */
-    fun show(games: List<Game>, index: Int) = act { painter.show(games, index) }
-    fun move(by: Int) = act { painter.shelf.move(by) }
-    fun go(to: Int) = act { painter.shelf.go(to) }
+    fun systems(list: List<GameSystem>, index: Int) = act { painter.systems(list, index) }
+    fun show(games: List<Game>, index: Int) { inLobby = false; act { painter.show(games, index) } }
+    fun lobby() { inLobby = true; act { painter.leave() } }
+    fun move(by: Int) = act { if (painter.lobbyUp) painter.lobby.move(by) else painter.shelf.move(by) }
+    fun go(to: Int) = act { if (painter.lobbyUp) painter.lobby.go(to) else painter.shelf.go(to) }
     fun press() = act { painter.shelf.press() }
+    /** Main thread's own note of which of the two is up. */
+    private var inLobby = true
     fun back() = act { painter.shelf.back() }
     fun returned() = act { painter.shelf.returned() }
 
@@ -79,15 +92,17 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             MotionEvent.ACTION_MOVE -> {
                 speed?.addMovement(e)
                 if (!dragging && abs(e.x - downX) > slop) { dragging = true; lastX = e.x }
-                if (dragging) { val by = (lastX - e.x) / (height * .30f); lastX = e.x; act { painter.shelf.drag(by) } }
+                if (dragging) { val by = (lastX - e.x) / (height * .30f); lastX = e.x; act { if (painter.lobbyUp) painter.lobby.drag(by * .6f) else painter.shelf.drag(by) } }
             }
             MotionEvent.ACTION_UP -> {
                 if (dragging) {
                     speed?.computeCurrentVelocity(1000)
                     val throwBy = (-(speed?.xVelocity ?: 0f) / (height * 1.6f)).roundToInt().coerceIn(-12, 12)
                     if (throwBy != 0) move(throwBy)
-                } else if (e.y - downY > 60 * resources.displayMetrics.density) back()
-                else {
+                } else if (inLobby) {
+                    val off = (e.x - width / 2f) / (height * .42f)
+                    if (abs(off) < 1f) onEnter() else move(if (off > 0) 1 else -1)
+                } else {
                     val off = (e.x - width / 2f) / (height * .30f)
                     if (abs(off) < 1f) press() else act { if (!painter.shelf.move(if (off > 0) (off + .4f).toInt().coerceAtLeast(1) else (off - .4f).toInt().coerceAtMost(-1))) painter.shelf.press() }
                 }
@@ -126,6 +141,15 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         private val shapes = ConcurrentHashMap<Int, Float>()
         private val boxes = ConcurrentHashMap<String, BoxModel>()
         val shelf = Shelf(::box) { Models.media(games[it].system) }
+        val lobby = Lobby()
+        var lobbyUp = true; private set
+        private var consoles: List<GameSystem> = emptyList()
+        private val photos = HashMap<String, Int>()
+        /** 0 here, 1 out of sight: the consoles to the left, the boxes to the right. */
+        private val lobbyAway = Spring(0f, 7.5f)
+        private val shelfAway = Spring(1f, 7.5f)
+        private var toldSystem = -1
+        private var bedroom = 0
 
         private lateinit var solid: Program
         private lateinit var room: Program
@@ -165,11 +189,27 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             shelf.onInserted = { i -> post { onPlay(i) } }
             shelf.show(list.size, index.coerceIn(0, maxOf(0, list.size - 1)))
             toldIndex = -1
+            // From the lobby or from another system, the boxes slide in.
+            lobbyUp = false
+            lobbyAway.target = 1f
+            shelfAway.value = maxOf(shelfAway.value, .55f); shelfAway.target = 0f
+        }
+
+        fun systems(list: List<GameSystem>, index: Int) {
+            consoles = list
+            lobby.show(list.map { Consoles.shape(context, it) }, index.coerceIn(0, maxOf(0, list.size - 1)))
+            toldSystem = -1
+        }
+
+        fun leave() {
+            lobbyUp = true
+            lobbyAway.target = 0f; shelfAway.target = 1f
+            shelf.returned()
         }
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             // A new surface may be a new context: nothing old is there.
-            buffers.clear(); dressed.clear(); asked.clear(); ready.clear(); glowOf = -1
+            photos.clear(); buffers.clear(); dressed.clear(); asked.clear(); ready.clear(); glowOf = -1
             solid = Program(Shaders.SOLID_VERTEX, Shaders.SOLID_FRAGMENT)
             room = Program(Shaders.ROOM_VERTEX, Shaders.ROOM_FRAGMENT)
             shade = Program(Shaders.SHADE_VERTEX, Shaders.SHADE_FRAGMENT)
@@ -181,6 +221,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glBindVertexArray(0)
             blank = texture(Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(58, 60, 70)) }, false)
             oldGlow = blank; newGlow = blank
+            bedroom = runCatching { context.assets.open("bedroom.webp").use { texture(BitmapFactory.decodeStream(it)!!, true) } }.getOrDefault(blank)
             glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
             last = 0L
         }
@@ -194,18 +235,24 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             val now = System.nanoTime()
             val dt = if (last == 0L) 0f else (now - last) / 1e9f
             last = now
-            shelf.step(dt)
+            shelf.step(dt); lobby.step(dt); lobbyAway.step(min(dt, .05f)); shelfAway.step(min(dt, .05f))
             clock = (clock + min(dt, .05f)) % 3600f
             dress()
             glowMix = min(1f, glowMix + dt / .45f)
             tell()
             draw()
             // A shelf left alone stops moving, and stops using the battery.
-            if (!shelf.moving && glowMix >= 1f && ready.isEmpty() &&
+            if (!shelf.moving && !lobby.moving && lobbyAway.resting && shelfAway.resting && glowMix >= 1f && ready.isEmpty() &&
                 SystemClock.uptimeMillis() - lastTouch > 20_000) { renderMode = RENDERMODE_WHEN_DIRTY; last = 0L }
         }
 
         private fun tell() {
+            if (lobbyUp) {
+                val at = if (consoles.isEmpty()) -1 else lobby.index
+                if (at != toldSystem) { toldSystem = at; post { onSystem(at) } }
+                return
+            }
+            toldSystem = -1
             val index = if (games.isEmpty()) -1 else shelf.index
             val stage = shelf.stage
             if (index == toldIndex && stage == toldStage) return
@@ -282,14 +329,18 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         private fun draw() {
             glDisable(GL_DEPTH_TEST); glDepthMask(true)
             glClearColor(0f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
-            val f = shelf.frame(aspect)
+            val f = shelf.frame(aspect, shelfAway.value)
+            val shades = ArrayList(f.shades)
+            val front = lobby.draws(lobbyAway.value, shades)
             val see = f.project * f.view
             val far = see.point(0f, 0f, -1.2f)
 
             glUseProgram(room.id)
+            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, bedroom)
             glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, newGlow)
             glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, oldGlow)
-            glUniform1i(room["uOld"], 0); glUniform1i(room["uNew"], 1)
+            glUniform1i(room["uOld"], 0); glUniform1i(room["uNew"], 1); glUniform1i(room["uRoom"], 2)
+            glUniform1f(room["uBlur"], ease(1f - shelfAway.value))
             glUniform1f(room["uMix"], glowMix); glUniform1f(room["uFloor"], far[1] / far[3]); glUniform1f(room["uDim"], 1f - f.dark)
             glUniform1f(room["uAspect"], aspect); glUniform1f(room["uTime"], clock)
             glBindVertexArray(quad); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
@@ -306,6 +357,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             for (d in f.draws) part(d, 1f)
             glColorMask(true, true, true, true); glDepthFunc(GL_LEQUAL)
             for (d in f.draws) part(d, 1f - f.dark)
+            for (d in front) photo(d)
             glClear(GL_DEPTH_BUFFER_BIT)
             // The varnish over it lets a little of the reflection through.
             glDepthFunc(GL_LESS)
@@ -316,7 +368,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glUseProgram(shade.id)
             glUniformMatrix4fv(shade["uView"], 1, false, see.m, 0)
             glBindVertexArray(quad)
-            for (s in f.shades) {
+            for (s in shades) {
                 val a = s.turn * PI.toFloat() / 180f
                 glUniform4f(shade["uBox"], s.x, s.z, s.w, s.d)
                 glUniform3f(shade["uTurn"], cos(a), sin(a), s.strength)
@@ -328,17 +380,24 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glUniform1f(solid["uMirror"], 1f)
             for (d in f.draws) part(d, 1f - f.dark)
             for (d in f.slot) part(d, 1f - f.dark)
+            for (d in front) photo(d)
             glBindVertexArray(0)
         }
 
-        private fun part(d: Draw, light: Float) {
+        /** A console: its picture is loaded the first time it is seen. */
+        private fun photo(d: Draw) {
+            val system = consoles[d.game]
+            part(d, 1f, photos.getOrPut(system.id) { texture(Consoles.picture(context, system), true) })
+        }
+
+        private fun part(d: Draw, light: Float, wear: Int = 0) {
             val c = d.part.colour
             val picture = d.part.picture != Picture.NONE
             glUniformMatrix4fv(solid["uAt"], 1, false, d.at.m, 0)
             glUniform3f(solid["uColour"], (c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f)
             glUniform1f(solid["uAlpha"], d.alpha); glUniform1f(solid["uLight"], d.light * light)
             glUniform1i(solid["uSurface"], d.part.surface.id); glUniform1i(solid["uHasPicture"], if (picture) 1 else 0)
-            if (picture) glBindTexture(GL_TEXTURE_2D, dressed[d.game]?.pictures?.get(d.part.picture) ?: blank)
+            if (picture) glBindTexture(GL_TEXTURE_2D, if (wear != 0) wear else dressed[d.game]?.pictures?.get(d.part.picture) ?: blank)
             val b = buffers.getOrPut(d.part.mesh) { upload(d.part.mesh) }
             glBindVertexArray(b.vao)
             glDrawElements(GL_TRIANGLES, b.count, GL_UNSIGNED_SHORT, 0)

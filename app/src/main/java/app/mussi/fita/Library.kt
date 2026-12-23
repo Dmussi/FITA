@@ -18,6 +18,9 @@ class Game(
     /** Its real place, for RetroArch: it reads paths, not documents. */
     val path: String?,
     val art: Map<String, Uri>,
+    /** From a gamelist.xml, when there is one. */
+    val about: String = "",
+    val facts: String = "",
 ) {
     val title = Titles.of(file)
     val id get() = rom.toString()
@@ -26,7 +29,7 @@ class Game(
 /** The ROM folder and ES-DE's artwork folder, read once and remembered. */
 object Library {
     /** ES-DE's folder names under downloaded_media/<system>. */
-    val ART = listOf("covers", "backcovers", "spines", "screenshots", "titlescreens", "physicalmedia")
+    val ART = listOf("covers", "backcovers", "spines", "screenshots", "titlescreens", "physicalmedia", "marquees", "fanart")
     private val PICTURES = setOf("png", "jpg", "jpeg", "webp")
 
     private class Entry(val name: String, val id: String, val folder: Boolean)
@@ -50,12 +53,17 @@ object Library {
         // The folder of all systems, or one system's folder on its own.
         val folders = if (own != null) listOf(own to root)
             else list(context, roms, root).filter { it.folder }.mapNotNull { f -> Systems.ofFolder(f.name)?.to(f.id) }
-        val mediaFolders = media?.let { tree ->
-            runCatching {
-                list(context, tree, DocumentsContract.getTreeDocumentId(tree)).filter { it.folder }
-                    .mapNotNull { f -> Systems.ofFolder(f.name)?.let { it.id to f.id } }.toMap()
-            }.getOrNull()
-        }.orEmpty()
+        fun bySystem(tree: Uri, id: String) = list(context, tree, id).filter { it.folder }
+            .mapNotNull { f -> Systems.ofFolder(f.name)?.let { it.id to f.id } }.toMap()
+        var mediaFolders = emptyMap<String, String>()
+        var listFolders = emptyMap<String, String>()
+        if (media != null) runCatching {
+            // ES-DE's own folder, or the downloaded_media inside it.
+            val top = DocumentsContract.getTreeDocumentId(media)
+            val inside = list(context, media, top).filter { it.folder }.associate { it.name.lowercase() to it.id }
+            mediaFolders = bySystem(media, inside["downloaded_media"] ?: top)
+            inside["gamelists"]?.let { listFolders = bySystem(media, it) }
+        }
         val games = ArrayList<Game>()
         for ((system, folder) in folders) {
             val pictures = HashMap<String, Map<String, Uri>>()
@@ -66,20 +74,29 @@ object Library {
                         .filter { !it.folder && it.name.substringAfterLast('.', "").lowercase() in PICTURES }
                         .associate { Titles.key(it.name) to DocumentsContract.buildDocumentUriUsingTree(media, it.id) }
             }
-            collect(context, roms, folder, system, pictures, games, 0)
+            val facts = HashMap<String, Gamelist.Entry>()
+            fun read(tree: Uri, dir: String) = runCatching {
+                list(context, tree, dir).firstOrNull { !it.folder && it.name.equals("gamelist.xml", true) }?.let { f ->
+                    context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, f.id))?.use { facts += Gamelist.read(it) }
+                }
+            }
+            read(roms, folder)
+            listFolders[system.id]?.let { read(media!!, it) }
+            collect(context, roms, folder, system, pictures, facts, games, 0)
         }
         val order = Systems.all.withIndex().associate { it.value.id to it.index }
         return games.sortedWith(compareBy({ order[it.system.id] }, { Titles.sortKey(it.title) }, { it.file }))
     }
 
     private fun collect(context: Context, roms: Uri, folder: String, system: GameSystem,
-                        pictures: Map<String, Map<String, Uri>>, into: MutableList<Game>, depth: Int) {
+                        pictures: Map<String, Map<String, Uri>>, facts: Map<String, Gamelist.Entry>, into: MutableList<Game>, depth: Int) {
         for (e in runCatching { list(context, roms, folder) }.getOrDefault(emptyList())) {
-            if (e.folder) { if (depth < 2 && !e.name.startsWith(".")) collect(context, roms, e.id, system, pictures, into, depth + 1); continue }
+            if (e.folder) { if (depth < 2 && !e.name.startsWith(".")) collect(context, roms, e.id, system, pictures, facts, into, depth + 1); continue }
             if (!Systems.accepts(system, e.name)) continue
             val key = Titles.key(e.name)
             into += Game(system, e.name, DocumentsContract.buildDocumentUriUsingTree(roms, e.id), pathOf(roms, e.id),
-                pictures.mapNotNull { (kind, all) -> all[key]?.let { kind to it } }.toMap())
+                pictures.mapNotNull { (kind, all) -> all[key]?.let { kind to it } }.toMap(),
+                facts[e.name.lowercase()]?.about.orEmpty(), facts[e.name.lowercase()]?.facts.orEmpty())
         }
     }
 
@@ -99,7 +116,8 @@ object Library {
     fun keep(context: Context, games: List<Game>) {
         val all = JSONArray()
         for (g in games) all.put(JSONObject().put("s", g.system.id).put("f", g.file).put("r", g.rom.toString())
-            .put("p", g.path ?: JSONObject.NULL).put("a", JSONObject(g.art.mapValues { it.value.toString() })))
+            .put("p", g.path ?: JSONObject.NULL).put("a", JSONObject(g.art.mapValues { it.value.toString() }))
+            .put("d", g.about).put("i", g.facts))
         val next = File(context.filesDir, "library.json.new")
         next.writeText(all.toString())
         next.renameTo(file(context))
@@ -111,7 +129,8 @@ object Library {
             val o = all.getJSONObject(i)
             val art = o.getJSONObject("a")
             Game(Systems[o.getString("s")] ?: return@mapNotNull null, o.getString("f"), Uri.parse(o.getString("r")),
-                if (o.isNull("p")) null else o.getString("p"), art.keys().asSequence().associateWith { Uri.parse(art.getString(it)) })
+                if (o.isNull("p")) null else o.getString("p"), art.keys().asSequence().associateWith { Uri.parse(art.getString(it)) },
+                o.optString("d"), o.optString("i"))
         }
     }.getOrDefault(emptyList())
 }

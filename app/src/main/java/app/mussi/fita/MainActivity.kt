@@ -11,10 +11,13 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import app.mussi.fita.core.GameSystem
 import app.mussi.fita.core.Shelf
+import app.mussi.fita.core.Systems
 import app.mussi.fita.core.Titles
 import java.util.concurrent.Executors
 
@@ -26,6 +29,13 @@ class MainActivity : Activity() {
     private lateinit var hints: TextView
     private lateinit var foot: View
     private lateinit var welcome: LinearLayout
+    private var library: List<Game> = emptyList()
+    private var systems: List<GameSystem> = emptyList()
+    /** The console in front, in the lobby. */
+    private var front = 0
+    /** The console whose games are out, or null in the lobby. */
+    private var system: GameSystem? = null
+    private val second by lazy { SecondScreen(this) }
     private var games: List<Game> = emptyList()
     private var index = 0
     private var stage = Shelf.Stage.BROWSING
@@ -42,7 +52,8 @@ class MainActivity : Activity() {
         val head = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             background = Glass.panel(context, 18)
-            setPadding(dp(16), dp(9), dp(16), dp(9))
+            setPadding(dp(12), dp(6), dp(16), dp(6))
+            addView(ImageView(context).apply { setImageResource(R.drawable.capybara) }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { rightMargin = dp(9) })
             addView(systemText); addView(countText)
         }
         titleText = Glass.text(this, 24f, bold = true).apply {
@@ -66,25 +77,51 @@ class MainActivity : Activity() {
         // Start works from any touch screen too.
         head.setOnClickListener { menu() }
 
-        shelf.onChange = { i, s -> index = i.coerceAtLeast(0); stage = s; label() }
+        shelf.onChange = { i, s -> if (system != null) { index = i.coerceAtLeast(0); stage = s; label() } }
+        shelf.onSystem = { i -> if (system == null && i >= 0) { front = i; label() } }
+        shelf.onEnter = { press() }
         shelf.onPlay = ::play
         show(Library.kept(this))
-        if (games.isEmpty() && roms() != null) scan()
+        if (library.isEmpty() && roms() != null) scan()
     }
 
     private fun roms(): Uri? = prefs.getString("roms", null)?.let(Uri::parse)
     private fun media(): Uri? = prefs.getString("media", null)?.let(Uri::parse)
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 
+    /** The whole library is new: back to the consoles, or stay in this one. */
     private fun show(list: List<Game>) {
-        val was = games.getOrNull(index)?.id ?: prefs.getString("last", null)
-        games = list
-        index = list.indexOfFirst { it.id == was }.coerceAtLeast(0)
-        shelf.show(list, index)
+        library = list
+        systems = list.map { it.system }.distinct()
+        val was = system ?: Systems[prefs.getString("system", null) ?: ""]
+        front = systems.indexOf(was).coerceAtLeast(0)
+        shelf.systems(systems, front)
+        if (system != null && system in systems) enter(system!!) else lobby()
         welcome(if (list.isNotEmpty()) null else if (roms() == null) "Welcome to FITA" to "Press A to choose your ROMs folder."
             else "No games found" to "Press A to choose another folder. FITA looks for system folders inside it, like gba, snes and psx.")
         label()
     }
+
+    /** A console's games slide in, at the one looked at last. */
+    private fun enter(to: GameSystem) {
+        system = to
+        games = library.filter { it.system === to }
+        index = games.indexOfFirst { it.id == prefs.getString("last:${to.id}", null) }.coerceAtLeast(0)
+        stage = Shelf.Stage.BROWSING
+        front = systems.indexOf(to).coerceAtLeast(0)
+        prefs.edit().putString("system", to.id).apply()
+        shelf.show(games, index)
+        label()
+    }
+
+    private fun lobby() {
+        remember()
+        system = null; games = emptyList(); index = 0; stage = Shelf.Stage.BROWSING
+        shelf.lobby(); shelf.go(front)
+        label()
+    }
+
+    private fun remember() { games.getOrNull(index)?.let { prefs.edit().putString("last:${it.system.id}", it.id).apply() } }
 
     private fun welcome(says: Pair<String, String>?) {
         welcome.removeAllViews()
@@ -97,16 +134,22 @@ class MainActivity : Activity() {
 
     private fun label() {
         val g = games.getOrNull(index)
-        val of = g?.let { games.count { o -> o.system === it.system } } ?: 0
-        val at = g?.let { index - games.indexOfFirst { o -> o.system === it.system } + 1 } ?: 0
-        systemText.text = g?.system?.name ?: "FITA"
-        countText.text = if (g == null) "" else "$at of $of"
-        titleText.text = g?.title.orEmpty()
-        hints.text = when {
-            g == null -> "START  Menu"
-            stage == Shelf.Stage.BROWSING || stage == Shelf.Stage.CLOSING -> "L1 R1  System     L2 R2  Letter     START  Menu     A  Open"
-            else -> "A  Play     B  Put back"
+        val console = systems.getOrNull(front)
+        if (system == null) {
+            systemText.text = "FITA"
+            countText.text = if (library.isEmpty()) "" else "${library.size} games"
+            titleText.text = console?.name.orEmpty()
+            val n = library.count { it.system === console }
+            hints.text = if (console == null) "START  Menu" else "$n ${if (n == 1) "game" else "games"}     A  Open     START  Menu"
+        } else {
+            systemText.text = system!!.name
+            countText.text = "${index + 1} of ${games.size}"
+            titleText.text = g?.title.orEmpty()
+            hints.text = if (stage == Shelf.Stage.BROWSING || stage == Shelf.Stage.CLOSING) "A  Open     B  Consoles     L1 R1  System     L2 R2  Letter"
+                else "A  Play     B  Put back"
         }
+        SecondActivity.showing = if (g != null) Showing.OneGame(g)
+            else console?.let { c -> Showing.Console(c, library.count { it.system === c }) } ?: Showing.Nothing
         val away = stage == Shelf.Stage.INSERTING || stage == Shelf.Stage.INSIDE
         foot.animate().alpha(if (away) 0f else 1f).setDuration(180).start()
     }
@@ -115,21 +158,33 @@ class MainActivity : Activity() {
 
     private fun play(i: Int) {
         val game = games.getOrNull(i) ?: return shelf.returned()
-        prefs.edit().putString("last", game.id).apply()
+        remember()
         val problem = Emulators.play(this, game)
-        if (problem == null) playing = true else { shelf.returned(); toast(problem) }
+        if (problem == null) {
+            playing = true
+            // These emulators draw on both screens: theirs now.
+            if (game.system.id in setOf("nds", "3ds")) second.close()
+        } else { shelf.returned(); toast(problem) }
     }
 
     override fun onResume() {
         super.onResume()
         shelf.onResume()
         if (playing) { playing = false; shelf.returned() }
+        second.start()
     }
 
     override fun onPause() {
-        games.getOrNull(index)?.let { prefs.edit().putString("last", it.id).apply() }
+        remember()
         shelf.onPause()
         super.onPause()
+    }
+
+    override fun onStop() {
+        second.stop()
+        // Home was pressed: the second screen goes too. In a game it stays.
+        if (!playing) second.close()
+        super.onStop()
     }
 
     override fun onDestroy() { worker.shutdownNow(); super.onDestroy() }
@@ -153,29 +208,39 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_DPAD_LEFT -> shelf.move(-1)
             KeyEvent.KEYCODE_DPAD_RIGHT -> shelf.move(1)
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER ->
-                if (first) { if (games.isEmpty()) pick(ROMS) else shelf.press() }
-            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (first) shelf.back()
+                if (first) press()
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (first && system != null) {
+                if (stage == Shelf.Stage.BROWSING) lobby() else shelf.back()
+            }
             KeyEvent.KEYCODE_BUTTON_L1 -> system(-1)
             KeyEvent.KEYCODE_BUTTON_R1 -> system(1)
             KeyEvent.KEYCODE_BUTTON_L2 -> letter(-1)
             KeyEvent.KEYCODE_BUTTON_R2 -> letter(1)
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_MENU -> if (first) menu()
-            KeyEvent.KEYCODE_BUTTON_SELECT -> if (first) games.getOrNull(index)?.let(::emulator)
+            KeyEvent.KEYCODE_BUTTON_SELECT -> if (first) (system ?: systems.getOrNull(front))?.let(::emulator)
             else -> return super.onKeyDown(code, e)
         }
         return true
     }
 
+    private fun press() {
+        if (library.isEmpty()) pick(ROMS)
+        else if (system == null) systems.getOrNull(front)?.let(::enter)
+        else shelf.press()
+    }
+
+    /** L1 and R1: the next console, or its games when a shelf is out. */
     private fun system(by: Int) {
-        val now = games.getOrNull(index)?.system ?: return
-        val starts = games.indices.filter { it == 0 || games[it].system !== games[it - 1].system }
-        val at = starts.indexOfFirst { games[it].system === now }
-        shelf.go(starts[Math.floorMod(at + by, starts.size)])
+        if (systems.isEmpty()) return
+        if (system == null) { shelf.move(by); return }
+        if (stage != Shelf.Stage.BROWSING || systems.size < 2) return
+        remember()
+        enter(systems[Math.floorMod(systems.indexOf(system) + by, systems.size)])
     }
 
     private fun letter(by: Int) {
         val now = games.getOrNull(index) ?: return
-        fun of(i: Int) = games[i].system.id to Titles.letter(games[i].title)
+        fun of(i: Int) = Titles.letter(games[i].title)
         val starts = games.indices.filter { it == 0 || of(it) != of(it - 1) }
         val at = starts.indexOfLast { it <= games.indexOf(now) }
         shelf.go(starts[(at + by).coerceIn(starts.indices)])
@@ -186,21 +251,22 @@ class MainActivity : Activity() {
     private fun name(uri: Uri?) = uri?.let { runCatching { DocumentsContract.getTreeDocumentId(it).substringAfter(':') }.getOrNull() } ?: "Not set"
 
     private fun menu() {
-        val game = games.getOrNull(index)
+        val at = system ?: systems.getOrNull(front)
         val menu = GlassMenu(this, "FITA")
-        if (game != null) menu.row("Emulator for ${game.system.name}", Emulators.chosen(this, game.system.id)?.name ?: "None") { emulator(game) }
+        if (at != null) menu.row("Emulator for ${at.name}", Emulators.chosen(this, at.id)?.name ?: "None") { emulator(at) }
+        if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on }
         menu.row("Scan for Games") { if (roms() == null) pick(ROMS) else scan() }
         menu.row("ROM Folder", name(roms())) { pick(ROMS) }
         menu.row("Artwork Folder", name(media())) { pick(MEDIA) }
         menu.open()
     }
 
-    private fun emulator(game: Game) {
-        val all = Emulators.choices(this, game.system.id)
-        if (all.isEmpty()) return toast("No emulator for ${game.system.name} is installed.")
-        val now = Emulators.chosen(this, game.system.id)?.id
-        val menu = GlassMenu(this, game.system.name, "What plays every ${game.system.name} game.")
-        for (c in all) menu.row(c.name, if (c.id == now) "Current" else null) { Emulators.choose(this, game.system.id, c.id) }
+    private fun emulator(system: GameSystem) {
+        val all = Emulators.choices(this, system.id)
+        if (all.isEmpty()) return toast("No emulator for ${system.name} is installed.")
+        val now = Emulators.chosen(this, system.id)?.id
+        val menu = GlassMenu(this, system.name, "What plays every ${system.name} game.")
+        for (c in all) menu.row(c.name, if (c.id == now) "Current" else null) { Emulators.choose(this, system.id, c.id) }
         menu.open(all.indexOfFirst { it.id == now })
     }
 
@@ -216,7 +282,19 @@ class MainActivity : Activity() {
         if (result != RESULT_OK || tree == null) return
         runCatching { contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         prefs.edit().putString(if (what == ROMS) "roms" else "media", tree.toString()).apply()
+        if (what == MEDIA) asked = true
         if (roms() != null) scan()
+    }
+
+    private var asked = false
+    /** Games but no artwork folder yet: asked once, right after the first scan. */
+    private fun artwork() {
+        if (asked) return
+        asked = true
+        GlassMenu(this, "Add your artwork?", "Choose your ES-DE folder, or the downloaded_media folder inside it. Covers, screenshots and descriptions go on the boxes and the second screen.")
+            .row("Choose the Folder") { pick(MEDIA) }
+            .row("Not Now") {}
+            .open()
     }
 
     private var scans = 0
@@ -230,7 +308,7 @@ class MainActivity : Activity() {
             found.onSuccess { Library.keep(this, it) }
             runOnUiThread {
                 if (isDestroyed || mine != scans) return@runOnUiThread
-                found.onSuccess { show(it); toast("${it.size} ${if (it.size == 1) "game" else "games"}") }
+                found.onSuccess { show(it); if (it.isNotEmpty() && media() == null) artwork(); toast("${it.size} ${if (it.size == 1) "game" else "games"}") }
                     .onFailure { toast("The ROM folder can't be read. Choose it again.") }
             }
         }
