@@ -53,21 +53,34 @@ class GuideView(context: Context, val game: Game, private val done: () -> Unit) 
     private val list = ScrollView(context).apply { addView(rows); setBackgroundColor(PAPER) }
     private val keys = Keys(context)
     private var page: Page? = null
+    /** The title, the buttons and what FITA says. Gone while a guide is read. */
+    private val top = LinearLayout(context).apply { orientation = VERTICAL }
+    /** What is left of them then: one button, which goes away while you scroll on. */
+    private val dot = Glass.text(context, 20f).apply {
+        text = "☰"; gravity = Gravity.CENTER; background = Glass.panel(context, 26); setOnClickListener { menu(true) }
+    }
+    private val whisper = Glass.text(context, 14f).apply { gravity = Gravity.CENTER; background = Glass.panel(context, 18); setPadding(dp(18), dp(11), dp(18), dp(11)); maxLines = 2 }
+    private val menu = FrameLayout(context).apply { setBackgroundColor(Color.argb(130, 0, 0, 0)); visibility = View.GONE; setOnClickListener { menu(false) } }
+    private val full get() = mode == Mode.READING && buttons.childCount == 0
 
     init {
         orientation = VERTICAL
         setBackgroundColor(PAPER)
-        setPadding(dp(12), dp(10), dp(12), 0)
-        addView(LinearLayout(context).apply {
+        top.addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(pill("✕") { done() })
             addView(title, LayoutParams(0, -2, 1f).apply { marginStart = dp(10) })
         })
-        addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(buttons) }, LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        addView(says)
+        top.addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(buttons) }, LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        top.addView(says)
+        addView(top, LayoutParams(-1, -2))
         addView(stage, LayoutParams(-1, 0, 1f))
         addView(keys, LayoutParams(-1, -2))
         stage.addView(list, FrameLayout.LayoutParams(-1, -1))
+        stage.addView(dot, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(14), dp(14)) })
+        stage.addView(whisper, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(18) })
+        stage.addView(menu, FrameLayout.LayoutParams(-1, -1))
+        whisper.alpha = 0f
         keys.visibility = View.GONE
         val last = shelf.all().firstOrNull()
         if (last != null) read(last) else find(GuideSites.gameFaqs(game.title, game.system.name), pick = true)
@@ -87,6 +100,50 @@ class GuideView(context: Context, val game: Game, private val done: () -> Unit) 
         keys.visibility = View.GONE
         buttons.removeAllViews()
         for ((name, act) in actions) buttons.addView(pill(name, act), LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+        menu(false)
+        top.visibility = if (full) View.GONE else View.VISIBLE
+        dot(full)
+        if (full) setPadding(0, 0, 0, 0) else setPadding(dp(12), dp(10), dp(12), 0)
+    }
+
+    private fun dot(on: Boolean) {
+        val show = on && full && list.visibility != View.VISIBLE
+        dot.visibility = if (full) View.VISIBLE else View.GONE
+        dot.isClickable = show
+        dot.animate().alpha(if (show) .85f else 0f).setDuration(160).start()
+    }
+
+    /** A word over a guide that has the whole screen. */
+    private fun whisper(what: String) {
+        whisper.text = what
+        whisper.animate().cancel(); whisper.alpha = 1f
+        whisper.animate().alpha(0f).setStartDelay(1800).setDuration(400).start()
+    }
+
+    /** Everything else there is to do with a guide, behind the one button. */
+    private fun menu(open: Boolean) {
+        menu.removeAllViews()
+        menu.visibility = if (open) View.VISIBLE else View.GONE
+        if (!open) return
+        val panel = LinearLayout(context).apply { orientation = VERTICAL; background = Glass.panel(context); setPadding(dp(14), dp(16), dp(14), dp(12)); isClickable = true }
+        panel.addView(Glass.text(context, 17f, bold = true).apply { text = reading?.title ?: game.title; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(dp(14), 0, dp(14), dp(10)) })
+        fun line(name: String, act: () -> Unit) = panel.addView(Glass.text(context, 17f).apply {
+            text = name; gravity = Gravity.CENTER_VERTICAL; minHeight = dp(50); setPadding(dp(14), 0, dp(14), 0); setOnClickListener { menu(false); act() }
+        }, LayoutParams(-1, -2))
+        line("Contents", ::contents)
+        line("Find in This Guide", ::search)
+        panel.addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(4), dp(8), dp(4))
+            val now = Glass.text(context, 15f, Glass.MUTED).apply { gravity = Gravity.CENTER; text = "${prefs.getInt("guide size", 100)}%" }
+            // The menu stays, to see the size change behind it.
+            fun change(by: Int) { size(by); now.text = "${prefs.getInt("guide size", 100)}%" }
+            addView(Glass.text(context, 17f).apply { text = "Text Size" }, LayoutParams(0, -2, 1f))
+            addView(pill("A−") { change(-10) }); addView(now, LayoutParams(dp(62), -2)); addView(pill("A+") { change(10) })
+        }, LayoutParams(-1, -2))
+        line("All Guides", ::guides)
+        line("Close the Guide") { done() }
+        menu.addView(ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(panel) }, FrameLayout.LayoutParams(minOf(dp(380), maxOf(dp(260), width - dp(40))), -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(dp(14), dp(14), dp(14), dp(14)) })
+        menu.bringToFront()
     }
 
     // ---- Reading ---------------------------------------------------------
@@ -96,15 +153,15 @@ class GuideView(context: Context, val game: Game, private val done: () -> Unit) 
         saving = null
         reading = guide
         fresh(sites = false)
-        mode(Mode.READING, "Contents" to ::contents, "Find" to ::search, "A−" to { size(-10) }, "A+" to { size(10) }, "All Guides" to ::guides)
-        says.text = "Opening…"
+        mode(Mode.READING)
+        whisper("Opening…")
         work({ shelf.mark(guide, guide.place)
             val text = shelf.text(guide)
             (if (guide.kind == "plain") Guides.plain(text) else Guides.web(text)).let { it to Guides.document(it) } }) { made ->
             if (reading !== guide) return@work
             val (parts, html) = made.getOrElse { says.text = "This guide's file is gone. Find it again."; guides(); return@work }
             headings = parts.headings
-            says.text = guide.title
+            whisper(guide.title)
             page?.back = guide.place
             page?.loadDataWithBaseURL(guide.from, html, "text/html", "utf-8", null)
         }
@@ -125,14 +182,14 @@ class GuideView(context: Context, val game: Game, private val done: () -> Unit) 
     }
 
     private fun contents() {
-        if (headings.isEmpty()) { says.text = "This guide has no sections. Try Find."; return }
-        if (list.visibility == View.VISIBLE) { list.visibility = View.GONE; return }
+        if (headings.isEmpty()) { whisper("This guide has no sections. Try Find."); return }
         rows.removeAllViews()
+        row("‹  Back to the Guide") { list.visibility = View.GONE; dot(true) }
         for (h in headings) row(h.title, null, (h.level - 1).coerceIn(0, 3) * 14) {
-            list.visibility = View.GONE
+            list.visibility = View.GONE; dot(true)
             page?.evaluateJavascript("document.getElementById('${h.id}').scrollIntoView()", null)
         }
-        list.scrollTo(0, 0); list.visibility = View.VISIBLE
+        list.scrollTo(0, 0); list.visibility = View.VISIBLE; dot(false)
     }
 
     private fun search() {
@@ -140,8 +197,7 @@ class GuideView(context: Context, val game: Game, private val done: () -> Unit) 
             page?.setFindListener { at, of, over -> if (over) says.text = if (of == 0) "“$word” isn't in this guide." else "“$word”: ${at + 1} of $of" }
             page?.findAllAsync(word)
             mode(Mode.READING, "‹ Before" to { page?.findNext(false); Unit }, "Next ›" to { page?.findNext(true); Unit }, "New Search" to ::search, "Done" to {
-                page?.clearMatches(); says.text = reading?.title
-                mode(Mode.READING, "Contents" to ::contents, "Find" to ::search, "A−" to { size(-10) }, "A+" to { size(10) }, "All Guides" to ::guides)
+                page?.clearMatches(); mode(Mode.READING)
             })
         }
     }
@@ -258,6 +314,9 @@ class GuideView(context: Context, val game: Game, private val done: () -> Unit) 
     /** A web view that knows how far down it is, and goes back there. */
     private class Page(context: Context) : WebView(context) {
         var back = -1f
+        /** Scrolled: true towards the end. */
+        var onRoll: (Boolean) -> Unit = {}
+        override fun onScrollChanged(l: Int, t: Int, oldL: Int, oldT: Int) { super.onScrollChanged(l, t, oldL, oldT); if (kotlin.math.abs(t - oldT) > 6) onRoll(t > oldT) }
         private fun room() = computeVerticalScrollRange() - height
         fun place() = if (back >= 0f) back else if (room() <= 0) 0f else (scrollY / room().toFloat()).coerceIn(0f, 1f)
         /** Tries again while the page is still being laid out. */
@@ -307,6 +366,12 @@ class GuideView(context: Context, val game: Game, private val done: () -> Unit) 
                 }
             }
         }
+        if (!sites) page?.let { p ->
+            p.onRoll = { on -> dot(!on) }
+            // A tap on the text brings the button back.
+            val taps = android.view.GestureDetector(context, object : android.view.GestureDetector.SimpleOnGestureListener() { override fun onSingleTapUp(e: android.view.MotionEvent): Boolean { dot(true); return false } })
+            @SuppressLint("ClickableViewAccessibility") p.setOnTouchListener { _, e -> taps.onTouchEvent(e); false }
+        }
         stage.addView(page, 0, FrameLayout.LayoutParams(-1, -1))
     }
 
@@ -325,10 +390,12 @@ class GuideView(context: Context, val game: Game, private val done: () -> Unit) 
         when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> roll(-dp(70)); KeyEvent.KEYCODE_DPAD_DOWN -> roll(dp(70))
             KeyEvent.KEYCODE_BUTTON_L1 -> roll(-view.height * 4 / 5); KeyEvent.KEYCODE_BUTTON_R1 -> roll(view.height * 4 / 5)
-            KeyEvent.KEYCODE_BUTTON_X -> if (down && mode == Mode.READING) contents()
+            KeyEvent.KEYCODE_BUTTON_X -> if (down && mode == Mode.READING && list.visibility != View.VISIBLE) contents()
+            KeyEvent.KEYCODE_BUTTON_START -> if (!down && full) menu(menu.visibility != View.VISIBLE)
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (!down) {
                 if (keys.visibility == View.VISIBLE) keys.visibility = View.GONE
-                else if (mode == Mode.READING && list.visibility == View.VISIBLE) list.visibility = View.GONE
+                else if (menu.visibility == View.VISIBLE) menu(false)
+                else if (mode == Mode.READING && list.visibility == View.VISIBLE) { list.visibility = View.GONE; dot(true) }
                 else if (mode == Mode.FINDING && page?.canGoBack() == true) { saving = null; picks = false; page?.goBack() }
                 else done()
             }

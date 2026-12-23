@@ -320,6 +320,13 @@ wide screen and wraps early.
         assertTrue("&lt;b&gt;" in Guides.plain("<b>x</b>").body)
     }
 
+    @Test fun aListInATextGuideStaysAList() {
+        val prose = "Follow the river until you reach the old mill, then talk to the miller who\nlives there and he will give you the key to the cellar. Do not open it yet."
+        val p = Guides.plain("$prose\n\nIntroduction\nCommanding Officers\nScoring System\n\n$prose\n\n$prose\n")
+        assertTrue("Introduction<br>Commanding Officers<br>Scoring System" in p.body)
+        assertTrue("the miller who lives there" in p.body)
+    }
+
     @Test fun aWebGuideKeepsItsHeadingsAndRunsNothing() {
         val p = Guides.web("<h2 class=x>Start &amp; <b>go</b></h2><img src=x onerror=alert(1)><script>alert(2)</script><h3 id=own>Next</h3>")
         assertEquals(listOf("Start & go", "Next"), p.headings.map { it.title })

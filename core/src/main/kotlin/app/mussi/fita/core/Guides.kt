@@ -38,13 +38,17 @@ object Guides {
         val out = StringBuilder()
         val headings = ArrayList<Heading>()
         val block = ArrayList<String>()
+        // How wide its writer's paragraphs are. A line that ends well before
+        // that, with room for the next word, was meant to end there: a list.
+        val wide = lines.filter { it.isNotBlank() && !rule.matches(it) }.map { it.trim().length }.sorted().let { if (it.isEmpty()) 0 else it[it.size * 3 / 4] }.coerceAtMost(90)
+        fun ends(line: String, next: String) = line.trim().length + 1 + next.trim().substringBefore(' ').length < wide * .8f
         fun flush() {
             if (block.isEmpty()) return
             if (block.any { drawn.containsMatchIn(it.trim()) }) out.append("<pre>").append(escape(block.joinToString("\n"))).append("</pre>\n")
             else {
                 out.append("<p>")
                 for ((i, line) in block.withIndex()) {
-                    if (i > 0) out.append(if (bullet.containsMatchIn(line)) "<br>" else " ")
+                    if (i > 0) out.append(if (bullet.containsMatchIn(line) || ends(block[i - 1], line)) "<br>" else " ")
                     out.append(escape(line.trim()))
                 }
                 out.append("</p>\n")
