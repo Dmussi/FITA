@@ -1,7 +1,7 @@
 name: Android
 on:
   push:
-    branches: ['**']
+    branches: ['**', '!start-pictures']
     tags: ['v*']
   workflow_dispatch:
 permissions:
@@ -79,6 +79,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -104,6 +106,12 @@ jobs:
           name: start
           path: start
           retention-days: 7
+      # The last tour's pictures, on a branch of their own with no history.
+      - if: always()
+        run: |
+          cd start && rm -rf library && git init -q -b start-pictures && git add -A
+          git -c user.name=FITA -c user.email=noreply@github.com commit -qm "The emulator's tour of $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" start-pictures
   # Every build of the rebuild is a public pre-release, "next", that FITA Next
   # updates itself from. One at a time: a new one takes the last one's place.
   preview:

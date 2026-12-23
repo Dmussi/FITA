@@ -2,7 +2,7 @@
 # library, opens every screen, and fails when FITA closes on the way.
 P=app.mussi.fita.launcher.next
 A=$P/app.mussi.fita.MainActivity
-mkdir -p start
+mkdir -p start; slow=
 adb install -r "$1" || exit 1
 adb shell wm size 1080x1920; adb shell wm density 400
 adb shell settings put secure immersive_mode_confirmations confirmed
@@ -12,7 +12,12 @@ up() {
   if [ -z "$(adb shell pidof $P)" ] || adb logcat -d -b crash | grep -q "$P"; then
     echo "FITA CLOSED at $1"; adb logcat -d -b crash | grep -v "^--" | cut -c1-240 | head -60; adb logcat -d -v time > start/log.txt; exit 1
   fi
-  if adb logcat -d -b system -b main | grep -q "ANR in $P"; then echo "FITA STOPPED ANSWERING at $1"; adb logcat -d -v time > start/log.txt; exit 1; fi
+  if [ -z "$slow" ] && adb logcat -d -b system -b main | grep -q "ANR in $P"; then
+    slow="$1"; echo "FITA STOPPED ANSWERING at $1"
+    adb logcat -d -b system -b main -v brief | grep -A14 "ANR in $P" | cut -c1-200 | head -30
+    # What the main thread was doing.
+    adb shell su 0 sh -c "'cat /data/anr/*'" 2>/dev/null | grep -A45 '"main" prio' | head -60
+  fi
   echo "  $1"
 }
 key() { adb shell input keyevent "$1"; sleep "${2:-1}"; }
@@ -37,4 +42,5 @@ show setup; up 50-setup 3; key 97; key 20; key 96; up 51-skipped
 key 3 3; adb shell am start -W -n $A > /dev/null; up 60-back-again 5
 key 26 2; key 26 2; adb shell wm dismiss-keyguard; adb shell am start -n $A > /dev/null; up 61-awake 5
 adb logcat -d -v time > start/log.txt
+[ -z "$slow" ] || { echo "FITA STOPPED ANSWERING at $slow"; exit 1; }
 echo "FITA STAYS UP"
