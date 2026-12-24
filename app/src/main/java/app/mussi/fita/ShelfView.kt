@@ -518,5 +518,5 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         }
     }
 
-    private companion object { const val KEEP = 7; val MOUTHS = setOf("gb", "gbc", "gba") }
+    private companion object { const val KEEP = 7; val MOUTHS = setOf("gb", "gbc") }
 }

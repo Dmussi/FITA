@@ -132,7 +132,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
             Stage.INSERTING -> {
                 opened = min(1f, opened + dt / 1.25f)
                 // With no television to look at, it is over sooner.
-                inserted += (if (deck != null && !television && inserted * Decks.ALL > Decks.POWER + .6f) 9f else 1f) * dt / (if (deck != null) Decks.ALL else if (!mouthOf(index) && Docks[systemOf(index)] != null) Docks.ALL else 1.15f)
+                inserted += (if (deck != null && !television && Decks[deck!!.id]?.kind != Decks.Kind.HAND && inserted * Decks.ALL > Decks.POWER + .6f) 9f else 1f) * dt / (if (deck != null) Decks.ALL else if (!mouthOf(index) && Docks[systemOf(index)] != null) Docks.ALL else 1.15f)
                 listen()
                 if (inserted >= 1f) { inserted = 1f; stage = Stage.INSIDE; onInserted(index) }
             }
@@ -145,7 +145,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         val deck = if (inserted > 0f && count > 0) deck else null
         val dock = if (deck == null && inserted > 0f && count > 0 && !mouthOf(index)) Docks[systemOf(index)] else null
         val t = inserted * if (deck != null) Decks.ALL else Docks.ALL
-        scene = null
+        scene = null; onOwnScreen = null
         // The view rises a little, to look down at a real console.
         val above = if (deck == null) 0f else ease(t, 0f, Decks.COMES)
         val from = deck?.let { Decks[it.id] }?.eye
@@ -167,6 +167,16 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
             standing(i, i - place.value, apart, room, away, draws, shades)
         }
         if (opened > 0f) hero(aspect, draws, shades, slot)
+        val own = onOwnScreen
+        if (deck != null && own != null) {
+            // A handheld's screen comes to you, or you to it.
+            val near = ease(t, Decks.LOOKS, Decks.FILLS)
+            val off = min(own[7] / (2 * HALF), own[6] / (2 * HALF * aspect)) * .97f
+            val from = FloatArray(3) { mix(eye[it], own[it] + own[3 + it] * off, near) }
+            val look = mix(.80f, Decks[deck.id]!!.eye[2], above)
+            view = Mat4.lookAt(from, floatArrayOf(own[0] * near, mix(look, own[1], near), own[2] * near))
+            return Frame(view, project, from, draws, shades, board, slot, ease(t, Decks.FILLS + .10f, Decks.ALL))
+        }
         if (deck != null) {
             if (television) view = Mat4.move(0f, -3.4f * ease(t, Decks.LOOKS, Decks.LOOKS + .62f), 0f) * view
             if (!television) return Frame(view, project, eye, draws, shades, board, slot, ease(t, Decks.POWER + .1f, Decks.POWER + .6f))
@@ -212,6 +222,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
 
     /** The console with the front game going in, as of this frame. */
     private var scene: Docks.Scene? = null
+    private var onOwnScreen: FloatArray? = null
 
     private fun hero(aspect: Float, draws: MutableList<Draw>, shades: MutableList<Shade>, slot: MutableList<Draw>) {
         val i = index
@@ -286,7 +297,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         val spin = if (media.round) out * 24f * sin(clock * .7f) + (if (dock != null) 0f else inserted * inserted * 540f) else 0f
         val hand = Mat4.move(px, py, pz) * Mat4.rotY(mix(turn, sway - (if (book) 10f else 0f), take) * (1 - over)) *
             Mat4.rotX(mix(tip, -4f, take) * (1 - over)) * Mat4.rotZ(-spin) * Mat4.scale(size)
-        if (deck != null) Decks.scene(deck, media, i, floatArrayOf(px, py, pz, size, mix(turn, sway - (if (book) 10f else 0f), take), mix(tip, -4f, take), spin), t).let { draws += it.draws; shades += it.shade }
+        if (deck != null) Decks.scene(deck, media, i, floatArrayOf(px, py, pz, size, mix(turn, sway - (if (book) 10f else 0f), take), mix(tip, -4f, take), spin), t).let { draws += it.draws; shades += it.shade; onOwnScreen = it.screen }
         else if (dock != null) scene = Docks.scene(systemOf(i), dock, media, i, hand, t, clock)
         else if (swing > .01f) for (part in media.parts) draws += Draw(part, hand, i, 1f, 1f)
         draws += glass

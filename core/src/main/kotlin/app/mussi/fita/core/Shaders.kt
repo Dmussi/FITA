@@ -100,9 +100,10 @@ void main() {
         return;
     }
     if (uSurface == 9) {
+        if (uMirror < 0.0) discard;
         // A small screen with the game on it: it shines by itself, in lines.
         vec2 q = vUv * 2.0 - 1.0;
-        vec3 t = texture(uPicture, vUv).rgb * (0.90 + 0.10 * sin(vUv.y * 160.0 * 6.2831));
+        vec3 t = texture(uPicture, vUv).rgb * (0.90 + 0.10 * sin(vUv.y * 160.0 * 6.2831) * (1.0 - smoothstep(0.15, 0.40, fwidth(vUv.y) * 160.0)));
         t = t * (1.12 - 0.30 * dot(q, q) * 0.5) + vec3(0.035, 0.045, 0.05);
         // Glass over it: the lamp, faintly, across a corner.
         t += vec3(0.16, 0.14, 0.11) * smoothstep(0.10, 0.0, abs(vUv.x - 0.80 + vUv.y * 0.35) - 0.06) * (1.0 - vUv.y) * 0.7;

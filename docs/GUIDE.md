@@ -24,7 +24,7 @@ Everything FITA does, in the order you'll want it.
 
 ## Get started
 
-1. Download **FITA-next.apk** from [the preview release](https://github.com/Dmussi/FITA/releases/tag/next) and open it on your device. Android asks you to allow installing from your browser the first time.
+1. Download **FITA.apk** from [the latest release](https://github.com/Dmussi/FITA/releases/latest) and open it on your device. Android asks you to allow installing from your browser the first time.
 2. Cappy shows you around. Choose your **ROM folder**: the one with a folder for each system inside.
 3. Choose your covers, look at your emulators, pick a room. You can skip any step.
 
@@ -86,7 +86,7 @@ Everything works by touch too. Swipe to browse, tap to open, tap the name at the
 
 First you choose a console, then its games come out as boxes. Cardboard boxes fold open and the cartridge rises out. Plastic cases open like a book. Disc cases have a clear lid. Press A once more and the game goes in, and your emulator starts.
 
-On the **NES, Super Nintendo and PlayStation** the real console comes onto the shelf, opens, takes the game and switches on, and the television shows its cover. Press **A** again to skip to the game, or **B** to take it back out before the television comes on. The **Game Boys** have their own cartridge slots.
+On the **NES, Super Nintendo, Master System, Mega Drive and PlayStation** the real console comes onto the shelf, takes the game and switches on, and the television shows its cover. The **Game Boy Advance** and **DS** show it on their own screens. Press **A** again to skip to the game, or **B** to take it back out before the screen comes on. The **Game Boy** and **Game Boy Color** have their own cartridge slots.
 
 ![A cartridge going in](pictures/play.gif)
 
