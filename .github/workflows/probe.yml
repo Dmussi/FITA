@@ -1,0 +1,24 @@
+name: probe
+on: { push: { branches: ["probe/**"] } }
+permissions: { contents: read }
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    env:
+      A: ${{ secrets.SCREENSCRAPER_DEV_ID }}
+      B: ${{ secrets.SCREENSCRAPER_DEV_PASSWORD }}
+      C: ${{ secrets.SCREENSCRAPER_SOFTNAME }}
+    steps:
+      - run: |
+          cat > p.py <<'P'
+          import json,os,urllib.request,urllib.parse
+          def ask(page,**k):
+              q=dict(devid=os.environ['A'],devpassword=os.environ['B'],softname=os.environ['C'],output='json',**k)
+              try: return json.loads(urllib.request.urlopen('https://api.screenscraper.fr/api2/'+page+'?'+urllib.parse.urlencode(q),timeout=60).read().decode('utf8','replace'))
+              except Exception as e: print('== failed',type(e).__name__,getattr(e,'code','')); return {}
+          for sid,w in ((17,'superstar'),(17,'mario & luigi'),(61,'jeanne'),(61,'arc')):
+              print('==',sid,w)
+              for g in ((ask('jeuRecherche.php',systemeid=sid,recherche=w).get('response') or {}).get('jeux') or []):
+                  if g.get('id'): print('==  ',g['id'],[(n['region'],n['text']) for n in g['noms']],'manuals:',[m.get('region') for m in g.get('medias',[]) if m['type']=='manuel'])
+          P
+          python3 p.py
