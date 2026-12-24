@@ -279,7 +279,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         val overY = SLOT + media.height * big * .5f + .50f
         // Out of a carton it slides along the box's own lean, clear of the
         // flaps, and only then comes up to you. A case hands it over at once.
-        val small = if (book) k else if (side) min(k, box.height * k * .86f / media.height) else min(k, box.width * k * .86f / media.width)
+        val small = if (book) k * Models.snug(box.width, box.height, media) else if (side) min(k, box.height * k * .86f / media.height) else min(k, box.width * k * .86f / media.width)
         val clear = if (book) 0f else ease(opened, .54f, .84f)
         val take = if (book) out else ease(opened, .78f, 1f)
         val path = clear * (if (side) box.width + media.width * small / k + .08f else box.height + media.height * small / k + .06f) / 2f

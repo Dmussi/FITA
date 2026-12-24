@@ -67,6 +67,9 @@ object Models {
         return if (system.box == Box.CARTON) carton(w, h, d) else opening(system, w, h, d)
     }
 
+    /** Media a little too big for its case, as a release of another shape can make it, is drawn that much smaller in there. */
+    fun snug(w: Float, h: Float, m: MediaModel) = min(1f, min((w - .08f) / m.width, (h - .08f) / m.height))
+
     private fun opening(system: GameSystem, w: Float, h: Float, d: Float): BoxModel {
         val jewel = system.box == Box.JEWEL
         val r = if (jewel) .012f else .035f
@@ -81,14 +84,18 @@ object Models {
         parts += Part(Shaper().ring(outer, inner, -d / 2 + t, d / 2 - t).mesh(), Surface.PLASTIC, system.shell)
         val m = media(system)
         val floor = -d / 2 + t
+        val fits = snug(w, h, m)
         if (m.round) {
             val hollow = Shaper()
-            hollow.ring(Outline.circle(m.width / 2 + .055f), Outline.circle(m.width / 2 + .02f), floor, floor + .03f)
+            // What holds the disc or cartridge never reaches past the walls.
+            val well = min(m.width / 2 * fits + .055f, min(w, h) / 2 - .023f)
+            hollow.ring(Outline.circle(well), Outline.circle(min(m.width / 2 * fits + .02f, well - .012f)), floor, floor + .03f)
             hollow.solid(Outline.circle(.075f, 32), floor, floor + .035f, .008f)
             parts += Part(hollow.mesh(), Surface.PLASTIC, shade(system.shell, 1.12f))
         } else {
-            val nest = Shaper().ring(Outline.round(m.width + .11f, m.height + .11f, .04f),
-                Outline.round(m.width + .02f, m.height + .02f, .02f), floor, floor + min(.045f, m.depth))
+            val nw = min(m.width * fits + .11f, w - .046f); val nh = min(m.height * fits + .11f, h - .046f)
+            val nest = Shaper().ring(Outline.round(nw, nh, .04f),
+                Outline.round(min(m.width * fits + .02f, nw - .024f), min(m.height * fits + .02f, nh - .024f), .02f), floor, floor + min(.045f, m.depth))
             parts += Part(nest.mesh(), Surface.PLASTIC, shade(system.shell, 1.12f))
         }
         // The front half turns on the left edge.

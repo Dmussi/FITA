@@ -59,6 +59,16 @@ class CoreTest {
         }
     }
 
+    @Test fun nothingSticksOutOfACase() {
+        // The Master System's cartridge holder once did at the sides, and a disc's at the top.
+        for (sys in Systems.all) for (shape in listOf(null, .55f, .7f, .8f, 1f, 1.13f, 1.4f, 1.7f)) {
+            val box = Models.box(sys, shape); if (box.kind == Box.CARTON) continue
+            for (part in box.parts) part.mesh.corners.let { c -> for (i in c.indices step 8) assertTrue("${sys.id} $shape ${part.surface} ${part.picture}", kotlin.math.abs(c[i]) < box.width / 2 + .003f && kotlin.math.abs(c[i + 1]) < box.height / 2 + .003f) }
+            val m = Models.media(sys); val k = Models.snug(box.width, box.height, m)
+            assertTrue("${sys.id} $shape", m.width * k < box.width - .07f && m.height * k < box.height - .07f)
+        }
+    }
+
     @Test fun everyCartridgeHasAWholeFace() {
         // The Game Boy's cut corner once left its front undrawn.
         fun face(p: Part): Float {
