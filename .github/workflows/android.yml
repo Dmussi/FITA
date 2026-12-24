@@ -38,8 +38,9 @@ jobs:
           FITA_PREVIEW_KEY: /home/runner/.android/debug.keystore
           FITA_DRIVE_ID: ${{ secrets.FITA_DRIVE_ID }}
           FITA_DRIVE_SECRET: ${{ secrets.FITA_DRIVE_SECRET }}
-          FITA_SCREENSCRAPER_ID: ${{ secrets.FITA_SCREENSCRAPER_ID }}
-          FITA_SCREENSCRAPER_KEY: ${{ secrets.FITA_SCREENSCRAPER_KEY }}
+          SCREENSCRAPER_DEV_ID: ${{ secrets.SCREENSCRAPER_DEV_ID }}
+          SCREENSCRAPER_DEV_PASSWORD: ${{ secrets.SCREENSCRAPER_DEV_PASSWORD }}
+          SCREENSCRAPER_SOFTNAME: ${{ secrets.SCREENSCRAPER_SOFTNAME }}
           SCREENSCRAPER_DEV_ID: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.SCREENSCRAPER_DEV_ID || '' }}
           SCREENSCRAPER_DEV_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.SCREENSCRAPER_DEV_PASSWORD || '' }}
           SCREENSCRAPER_SOFTNAME: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.SCREENSCRAPER_SOFTNAME || '' }}

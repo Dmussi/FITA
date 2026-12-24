@@ -19,8 +19,9 @@ android {
         resValue("string", "drive_id", System.getenv("FITA_DRIVE_ID").orEmpty())
         // FITA's key at ScreenScraper, not in plain sight: they ask for that.
         fun veiled(name: String) = System.getenv(name).orEmpty().toByteArray().withIndex().joinToString("") { (i, b) -> "%02x".format((b.toInt() xor (i * 7 + 41)) and 255) }
-        resValue("string", "scraper_id", veiled("FITA_SCREENSCRAPER_ID"))
-        resValue("string", "scraper_key", veiled("FITA_SCREENSCRAPER_KEY"))
+        resValue("string", "scraper_id", veiled("SCREENSCRAPER_DEV_ID"))
+        resValue("string", "scraper_key", veiled("SCREENSCRAPER_DEV_PASSWORD"))
+        resValue("string", "scraper_name", System.getenv("SCREENSCRAPER_SOFTNAME").orEmpty().ifBlank { "FITA" })
         resValue("string", "drive_secret", System.getenv("FITA_DRIVE_SECRET").orEmpty())
     }
     // The previews' one key (android.yml). Named here because Android's build

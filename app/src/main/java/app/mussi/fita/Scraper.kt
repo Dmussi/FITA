@@ -84,7 +84,7 @@ object Scraper {
     private fun ask(c: Context, page: String, with: List<Pair<String, String>>, who: Pair<String, String>? = null): String {
         val p = prefs(c)
         val (user, pass) = who ?: ((p.getString("user", null) ?: throw Sorry("Sign in to ScreenScraper first.")) to (runCatching { opened(p.getString("pass", "")!!) }.getOrNull() ?: throw Sorry("Sign in to ScreenScraper again.")))
-        val all = listOf("devid" to own(c, R.string.scraper_id), "devpassword" to own(c, R.string.scraper_key), "softname" to "FITA", "output" to "json", "ssid" to user, "sspassword" to pass) + with
+        val all = listOf("devid" to own(c, R.string.scraper_id), "devpassword" to own(c, R.string.scraper_key), "softname" to c.getString(R.string.scraper_name), "output" to "json", "ssid" to user, "sspassword" to pass) + with
         val said = open(API + page + all.joinToString("&", "?") { "${it.first}=${Uri.encode(it.second)}" }) { String(it.inputStream.most(6 shl 20), Charsets.UTF_8) }
         // It also refuses in plain words with nothing wrong in the code.
         if (!said.trimStart().startsWith("{")) throw ScreenScraper.refusal(200, said)?.let { Sorry(it) } ?: Sorry("ScreenScraper doesn't know this game.", false)
