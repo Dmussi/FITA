@@ -24,10 +24,10 @@ import app.mussi.fita.core.Skins
 import kotlin.math.max
 import kotlin.math.min
 
-/** A game's pictures, ready for its box. What no scan has, FITA prints itself. */
-class GameArt(val front: Bitmap, val pictures: Map<Picture, Bitmap>, val glow: Bitmap, val aspect: Float?,
-              /** The shape of what the television shows. */
-              val play: Float)
+/** What is seen of a shut box: ready first, so no box stands bare. What no scan has, FITA prints itself. */
+class BoxArt(val front: Bitmap, val pictures: Map<Picture, Bitmap>, val glow: Bitmap, val aspect: Float?, internal val w: Float, internal val h: Float, internal val mean: Int)
+/** What is seen once it opens, and what the screen shows. [play] is that one's shape. */
+class InnerArt(val pictures: Map<Picture, Bitmap>, val play: Float)
 
 object Art {
     private const val EDGE = 720
@@ -43,7 +43,7 @@ object Art {
         }.getOrNull()
     }
 
-    fun of(context: Context, game: Game, boxOf: (Float?) -> Pair<Float, Float>, depth: Float, label: Pair<Float, Float>, round: Boolean): GameArt {
+    fun box(context: Context, game: Game, boxOf: (Float?) -> Pair<Float, Float>, depth: Float): BoxArt {
         val scan = load(context, game.art["covers"])
         val aspect = scan?.let { it.width / it.height.toFloat() }
         val (w, h) = boxOf(aspect)
@@ -51,22 +51,35 @@ object Art {
         val front = scan ?: printed(game, (tall * w / max(w, h)).toInt(), (tall * h / max(w, h)).toInt())
         val glow = Bitmap.createScaledBitmap(front, 16, 16, true).let { soften(it) }
         val mean = average(glow)
-        val shot = load(context, game.art["screenshots"] ?: game.art["titlescreens"], 480)
-        val cart = cartridge(context, game, round)
-        val title = (load(context, game.art["titlescreens"]) ?: load(context, game.art["screenshots"]))?.let(::crisp)
-        // A DS or 3DS shows both its screens in one picture, one over the other.
-        val twin = title != null && game.system.id in setOf("nds", "3ds") && title.height > title.width * 1.05f
-        val play = if (twin) Bitmap.createBitmap(title!!, 0, 0, title.width, title.height / 2) else title ?: front
-        val low = if (twin) Bitmap.createBitmap(title!!, 0, title.height - title.height / 2, title.width, title.height / 2) else play
-        val pictures = mapOf(
+        return BoxArt(front, mapOf(
             Picture.FRONT to front,
             Picture.SPINE to (load(context, game.art["spines"])?.takeIf { it.height > it.width } ?: spine(game.title, depth / h, mean)),
-            Picture.BACK to (load(context, game.art["backcovers"]) ?: back(game, w / h, mean, shot)),
-            Picture.TOP to top(game, w / depth, mean),
-            Picture.INSIDE to booklet(game, w / h, shot ?: front),
-            Picture.PLAY to play, Picture.PLAY_LOW to low,
-            Picture.LABEL to (cart?.second ?: label(context, game, front, label.first / label.second, round))) + (cart?.let { mapOf(Picture.SHELL to it.first) } ?: emptyMap())
-        return GameArt(front, pictures, glow, aspect, if (title == null) w / h else CartFace.onTelevision(play.width / play.height.toFloat()))
+            Picture.TOP to top(game, w / depth, mean)), glow, aspect, w, h, mean)
+    }
+
+    fun inner(context: Context, game: Game, box: BoxArt, label: Pair<Float, Float>, round: Boolean): InnerArt {
+        val front = box.front; val shape = box.w / box.h
+        val shot = load(context, game.art["screenshots"] ?: game.art["titlescreens"], 480)
+        val cart = cartridge(context, game, round)
+        val title = (load(context, game.art["titlescreens"]) ?: load(context, game.art["screenshots"]))?.let(::crisp)?.let { if (game.system.id == "gb") green(it) else it }
+        // A DS or 3DS shows both its screens in one picture, one over the other.
+        val twin = title != null && game.system.id in setOf("nds", "3ds") && title.height > title.width * 1.05f
+        val play = if (twin) Bitmap.createBitmap(title!!, 0, 0, title.width, title.height / 2) else title ?: if (game.system.id == "gb") green(front) else front
+        val low = if (twin) Bitmap.createBitmap(title!!, 0, title.height - title.height / 2, title.width, title.height / 2) else null
+        return InnerArt(mapOf(
+            Picture.BACK to (load(context, game.art["backcovers"]) ?: back(game, shape, box.mean, shot)),
+            Picture.INSIDE to booklet(game, shape, shot ?: front),
+            Picture.PLAY to play,
+            Picture.LABEL to (cart?.second ?: label(context, game, front, label.first / label.second, round))) +
+            (cart?.let { mapOf(Picture.SHELL to it.first) } ?: emptyMap()) + (low?.let { mapOf(Picture.PLAY_LOW to it) } ?: emptyMap()),
+            if (title == null) shape else CartFace.onTelevision(play.width / play.height.toFloat()))
+    }
+
+    /** As the first Game Boy showed it: its light and dark in that screen's greens. */
+    private fun green(b: Bitmap): Bitmap = canvas(b.width, b.height) { c ->
+        val dark = floatArrayOf(24f, 58f, 30f); val light = floatArrayOf(164f, 186f, 34f); val grey = floatArrayOf(.299f, .587f, .114f)
+        val m = FloatArray(20); for (r in 0..2) { for (k in 0..2) m[r * 5 + k] = grey[k] * (light[r] - dark[r]) / 255f; m[r * 5 + 4] = dark[r] }; m[18] = 1f
+        c.drawBitmap(b, 0f, 0f, Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(m) })
     }
 
     /** An old game's small picture made bigger with its pixels whole, so it isn't a blur on a big screen. */

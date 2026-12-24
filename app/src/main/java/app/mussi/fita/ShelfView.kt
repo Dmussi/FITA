@@ -134,7 +134,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
     // ---- Drawing --------------------------------------------------------
 
     private class Buffers(val vao: Int, val vbo: Int, val ibo: Int, val count: Int)
-    private class Dress(val pictures: Map<Picture, Int>, val glow: Int, val colour: FloatArray, val play: Float)
+    private class Dress(val pictures: MutableMap<Picture, Int>, val glow: Int, val colour: FloatArray) { var play = 1f }
 
     private inner class Program(vertex: String, fragment: String) {
         val id = glCreateProgram()
@@ -190,7 +190,12 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         private val buffers = IdentityHashMap<Mesh, Buffers>()
         private val dressed = HashMap<Int, Dress>()
         private val asked: MutableSet<Int> = ConcurrentHashMap.newKeySet()
-        private val ready = java.util.concurrent.ConcurrentLinkedQueue<Triple<Int, Int, GameArt>>()
+        private val ready = java.util.concurrent.ConcurrentLinkedQueue<Triple<Int, Int, BoxArt?>>()
+        private val opened = java.util.concurrent.ConcurrentLinkedQueue<Triple<Int, Int, InnerArt>>()
+        /** The boxes stay out of sight until the first of them have their covers: since when, or 0. */
+        private var waiting = 0L
+        /** Those with no picture to be had: they are shown as they are. */
+        private val bare = HashSet<Int>()
         private val loader = Executors.newFixedThreadPool(2) { Thread(it, "fita-art").apply { priority = Thread.MIN_PRIORITY } }
         /** Goes up with each new library: late pictures of an old one are dropped. */
         @Volatile private var edition = 0
@@ -215,7 +220,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         fun show(list: List<Game>, index: Int) {
             edition++
             for (d in dressed.values) drop(d)
-            dressed.clear(); asked.clear(); ready.clear(); shapes.clear()
+            dressed.clear(); asked.clear(); ready.clear(); opened.clear(); bare.clear(); shapes.clear()
             glowOf = -1; newGlow = blank; oldGlow = blank
             games = list
             shelf.onCue = { c -> post { Sounds.play(when (c) { Shelf.Cue.SLOT -> Sounds.Of.SLOT; Shelf.Cue.POWER -> Sounds.Of.POWER; Shelf.Cue.SCREEN -> Sounds.Of.SCREEN; else -> Sounds.Of.DOOR }) } }
@@ -226,7 +231,8 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             if (lobbyUp) capy.jump() else capy.cross()
             lobbyUp = false
             lobbyAway.target = 1f
-            shelfAway.value = maxOf(shelfAway.value, .55f); shelfAway.target = 0f
+            shelfAway.value = maxOf(shelfAway.value, .55f); shelfAway.target = shelfAway.value
+            waiting = SystemClock.uptimeMillis()
         }
 
         fun systems(list: List<Place>, index: Int) {
@@ -239,14 +245,14 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         }
 
         fun leave() {
-            lobbyUp = true
+            lobbyUp = true; waiting = 0L
             lobbyAway.target = 0f; shelfAway.target = 1f
             shelf.returned()
         }
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             // A new surface may be a new context: nothing old is there.
-            photos.clear(); buffers.clear(); dressed.clear(); asked.clear(); ready.clear(); glowOf = -1
+            photos.clear(); buffers.clear(); dressed.clear(); asked.clear(); ready.clear(); opened.clear(); bare.clear(); glowOf = -1
             solid = Program(Shaders.SOLID_VERTEX, Shaders.SOLID_FRAGMENT)
             room = Program(Shaders.ROOM_VERTEX, Shaders.ROOM_FRAGMENT)
             shade = Program(Shaders.SHADE_VERTEX, Shaders.SHADE_FRAGMENT)
@@ -298,7 +304,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             tell()
             draw()
             // A shelf left alone stops moving, and stops using the battery.
-            if (!shelf.moving && !lobby.moving && !(capyOn && capy.busy) && lobbyAway.resting && shelfAway.resting && glowMix >= 1f && ready.isEmpty() &&
+            if (!shelf.moving && !lobby.moving && !(capyOn && capy.busy) && lobbyAway.resting && shelfAway.resting && glowMix >= 1f && ready.isEmpty() && opened.isEmpty() && waiting == 0L &&
                 SystemClock.uptimeMillis() - lastTouch > 20_000) { renderMode = RENDERMODE_WHEN_DIRTY; last = 0L }
         }
 
@@ -322,19 +328,28 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             if (games.isEmpty()) return
             val at = shelf.index
             val id = games[at].system.id
-            if (sought.add(id)) loader.execute { runCatching { decks[id] = Deck.read(id, context.assets.open("decks/$id.deck").use { it.readBytes() }) } }
             // One part a frame goes to the graphics chip, long before it is seen.
             decks[id]?.bits?.firstOrNull { it.part.mesh !in buffers }?.let { buffers[it.part.mesh] = upload(it.part.mesh) }
             // Nearest first, so the game in front is never the one waiting.
             for (k in 0..KEEP) for (i in intArrayOf(at + k, at - k)) if (i in games.indices && asked.add(i)) ask(i)
-            repeat(2) {
+            // Behind the covers in the queue: nobody opens a box that soon.
+            if (sought.add(id)) loader.execute { runCatching { decks[id] = Deck.read(id, context.assets.open("decks/$id.deck").use { it.readBytes() }) } }
+            // While the boxes are still out of sight, no frame is too long.
+            repeat(if (waiting != 0L) 4 else 2) {
                 val (made, i, art) = ready.poll() ?: return@repeat
                 if (made != edition || i !in asked) return@repeat
+                if (art == null) { bare += i; return@repeat }
                 art.aspect?.let { shapes[i] = it }
                 val mean = Bitmap.createScaledBitmap(art.glow, 1, 1, true).getPixel(0, 0)
-                dressed.put(i, Dress(art.pictures.mapValues { texture(it.value, true) }, texture(art.glow, false),
-                    floatArrayOf(Color.red(mean) / 255f, Color.green(mean) / 255f, Color.blue(mean) / 255f), art.play))?.let(::drop)
+                dressed.put(i, Dress(art.pictures.mapValuesTo(HashMap()) { texture(it.value, true) }, texture(art.glow, false),
+                    floatArrayOf(Color.red(mean) / 255f, Color.green(mean) / 255f, Color.blue(mean) / 255f)))?.let(::drop)
             }
+            // The insides, when no cover is waiting.
+            if (ready.isEmpty()) opened.poll()?.let { (made, i, art) ->
+                if (made == edition) dressed[i]?.let { d -> d.play = art.play; for ((k, b) in art.pictures) d.pictures.put(k, texture(b, true))?.let { old -> glDeleteTextures(1, intArrayOf(old), 0) } }
+            }
+            if (waiting != 0L && (SystemClock.uptimeMillis() - waiting > 700 || intArrayOf(at, at - 1, at + 1).all { it !in games.indices || it in dressed || it in bare })) { waiting = 0L; shelfAway.target = 0f }
+            if (bare.size > 40) bare.removeAll { it !in asked }
             if (glowOf != at) dressed[at]?.let { d ->
                 oldGlow = newGlow; newGlow = d.glow; glowOf = at; glowMix = 0f; tint = d.colour
             }
@@ -353,10 +368,11 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
                     val ys = (c.indices step 8).map { c[it + 1] }
                     (xs.max() - xs.min()) to (ys.max() - ys.min())
                 }
-                val art = runCatching {
-                    Art.of(context, game, { a -> Models.box(game.system, a).let { it.width to it.height } }, game.system.size.third / 100f, label, media.round)
-                }.getOrNull() ?: return@execute
+                val art = runCatching { Art.box(context, game, { a -> Models.box(game.system, a).let { it.width to it.height } }, game.system.size.third / 100f) }.getOrNull()
                 ready += Triple(made, i, art)
+                if (art != null) loader.execute {
+                    if (made == edition && i in asked) runCatching { Art.inner(context, game, art, label, media.round) }.getOrNull()?.let { opened += Triple(made, i, it); requestRender() }
+                }
                 requestRender()
             }
         }
@@ -390,13 +406,16 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glDisable(GL_DEPTH_TEST); glDepthMask(true)
             glClearColor(0f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
             shelf.television = roomLook.id != "own"
-            val f = shelf.frame(aspect, shelfAway.value)
+            val all = shelf.frame(aspect, shelfAway.value)
+            // A box without its cover yet isn't there yet.
+            val f = if (waiting != 0L) all.copy(draws = emptyList(), shades = emptyList()) else all
+            val seen = f.draws.filter { it.game < 0 || it.game in dressed || it.game in bare }
             val front = lobby.draws(lobbyAway.value)
             val see = f.project * f.view
             val far = see.point(0f, 0f, -1.2f)
 
             glUseProgram(room.id)
-            glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D, dressed[shelf.index]?.pictures?.get(Picture.PLAY) ?: blank)
+            glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D, dressed[shelf.index]?.pictures?.let { it[Picture.PLAY] ?: it[Picture.FRONT] } ?: blank)
             glUniform1i(room["uGame"], 4); glUniform1f(room["uNear"], f.near); glUniform1f(room["uOn"], f.on)
             glUniform1f(room["uShape"], dressed[shelf.index]?.play ?: 1f)
             glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, softRoom)
@@ -420,9 +439,9 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             // The reflection: its depth first, so nothing shows through a shut box.
             glUniform1f(solid["uMirror"], -1f)
             glColorMask(false, false, false, false); glDepthFunc(GL_LESS)
-            for (d in f.draws) part(d, 1f)
+            for (d in seen) part(d, 1f)
             glColorMask(true, true, true, true); glDepthFunc(GL_LEQUAL)
-            for (d in f.draws) part(d, 1f - f.dark)
+            for (d in seen) part(d, 1f - f.dark)
             val him = if (capyOn) capy.draws(1f - f.dark) else emptyList()
             him.getOrNull(1)?.let { part(it, 1f, capySheet) }
             glClear(GL_DEPTH_BUFFER_BIT)
@@ -445,7 +464,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS)
             glUseProgram(solid.id)
             glUniform1f(solid["uMirror"], 1f)
-            for (d in f.draws) part(d, 1f - f.dark)
+            for (d in seen) part(d, 1f - f.dark)
             for (d in f.slot) part(d, 1f - f.dark)
             glDisable(GL_DEPTH_TEST)
             for (d in front) photo(d)
@@ -478,7 +497,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glUniform3f(solid["uColour"], (c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f)
             glUniform1f(solid["uAlpha"], d.alpha); glUniform1f(solid["uLight"], d.light * light)
             glUniform1i(solid["uSurface"], d.part.surface.id); glUniform1i(solid["uHasPicture"], if (picture) 1 else 0)
-            if (picture) glBindTexture(GL_TEXTURE_2D, if (wear != 0) wear else if (d.part.picture == Picture.SHELL) dressed[d.game]?.pictures?.get(Picture.SHELL) ?: cart(games[d.game].system) else dressed[d.game]?.pictures?.get(d.part.picture) ?: blank)
+            if (picture) glBindTexture(GL_TEXTURE_2D, if (wear != 0) wear else if (d.part.picture == Picture.SHELL) dressed[d.game]?.pictures?.get(Picture.SHELL) ?: cart(games[d.game].system) else dressed[d.game]?.pictures?.let { it[d.part.picture] ?: if (d.part.picture == Picture.PLAY_LOW) it[Picture.PLAY] else null } ?: blank)
             val b = buffers.getOrPut(d.part.mesh) { upload(d.part.mesh) }
             glBindVertexArray(b.vao)
             glDrawElements(GL_TRIANGLES, b.count, GL_UNSIGNED_SHORT, 0)

@@ -8,7 +8,7 @@ class Draw(val part: Part, val at: Mat4, val game: Int, val alpha: Float, val li
 /** A soft shadow on the floor under something. */
 class Shade(val x: Float, val z: Float, val w: Float, val d: Float, val turn: Float, val strength: Float)
 
-class Frame(
+data class Frame(
     val view: Mat4, val project: Mat4, val eye: FloatArray,
     val draws: List<Draw>, val shades: List<Shade>,
     /** The wooden board everything stands on. */
