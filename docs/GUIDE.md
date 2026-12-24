@@ -72,8 +72,8 @@ Games can also be one or two folders deeper, like `psx/Game Name/Game Name.cue`.
 | **A** | See its games | Open the box | Play, and again to skip |
 | **B** | | Back to the consoles | Put the game back |
 | **X** | | Favorite | |
-| **Y** | Search | Search | |
-| **L1, R1** | Next console | Next system | |
+| **Y** | Search | Search | Read the manual |
+| **L1, R1** | Next console | Next system | Turn the box round |
 | **L2, R2** | | Next letter | |
 | **Select** | Emulator | Emulator | |
 | **Start** | Menu | Menu | Menu |
