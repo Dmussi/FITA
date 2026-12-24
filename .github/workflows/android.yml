@@ -183,4 +183,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" FITA.apk FITA.apk.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --title "FITA $GITHUB_REF_NAME" --generate-notes --notes "Download FITA.apk directly below. Stable builds install beside the earlier prototype. Select your folders once, then use Settings > Check for updates."
+          # A release made by hand on GitHub gets its files; a tag alone gets its release.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" FITA.apk FITA.apk.sha256 --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" FITA.apk FITA.apk.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --title "FITA $GITHUB_REF_NAME" --generate-notes
+          fi
