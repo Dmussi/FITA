@@ -18,7 +18,7 @@ In Brazil, a game cartridge is a *fita*.
 ## What's inside
 
 - **A real 3D shelf** for 23 systems, from the Game Boy to the Switch, with your own covers, spines and cartridge labels, or those FITA gets from ScreenScraper with your account there.
-- **Games go into real consoles.** The NES, Super Nintendo, Nintendo 64, GameCube, Wii, Master System, Mega Drive, Dreamcast, PlayStation, PlayStation 2 and Atari 2600 take the game and switch on, and the old TV shows its title screen. The Game Boy, Game Boy Color, Game Boy Advance, DS and 3DS light up their own screens. More consoles are on the way.
+- **Games go into real consoles, all 23 of them.** The NES, Super Nintendo, Nintendo 64, GameCube, Wii, Master System, Mega Drive, Dreamcast, PlayStation, PlayStation 2, PC Engine and Atari 2600 take the game and switch on, and the old TV shows its title screen. The Game Boy, Game Boy Color, Game Boy Advance, DS, 3DS, Switch, PSP, Game Gear, Lynx, Neo Geo Pocket and WonderSwan light up their own screens.
 - **Your emulators.** RetroArch and more than 25 others. Choose one per system.
 - **Two screens.** On a dual-screen handheld the lower one shows screenshots, the game's story, achievements, and a guide that stays open while you play.
 - **Guides that work offline.** Find a walkthrough once, keep it, and pick up where you left off.
@@ -75,7 +75,7 @@ FITA and Cappy are made by **Diego Mussi**, with ChatGPT and Claude.
 - The bedroom, Cappy, the Atari 2600 cartridge and the pictures of the Game Boy, Game Boy Color, Game Boy Advance, DS, 3DS, NES, Super Nintendo, Nintendo 64, Wii, PlayStation, PlayStation 2 and PSP were made by Diego with ChatGPT.
 - The consoles that games go into are 3D models Diego made with ChatGPT.
 - The bedroom at other times of day is made from that painting (`tools/rooms`), and every sound is made by `tools/sounds/make.py`.
-- The other consoles are photographs by [Evan Amos](https://commons.wikimedia.org/wiki/User:Evan-Amos), public domain (Neo Geo Pocket and WonderSwan: CC0).
+- The consoles you choose from include photographs by [Evan Amos](https://commons.wikimedia.org/wiki/User:Evan-Amos), public domain (Neo Geo Pocket and WonderSwan: CC0).
 - The DS, 3DS, Nintendo 64, Switch, PSP and disc faces were made by Diego and Claude for D-Slot, the cards and cartridge from Diego's own photos.
 - **The Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, Lynx, Neo Geo Pocket and WonderSwan cartridges are from [slot. for Android](https://github.com/Baggio94/slot-for-android) by Baggio94**, a port of [slot.](https://slot-cfw.fyi/) by Brandon Kowalski, with artwork by [Markus](https://github.com/MarkusMaribu). They are used under the [GPL-3.0](art/carts/slot/LICENSE); see [art/carts/slot](art/carts/slot/README.md).
 - Get Apps lists the [Obtainium Emulation Pack](https://github.com/RJNY/Obtainium-Emulation-Pack) by RJNY and others, public domain. Covers come from the [libretro project](https://github.com/libretro-thumbnails/libretro-thumbnails), and artwork and descriptions from [ScreenScraper](https://www.screenscraper.fr) and its community.
