@@ -18,6 +18,7 @@ In Brazil, a game cartridge is a *fita*.
 ## What's inside
 
 - **A real 3D shelf** for 23 systems, from the Game Boy to the Switch, with your own covers, spines and cartridge labels, or those FITA gets from ScreenScraper with your account there.
+- **The box in your hands.** Open it, turn it round to read its back, and read the real manual over the whole screen.
 - **Games go into real consoles, all 23 of them.** The NES, Super Nintendo, Nintendo 64, GameCube, Wii, Master System, Mega Drive, Dreamcast, PlayStation, PlayStation 2, PC Engine and Atari 2600 take the game and switch on, and the old TV shows its title screen. The Game Boy, Game Boy Color, Game Boy Advance, DS, 3DS, Switch, PSP, Game Gear, Lynx, Neo Geo Pocket and WonderSwan light up their own screens.
 - **Your emulators.** RetroArch and more than 25 others. Choose one per system.
 - **Two screens.** On a dual-screen handheld the lower one shows screenshots, the game's story, achievements, and a guide that stays open while you play.
