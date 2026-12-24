@@ -155,7 +155,7 @@ class MainActivity : Activity() {
     /** The shelf is heard: a box passes, opens, shuts, and a game goes in. */
     private fun sound(i: Int, s: Shelf.Stage) {
         if (s == stage) { if (i != index && i >= 0) Sounds.play(Sounds.Of.TICK) }
-        else when (s) { Shelf.Stage.OPENING -> Sounds.play(Sounds.Of.OPEN, 180); Shelf.Stage.CLOSING -> Sounds.play(Sounds.Of.SHUT, 250); Shelf.Stage.INSERTING -> Sounds.play(Sounds.Of.SLOT, 950); else -> {} }
+        else when (s) { Shelf.Stage.OPENING -> Sounds.play(Sounds.Of.OPEN, 180); Shelf.Stage.CLOSING -> Sounds.play(Sounds.Of.SHUT, 250); Shelf.Stage.INSERTING -> Sounds.play(Sounds.Of.SLOT, 330); else -> {} }
     }
 
     private fun roms(): Uri? = prefs.getString("roms", null)?.let(Uri::parse)
