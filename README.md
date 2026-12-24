@@ -17,7 +17,7 @@ In Brazil, a game cartridge is a *fita*.
 
 ## What's inside
 
-- **A real 3D shelf** for 23 systems, from the Game Boy to the Switch, with your own covers, spines and cartridge labels.
+- **A real 3D shelf** for 23 systems, from the Game Boy to the Switch, with your own covers, spines and cartridge labels, or those FITA gets from ScreenScraper with your account there.
 - **Games go into real consoles.** The NES, Super Nintendo, Nintendo 64, GameCube, Wii, Master System, Mega Drive, Dreamcast, PlayStation, PlayStation 2 and Atari 2600 take the game and switch on, and the old TV shows its title screen. The Game Boy, Game Boy Color, Game Boy Advance, DS and 3DS light up their own screens. More consoles are on the way.
 - **Your emulators.** RetroArch and more than 25 others. Choose one per system.
 - **Two screens.** On a dual-screen handheld the lower one shows screenshots, the game's story, achievements, and a guide that stays open while you play.
@@ -78,7 +78,7 @@ FITA and Cappy are made by **Diego Mussi**, with ChatGPT and Claude.
 - The other consoles are photographs by [Evan Amos](https://commons.wikimedia.org/wiki/User:Evan-Amos), public domain (Neo Geo Pocket and WonderSwan: CC0).
 - The DS, 3DS, Nintendo 64, Switch, PSP and disc faces were made by Diego and Claude for D-Slot, the cards and cartridge from Diego's own photos.
 - **The Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, Lynx, Neo Geo Pocket and WonderSwan cartridges are from [slot. for Android](https://github.com/Baggio94/slot-for-android) by Baggio94**, a port of [slot.](https://slot-cfw.fyi/) by Brandon Kowalski, with artwork by [Markus](https://github.com/MarkusMaribu). They are used under the [GPL-3.0](art/carts/slot/LICENSE); see [art/carts/slot](art/carts/slot/README.md).
-- Get Apps lists the [Obtainium Emulation Pack](https://github.com/RJNY/Obtainium-Emulation-Pack) by RJNY and others, public domain. Covers come from the [libretro project](https://github.com/libretro-thumbnails/libretro-thumbnails).
+- Get Apps lists the [Obtainium Emulation Pack](https://github.com/RJNY/Obtainium-Emulation-Pack) by RJNY and others, public domain. Covers come from the [libretro project](https://github.com/libretro-thumbnails/libretro-thumbnails), and artwork and descriptions from [ScreenScraper](https://www.screenscraper.fr) and its community.
 - Console and game names, designs and covers belong to their makers. FITA isn't connected with them.
 
 ## License

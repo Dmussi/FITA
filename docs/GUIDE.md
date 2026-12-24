@@ -96,10 +96,11 @@ New games in your folder? **Settings > Games and Artwork > Scan for Games**.
 
 ## Covers and artwork
 
-FITA uses artwork from two places, yours first:
+FITA uses artwork from three places, yours first:
 
 - **Your ES-DE artwork.** Choose your ES-DE folder, or the `downloaded_media` folder inside it. Covers, back covers, spines, screenshots, title screens, logos, fan art and pictures of the cartridges all find their place. Descriptions come from `gamelist.xml`.
 - **The internet.** **Settings > Games and Artwork > Get Missing Covers** finds covers and screenshots in the libretro project's collection. It's free and needs no account. It works best when your files have full names, like `Game Title (USA).gba`.
+- **ScreenScraper.** **Settings > Games and Artwork > ScreenScraper** signs you in with your own free account from [screenscraper.fr](https://www.screenscraper.fr). It then finds what is missing, one system at a time or all: covers, spines, backs, whole cartridges, screenshots, title screens and descriptions. A game takes some seconds and your account has a daily limit, but you can stop at any time and go on later. For one game, open its menu and choose **Get Artwork**. Your password is kept encrypted on your device.
 
 A game without a cover gets a box with its name printed on it.
 
@@ -231,5 +232,6 @@ FITA has no account of its own, no ads and no tracking. Your library, play time 
 
 - **GitHub**, to look for a new FITA and the list for Get Apps, and the makers' own pages for the apps you install.
 - **The libretro project**, for covers.
+- **ScreenScraper** and its community, for artwork and descriptions.
 - **RetroAchievements**, your **RomM** server and **Syncthing** on your device, if you connect them.
 - **The websites you open** to find a guide.
