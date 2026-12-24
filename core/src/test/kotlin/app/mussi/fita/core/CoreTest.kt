@@ -236,6 +236,7 @@ class CoreTest {
 
     @Test fun aHackIsFoundByName() {
         assertEquals("Banjo-Kazooie", ScreenScraper.asked("Banjo-Kazooie+NS v2.0")); assertEquals("Super Mario Land DX", ScreenScraper.asked("Super Mario Land DX")); assertEquals("Vice City", ScreenScraper.asked("Vice City"))
+        val saga = "Mario & Luigi: Superstar Saga + Bowser's Minions"; assertEquals(saga, ScreenScraper.asked(saga)); assertTrue(ScreenScraper.same(listOf("Mario & Luigi : Superstar Saga + Bowser's Minions"), saga))
         assertEquals(listOf("banjo kazooie", "kazooie", "banjo"), ScreenScraper.tries("banjo kazooie ")); assertEquals(listOf("Banjo"), ScreenScraper.tries("Banjo"))
         assertEquals(2, ScreenScraper.fits(listOf("Banjo-Kazooie"), "banjo kazooie")); assertEquals(1, ScreenScraper.fits(listOf("Banjo-Tooie"), "banjo kazooie")); assertEquals(1, ScreenScraper.fits(listOf("Pokémon Red"), "pokemon"))
         assertEquals(2, ScreenScraper.full("Banjo-Kazooie")); assertEquals(0, ScreenScraper.fits(listOf("Tetris"), "banjo"))

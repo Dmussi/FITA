@@ -38,9 +38,9 @@ object ScreenScraper {
 
     private fun words(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
 
-    /** What to look for first when a hack isn't known: the game it was made from, without its version. */
+    /** What to look for first when a hack isn't known: the game it was made from, without its version. "Kazooie+NS" is a hack's mark, "Superstar Saga + Bowser's Minions" a title. */
     fun asked(title: String): String =
-        title.substringBefore('+').replace(Regex("""\s+(v|ver|version|rev)\.?\s*\d.*$""", RegexOption.IGNORE_CASE), "").trim().ifEmpty { title.trim() }
+        title.replace(Regex("""(?<=\S)\+\S.*$"""), "").replace(Regex("""\s+(v|ver|version|rev)\.?\s*\d.*$""", RegexOption.IGNORE_CASE), "").trim().ifEmpty { title.trim() }
 
     /** It finds a name only as it is written there: "banjo kazooie" misses Banjo-Kazooie. So the long words are asked for too, one at a time. */
     fun tries(asked: String): List<String> = (listOf(asked.trim()) + words(asked).filter { it.length > 2 }.sortedByDescending { it.length }.take(3)).filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
