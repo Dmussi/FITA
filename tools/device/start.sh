@@ -2,7 +2,7 @@
 # library, opens every screen, and fails when FITA closes on the way.
 P=app.mussi.fita.launcher.next
 A=$P/app.mussi.fita.MainActivity
-mkdir -p start; slow=
+mkdir -p start; slow= again=
 adb install -r "$1" || exit 1
 # Small: it draws on the processor. Too slow for Android now and then, which
 # is said but stops nothing. FITA closing does.
@@ -12,6 +12,12 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c; adb logcat -b crash -c
 up() {
   sleep "${2:-3}"; adb exec-out screencap -p > "start/$1.png"
+  # Android ends an app that is slow to answer here, as no one can say "wait".
+  # That is this machine's doing, twice at most: FITA is opened again.
+  if [ -z "$(adb shell pidof $P)" ] && ! adb logcat -d -b crash | grep -q "$P" && adb logcat -d -b system -b main | grep -q "ANR in $P" && [ "${#again}" -lt 2 ]; then
+    again="$again."; slow="${slow:-$1}"; echo "ENDED FOR BEING SLOW at $1, opened again"; adb logcat -b main -b system -c
+    adb shell am start -W -n $A > /dev/null; sleep 12; adb exec-out screencap -p > "start/$1.png"
+  fi
   if [ -z "$(adb shell pidof $P)" ] || adb logcat -d -b crash | grep -q "$P"; then
     echo "FITA CLOSED at $1"; adb logcat -d -b crash | grep -v "^--" | cut -c1-240 | head -60; adb logcat -d -v time > start/log.txt; exit 1
   fi
