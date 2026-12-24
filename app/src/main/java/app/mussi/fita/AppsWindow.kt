@@ -212,12 +212,13 @@ class AppsWindow(private val activity: Activity, private val at: String = ALL, p
 }
 
 /** One line to type, with Android's own keyboard. */
-class GlassAsk(activity: Activity, title: String, note: String, hint: String, secret: Boolean = false, private val done: (String) -> Unit) : GlassDialog(activity) {
+class GlassAsk(activity: Activity, title: String, note: String, hint: String, secret: Boolean = false, start: String = "", private val done: (String) -> Unit) : GlassDialog(activity) {
     private val line = EditText(activity)
     init {
         val dp = { v: Int -> Glass.dp(activity, v) }
         line.apply {
             setTextColor(Glass.INK); setHintTextColor(Glass.MUTED); this.hint = hint; textSize = 17f; isSingleLine = true
+            if (start.isNotEmpty()) { setText(start); setSelection(start.length) }
             inputType = InputType.TYPE_CLASS_TEXT or (if (secret) InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_TEXT_VARIATION_URI); imeOptions = EditorInfo.IME_ACTION_DONE
             background = Glass.pill(activity, true); setPadding(dp(14), dp(12), dp(14), dp(12))
             setOnEditorActionListener { _, _, _ -> finish(); true }

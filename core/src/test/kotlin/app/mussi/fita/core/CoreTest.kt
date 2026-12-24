@@ -206,6 +206,13 @@ class CoreTest {
         }
     }
 
+    @Test fun aHackIsFoundByName() {
+        assertEquals("Banjo-Kazooie", ScreenScraper.asked("Banjo-Kazooie+NS v2.0")); assertEquals("Super Mario Land DX", ScreenScraper.asked("Super Mario Land DX")); assertEquals("Vice City", ScreenScraper.asked("Vice City"))
+        assertEquals(listOf("banjo kazooie", "kazooie", "banjo"), ScreenScraper.tries("banjo kazooie ")); assertEquals(listOf("Banjo"), ScreenScraper.tries("Banjo"))
+        assertEquals(2, ScreenScraper.fits(listOf("Banjo-Kazooie"), "banjo kazooie")); assertEquals(1, ScreenScraper.fits(listOf("Banjo-Tooie"), "banjo kazooie")); assertEquals(1, ScreenScraper.fits(listOf("Pokémon Red"), "pokemon"))
+        assertEquals(2, ScreenScraper.full("Banjo-Kazooie")); assertEquals(0, ScreenScraper.fits(listOf("Tetris"), "banjo"))
+    }
+
     @Test fun consolesAndGamesNeverStandTogether() {
         val swap = Swap(); var frames = 0
         fun run(n: Int, ready: Boolean = true) = repeat(n) { swap.step(1 / 60f, ready); frames++; assertTrue(swap.consoles == 0f || swap.games == 0f) }

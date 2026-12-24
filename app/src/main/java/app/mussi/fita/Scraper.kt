@@ -111,7 +111,10 @@ object Scraper {
     }
 
     fun read(json: String, file: String): Found {
-        val o = JSONObject(json).optJSONObject("response")?.optJSONObject("jeu") ?: throw Sorry("ScreenScraper doesn't know this game.", false)
+        return read(JSONObject(json).optJSONObject("response")?.optJSONObject("jeu") ?: throw Sorry("ScreenScraper doesn't know this game.", false), file)
+    }
+
+    private fun read(o: JSONObject, file: String): Found {
         fun list(name: String) = o.optJSONArray(name)?.let { a -> (0 until a.length()).mapNotNull(a::optJSONObject) }.orEmpty()
         fun word(name: String) = o.optJSONObject(name)?.optString("text").orEmpty()
         val regions = ScreenScraper.regions(file)
@@ -121,6 +124,54 @@ object Scraper {
             list("synopsis").let { s -> s.firstOrNull { it.optString("langue") == "en" } ?: s.firstOrNull() }?.optString("text").orEmpty().trim().take(4000),
             ScreenScraper.facts(regions.firstNotNullOfOrNull { dates[it] } ?: dates.values.firstOrNull().orEmpty(), word("developpeur").ifBlank { word("editeur") },
                 (genre.firstOrNull { it.optString("langue") == "en" } ?: genre.firstOrNull())?.optString("text").orEmpty(), word("joueurs")))
+    }
+
+    /** A game found by its name. */
+    class Hit(val id: String, val name: String, val system: String, val year: String, val fits: Int, val found: Found)
+
+    /** Games whose name has these words, the nearest first: on this game's system, or on any when it has none. */
+    fun search(c: Context, g: Game, asked: String): List<Hit> {
+        val hits = LinkedHashMap<String, Hit>(); val all = ScreenScraper.full(asked); val regions = ScreenScraper.regions(g.file)
+        for (here in listOf(true, false)) {
+            for (t in ScreenScraper.tries(asked)) {
+                val said = try { ask(c, "jeuRecherche.php", (if (here) listOf("systemeid" to "${ScreenScraper.systems.getValue(g.system.id)}") else emptyList()) + ("recherche" to t)) } catch (e: Sorry) { if (e.end) throw e else continue }
+                val list = JSONObject(said).optJSONObject("response")?.optJSONArray("jeux") ?: continue
+                for (o in (0 until list.length()).mapNotNull(list::optJSONObject)) {
+                    // With nothing found it sends one empty game.
+                    val id = o.optString("id").ifEmpty { null } ?: continue
+                    val names = o.optJSONArray("noms")?.let { a -> (0 until a.length()).mapNotNull(a::optJSONObject) }.orEmpty().associate { it.optString("region") to it.optString("text") }.filterValues { it.isNotBlank() }
+                    val name = (regions + "ss").firstNotNullOfOrNull { names[it] } ?: names.values.firstOrNull() ?: continue
+                    val fits = ScreenScraper.fits(names.values.toList(), asked)
+                    if (fits == 0 || name.startsWith("ZZZ", true)) continue
+                    val found = read(o, g.file)
+                    hits.getOrPut(id) { Hit(id, name, o.optJSONObject("systeme")?.optString("text").orEmpty(), found.facts.take(4).takeIf { y -> y.length == 4 && y.all(Char::isDigit) }.orEmpty(), fits, found) }
+                }
+                if (hits.values.any { it.fits == all }) break
+            }
+            if (hits.isNotEmpty()) break
+        }
+        return hits.values.sortedWith(compareBy({ -it.fits }, { it.name.length })).take(30)
+    }
+
+    /** What the player picked takes the place of all that was there. */
+    fun pick(c: Context, g: Game, hit: Hit): Game {
+        val found = if (hit.found.media.isNotEmpty()) hit.found else read(ask(c, "jeuInfos.php", listOf("gameid" to hit.id)), g.file)
+        val art = pictures(c, g, found, true) { true }
+        if (art.isEmpty()) throw Sorry("ScreenScraper has no artwork for ${hit.name}.", false)
+        unknown(c).edit().remove(g.key).apply()
+        if (found.about.isNotEmpty() || found.facts.isNotEmpty()) Covers.tell(c, g, found.about, found.facts)
+        return Game(g.system, g.file, g.rom, g.path, g.art + art, g.about.ifEmpty { found.about }, g.facts.ifEmpty { found.facts })
+    }
+
+    private fun pictures(c: Context, g: Game, found: Found, picked: Boolean, wanted: (String) -> Boolean): Map<String, Uri> {
+        val regions = ScreenScraper.regions(g.file); val art = HashMap<String, Uri>()
+        for (kind in ScreenScraper.kinds.keys) {
+            if (!wanted(kind)) continue
+            val m = ScreenScraper.pick(found.media, kind, regions) ?: continue
+            val b = try { open(m.url + "&maxwidth=1000&maxheight=1000") { it.inputStream.most(14 shl 20) } } catch (e: Sorry) { if (e.end) throw e else continue }
+            Covers.save(c, g, kind, b, picked)?.let { art[kind] = it }
+        }
+        return art
     }
 
     // ---- Getting -----------------------------------------------------------------
@@ -133,14 +184,10 @@ object Scraper {
 
     /** One game: what it has none of, or with [again] also anew what FITA got before. */
     private fun get(c: Context, g: Game, again: Boolean): Game {
-        val found = look(c, g); val regions = ScreenScraper.regions(g.file); val art = HashMap<String, Uri>()
-        for (kind in ScreenScraper.kinds.keys) {
-            // What lies in the player's own folder stays.
-            if (g.art[kind]?.let { !again || it.scheme != "file" } == true) continue
-            val m = ScreenScraper.pick(found.media, kind, regions) ?: continue
-            val b = try { open(m.url + "&maxwidth=1000&maxheight=1000") { it.inputStream.most(14 shl 20) } } catch (e: Sorry) { if (e.end) throw e else continue }
-            Covers.save(c, g, kind, b)?.let { art[kind] = it }
-        }
+        val found = look(c, g)
+        // What lies in the player's own folder stays.
+        val art = pictures(c, g, found, false) { kind -> g.art[kind].let { it == null || again && it.scheme == "file" } }
+        if (again) Covers.unpick(c, g, art.keys)
         if (found.about.isNotEmpty() || found.facts.isNotEmpty()) Covers.tell(c, g, found.about, found.facts)
         return Game(g.system, g.file, g.rom, g.path, g.art + art, if (again) found.about.ifEmpty { g.about } else g.about.ifEmpty { found.about }, if (again) found.facts.ifEmpty { g.facts } else g.facts.ifEmpty { found.facts })
     }

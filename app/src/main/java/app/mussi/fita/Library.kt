@@ -80,6 +80,7 @@ object Library {
             }
             // FITA's own downloads, where the player's folder has nothing.
             for ((kind, all) in Covers.mine(context, system.id)) pictures[kind] = all + pictures[kind].orEmpty()
+            for ((kind, all) in Covers.picked(context, system.id)) pictures[kind] = pictures[kind].orEmpty() + all
             val facts = HashMap<String, Gamelist.Entry>()
             fun read(tree: Uri, dir: String) = runCatching {
                 list(context, tree, dir).firstOrNull { !it.folder && it.name.equals("gamelist.xml", true) }?.let { f ->

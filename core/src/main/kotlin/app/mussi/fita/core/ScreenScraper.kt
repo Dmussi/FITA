@@ -29,6 +29,21 @@ object ScreenScraper {
         return null
     }
 
+    // ---- By name ---------------------------------------------------------------
+
+    private fun words(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+
+    /** What to look for first when a hack isn't known: the game it was made from, without its version. */
+    fun asked(title: String): String =
+        title.substringBefore('+').replace(Regex("""\s+(v|ver|version|rev)\.?\s*\d.*$""", RegexOption.IGNORE_CASE), "").trim().ifEmpty { title.trim() }
+
+    /** It finds a name only as it is written there: "banjo kazooie" misses Banjo-Kazooie. So the long words are asked for too, one at a time. */
+    fun tries(asked: String): List<String> = (listOf(asked.trim()) + words(asked).filter { it.length > 2 }.sortedByDescending { it.length }.take(3)).filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+
+    /** How many of the words asked for are in one of a game's names. */
+    fun fits(names: List<String>, asked: String): Int { val want = words(asked).distinct(); return names.maxOfOrNull { n -> val has = words(n); want.count { w -> has.any { it.startsWith(w) } } } ?: 0 }
+    fun full(asked: String) = words(asked).distinct().size
+
     /** The line under a game's name, as a gamelist gives it. */
     fun facts(year: String, maker: String, genre: String, players: String): String =
         listOf(year.take(4).filter { it.isDigit() }.takeIf { it.length == 4 }.orEmpty(), maker.trim(), genre.trim(),

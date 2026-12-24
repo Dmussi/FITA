@@ -16,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import app.mussi.fita.core.GameSystem
+import app.mussi.fita.core.ScreenScraper
 import app.mussi.fita.core.Shelf
 import app.mussi.fita.core.Systems
 import app.mussi.fita.core.Titles
@@ -420,7 +421,7 @@ class MainActivity : Activity() {
             if (Trophies.player(this) == null) account() else if (!second.on || second.other() == null || !SecondView.trophies()) TrophyWindow(this, game).show()
         }
         if (game != null && saves.folders.isNotEmpty()) menu.row("Saves") { copies(game) }
-        if (game != null && Scraper.ready(this) && Scraper.player(this) != null) menu.row("Get Artwork") { scrape(game) }
+        if (game != null && Scraper.ready(this) && Scraper.player(this) != null) menu.row("Get Artwork") { artwork(game) }
         if (game != null) menu.row("Collections") { collections() }
         if (library.isNotEmpty()) menu.row("Search", "Y") { search() }.row("Play Time") { PlayWindow(this, library, plays).show() }
         menu.row("Visit Cappy", "R3") { cappy() }
@@ -710,13 +711,41 @@ class MainActivity : Activity() {
         }
     }
 
-    /** One game's artwork, FITA's own anew: for a wrong or an ugly one. */
-    private fun scrape(game: Game) {
+    /** One game's artwork: by its file, or by a name the player gives. */
+    private fun artwork(game: Game) {
+        val menu = GlassMenu(this, "Artwork", "For ${game.title}. A hack or a translation is often not known by its file: search for its name, or for the game it was made from.")
+            .row("Find by Its File") { scrape(game) { Scraper.one(this, game) } }
+            .row("Search by Name") { artworkNamed(game, ScreenScraper.asked(game.title)) }
+        if (Covers.isPicked(this, game)) menu.row("Undo My Pick") { Covers.unpick(this, game); scan() }
+        menu.row("Back") { this@MainActivity.menu() }.open()
+    }
+
+    private fun artworkNamed(game: Game, start: String) {
+        GlassAsk(this, "Search Artwork", "The name of the game whose artwork ${game.title} should have.", "Name", start = start) { name ->
+            if (busy.visibility == View.VISIBLE) return@GlassAsk
+            val mine = ++scans; stopped = false
+            busyTitle.text = "Asking ScreenScraper…"; busyLine.text = name.trim(); busy.visibility = View.VISIBLE
+            worker.execute {
+                val r = runCatching { Scraper.search(this, game, name) }
+                runOnUiThread {
+                    if (isDestroyed || mine != scans) return@runOnUiThread
+                    busy.visibility = View.GONE
+                    val hits = r.getOrElse { toast((it as? Scraper.Sorry)?.message ?: "ScreenScraper can't be reached. Is there internet?"); return@runOnUiThread }
+                    val menu = GlassMenu(this, if (hits.isEmpty()) "Nothing Found" else "Whose Artwork?", if (hits.isEmpty()) "ScreenScraper has no game called “${name.trim()}”. Try fewer words, or the game a hack was made from." else "For ${game.title}. It takes the place of the artwork there now. You can undo it.")
+                    for (h in hits) menu.row(h.name, listOf(h.system, h.year).filter { it.isNotEmpty() }.joinToString("  ·  ")) { scrape(game) { Scraper.pick(this, game, h) } }
+                    menu.row("Search Again") { artworkNamed(game, name.trim()) }.row("Close") {}.open()
+                }
+            }
+        }.show()
+    }
+
+    /** Gets one game's artwork, FITA's own anew: for a wrong or an ugly one. */
+    private fun scrape(game: Game, how: () -> Game) {
         if (busy.visibility == View.VISIBLE) return
         val mine = ++scans; stopped = false
         busyTitle.text = "Asking ScreenScraper…"; busyLine.text = game.title; busy.visibility = View.VISIBLE
         worker.execute {
-            val r = runCatching { Scraper.one(this, game) }
+            val r = runCatching(how)
             val list = r.getOrNull()?.let { new -> Library.with(library, listOf(new)).also { Library.keep(this, it) } }
             runOnUiThread {
                 if (isDestroyed || mine != scans) return@runOnUiThread

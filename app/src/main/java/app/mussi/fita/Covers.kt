@@ -22,10 +22,17 @@ object Covers {
         dir(context, system, kind).listFiles().orEmpty().filter { it.name.endsWith(".png") }.associate { it.name.removeSuffix(".png") to Uri.fromFile(it) }
     }.filterValues { it.isNotEmpty() }
 
+    /** What the player picked by name: it goes before all the rest, their own folder too. */
+    fun picked(context: Context, system: String): Map<String, Map<String, Uri>> = Library.ART.associateWith { kind ->
+        dir(context, system, "picked/$kind").listFiles().orEmpty().filter { it.name.endsWith(".png") }.associate { it.name.removeSuffix(".png") to Uri.fromFile(it) }
+    }.filterValues { it.isNotEmpty() }
+    fun isPicked(context: Context, game: Game) = Library.ART.any { File(dir(context, game.system.id, "picked/$it"), Titles.key(game.file) + ".png").isFile }
+    fun unpick(context: Context, game: Game, kinds: Collection<String> = Library.ART) { for (k in kinds) File(dir(context, game.system.id, "picked/$k"), Titles.key(game.file) + ".png").delete() }
+
     /** A picture of a game from elsewhere, in place of what FITA had. */
-    fun save(context: Context, game: Game, kind: String, bytes: ByteArray): Uri? {
+    fun save(context: Context, game: Game, kind: String, bytes: ByteArray, picked: Boolean = false): Uri? {
         if (!Scraper.picture(bytes)) return null
-        val folder = dir(context, game.system.id, kind).apply { mkdirs() }; val to = File(folder, Titles.key(game.file) + ".png"); val next = File(to.path + ".new")
+        val folder = dir(context, game.system.id, if (picked) "picked/$kind" else kind).apply { mkdirs() }; val to = File(folder, Titles.key(game.file) + ".png"); val next = File(to.path + ".new")
         next.writeBytes(bytes)
         return if (next.renameTo(to)) Uri.fromFile(to) else null
     }
