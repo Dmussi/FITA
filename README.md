@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/pictures/banner.jpg" alt="FITA: open a box, pick a game, play. Cappy the capybara gives a thumbs up and holds a FITA cartridge."></p>
 
 <p align="center">
-  <a href="https://github.com/Dmussi/FITA/releases/latest/download/FITA.apk"><b>Download FITA 1.0</b></a> ·
+  <a href="https://github.com/Dmussi/FITA/releases/latest/download/FITA.apk"><b>Download FITA</b></a> ·
   <a href="docs/GUIDE.md"><b>Read the guide</b></a> ·
   <a href="https://github.com/Dmussi/FITA/issues"><b>Tell us what broke</b></a>
 </p>
