@@ -126,7 +126,7 @@ object Scraper {
     // ---- Getting -----------------------------------------------------------------
 
     /** Games with something missing that ScreenScraper may have. */
-    fun missing(library: List<Game>) = library.filter { it.system.id in ScreenScraper.systems && listOf("covers", "physicalmedia", "titlescreens").any { k -> it.art[k] == null } }
+    fun missing(library: List<Game>) = library.filter { it.system.id in ScreenScraper.systems && listOf("covers", "spines", "physicalmedia", "titlescreens").any { k -> it.art[k] == null } }
 
     /** Those it didn't know, so they are not asked for again and again. */
     private fun unknown(c: Context) = c.getSharedPreferences("screenscraper-unknown", Context.MODE_PRIVATE)

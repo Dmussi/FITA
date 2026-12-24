@@ -40,7 +40,8 @@ def cover(i, w, h):
 def pictures(i, box, media):
     f = cover(i, int(box[0] * 400), int(box[1] * 400)); avg = f.resize((1, 1), Image.BOX).getpixel((0, 0))
     dark = tuple(int(x * .55) for x in avg)
-    sp = Image.new("RGB", (int(box[1] * 400), 64), dark); d = ImageDraw.Draw(sp); d.text((28, 32), TITLES[i % len(TITLES)], font=font(34), fill="white", anchor="lm"); sp = sp.rotate(-90, expand=True)
+    n = int(box[1] * 400); sp = f.crop((0, 0, f.width // 14, f.height)).resize((3, 40)).resize((64, n), Image.BILINEAR).transpose(Image.FLIP_LEFT_RIGHT).point(lambda v: int(v * .54)).rotate(90, expand=True)
+    d = ImageDraw.Draw(sp); d.rectangle([n * .7, 0, n, 64], fill=tuple(int(x * .5) for x in sp.getpixel((n - 5, 32)))); d.text((n * .85, 32), "NINTENDO 64", font=font(15), fill=(225, 225, 225), anchor="mm"); d.text((20, 32), TITLES[i % len(TITLES)], font=font(28), fill="white", anchor="lm"); sp = sp.rotate(-90, expand=True)
     tp = Image.new("RGB", (512, 90), dark); ImageDraw.Draw(tp).text((30, 45), TITLES[i % len(TITLES)], font=font(38), fill="white", anchor="lm")
     inside = Image.new("RGB", (360, 480), (236, 232, 222)); d = ImageDraw.Draw(inside); inside.paste(cover(i, 300, 190), (30, 34))
     for k in range(8): d.rounded_rectangle([30, 256 + k*24, 330 - (k * 53) % 90, 264 + k*24], 4, fill=(170, 164, 150))

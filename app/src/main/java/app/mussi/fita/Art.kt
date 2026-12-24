@@ -53,7 +53,7 @@ object Art {
         val mean = average(glow)
         return BoxArt(front, mapOf(
             Picture.FRONT to front,
-            Picture.SPINE to (load(context, game.art["spines"])?.takeIf { it.height > it.width } ?: spine(game.title, depth / h, mean)),
+            Picture.SPINE to (load(context, game.art["spines"])?.let(::upright) ?: spine(game, front, depth / h)),
             Picture.TOP to top(game, w / depth, mean)), glow, aspect, w, h, mean)
     }
 
@@ -191,15 +191,32 @@ object Art {
         c.drawText(game.system.name.uppercase(), m, h - m, text(min(w, h) * .042f, Color.argb(200, 255, 255, 255)).apply { letterSpacing = .08f })
     }
 
-    private fun spine(title: String, shape: Float, mean: Int): Bitmap {
+    /** A real spine stands, its title from the top down. One scanned lying down is stood up. */
+    private fun upright(b: Bitmap): Bitmap = if (b.height >= b.width) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(90f) }, true)
+
+    /** With no scan of it: the cover's own edge goes on round the corner, with the title and the system. */
+    private fun spine(game: Game, front: Bitmap, shape: Float): Bitmap {
         val long = 640
         val wide = max(24, (long * shape).toInt())
+        val soft = Paint(Paint.FILTER_BITMAP_FLAG)
+        val strip = Bitmap.createBitmap(front, 0, 0, max(1, front.width / 14), front.height)
+        val edge = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(strip, 3, 40, true), wide, long, true)
         return canvas(wide, long) { c ->
-            c.drawColor(tone(mean, .62f))
+            c.save(); c.scale(-1f, 1f, wide / 2f, 0f); c.drawBitmap(edge, 0f, 0f, soft); c.restore()
+            c.drawColor(Color.argb(118, 0, 0, 0))
             c.rotate(90f); c.translate(0f, -wide.toFloat())
-            val p = text(min(wide * .56f, 46f))
-            while (p.measureText(title) > long * .9f && p.textSize > 11f) p.textSize -= 1f
-            c.drawText(title, long * .05f, wide / 2f - (p.ascent() + p.descent()) / 2f, p)
+            fun middle(p: Paint) = wide / 2f - (p.ascent() + p.descent()) / 2f
+            // The system has a dark band of its own at the foot.
+            val name = game.system.name.substringBefore(" / ").uppercase()
+            val small = text(min(wide * .26f, 20f), Color.argb(225, 255, 255, 255)).apply { letterSpacing = .06f }
+            val band = min(small.measureText(name) + long * .05f, long * .36f)
+            while (small.measureText(name) > band - long * .03f && small.textSize > 7f) small.textSize -= 1f
+            c.drawRect(long - band, 0f, long.toFloat(), wide.toFloat(), Paint().apply { color = Color.argb(120, 0, 0, 0) })
+            c.drawText(name, long - band / 2 - small.measureText(name) / 2, middle(small), small)
+            val p = text(min(wide * .56f, 46f)).apply { setShadowLayer(4f, 0f, 1.5f, Color.argb(170, 0, 0, 0)) }
+            val room = long * .92f - band
+            while (p.measureText(game.title) > room && p.textSize > 11f) p.textSize -= 1f
+            c.drawText(game.title, long * .04f, middle(p), p)
         }
     }
 
