@@ -16,7 +16,7 @@ def local(x):
     m = np.eye(4); a, b, c, w = x.get("rotation", [0, 0, 0, 1]); s = x.get("scale", [1, 1, 1])
     m[:3, :3] = np.array([[1-2*(b*b+c*c), 2*(a*b-c*w), 2*(a*c+b*w)], [2*(a*b+c*w), 1-2*(a*a+c*c), 2*(b*c-a*w)], [2*(a*c-b*w), 2*(b*c+a*w), 1-2*(a*a+b*b)]]) * s
     m[:3, 3] = x.get("translation", [0, 0, 0]); return m
-MOVES = {"door": "DOOR", "lid": "DOOR", "power button": "POWER", "reset button": "RESET", "tray": "TRAY", "indicator": "LIGHT", "led": "LIGHT"}
+MOVES = {"door": "DOOR", "lid": "DOOR", "power button": "POWER", "reset button": "RESET", "open button": "OPEN", "tray": "TRAY", "indicator": "LIGHT", "led": "LIGHT"}
 def joint(name):
     low = name.lower()
     if low.startswith("fixed"): return None

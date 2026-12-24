@@ -174,8 +174,15 @@ class CoreTest {
 
     @Test fun aGameGoesIntoItsConsole() {
         val nes = Systems["nes"]!!
-        val deck = Deck.read("nes", listOf("src/main/assets", "../app/src/main/assets", "app/src/main/assets").map { java.io.File(it, "decks/nes.deck") }.first { it.exists() }.readBytes())
-        assertTrue(Deck.Moves.entries.filter { it != Deck.Moves.TRAY }.all { m -> deck.bits.any { it.moves == m } })
+        val folder = listOf("src/main/assets", "../app/src/main/assets", "app/src/main/assets").map { java.io.File(it, "decks") }.first { it.exists() }
+        val decks = folder.listFiles()!!.map { Deck.read(it.nameWithoutExtension, it.readBytes()) }
+        for (d in decks) {
+            assertNotNull(d.id, Decks[d.id])
+            for (m in listOf(Deck.Moves.BODY, Deck.Moves.DOOR, Deck.Moves.POWER, Deck.Moves.LIGHT)) assertTrue("${d.id} $m", d.bits.any { it.moves == m })
+            val media = Models.media(Systems[d.id]!!)
+            for (t in listOf(0f, .5f, .8f, 1f, 1.2f, 2f)) assertTrue(Decks.scene(d, media, 0, floatArrayOf(0f, 1f, 2f, .7f, 0f, 0f, 0f), t).draws.all { w -> w.at.m.all { it.isFinite() } })
+        }
+        val deck = decks.first { it.id == "nes" }
         val heard = ArrayList<Shelf.Cue>(); var played = 0
         fun shelf() = Shelf({ Models.box(nes) }, { Models.media(nes) }, deckOf = { deck }).apply { show(2, 0); onCue = { heard += it }; onInserted = { played++ } }
         fun Shelf.run(seconds: Float) { var t = seconds; while (t > 0) { step(1 / 60f); frame(1.78f); t -= 1 / 60f } }

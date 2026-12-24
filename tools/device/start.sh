@@ -42,6 +42,7 @@ key 96 0; up 17-going-in 1; up 17-no-emulator 7; key 97 2; key 97 4; key 97; up 
 for s in menu settings quick apps search time; do show $s; up "20-$s" 4; key 97 2; done
 # Into a console there is a model of, and the television comes on.
 show in:nes; up 25-nes 5; key 96; up 26-nes-open 5; key 96 0; for n in 1 2 3 4 5 6 7; do up "27-nes-in-$n" .4; done; up 28-nes-after 6; key 97 2; key 97 4; key 97 2; key 97 2
+for s in snes psx gba; do show in:$s; sleep 5; key 96; sleep 4; key 96 0; for n in 1 2 3 4 5; do up "29-$s-in-$n" .3; done; up 29-$s-after 6; key 97 2; key 97 4; key 97 2; key 97 2; done
 show looks; up 30-look; for n in 1 2 3 4 5; do key 22; up "31-room-$n" 1; done; key 22; key 97; up 32-after
 show cappy; up 40-cappy 3; sleep 3; key 96; up 41-food 1; key 96; up 42-melon 1; sleep 5; key 97; key 22; key 96; key 96; up 43-catching 5; key 97; up 44-caught; key 97; key 97; up 45-shelf
 show setup; up 50-setup 3; key 97; key 20; key 96; up 51-skipped

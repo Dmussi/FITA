@@ -11,3 +11,7 @@ results (assets/carts) are under the same licence.
 
 To replace one with FITA's own, put a picture with the same name in the folder
 above this: it wins.
+
+The Game Boy, Game Boy Color and Game Boy Advance slots a cartridge goes into
+(`app/src/main/assets/slots`, from `assets/slot_front_*` and `slot_back_*`) come
+from the same project, under the same license.
