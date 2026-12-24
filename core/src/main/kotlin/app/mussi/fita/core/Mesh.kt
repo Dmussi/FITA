@@ -158,6 +158,11 @@ class Shaper {
         }
     }
 
+    /** Looks at another place of its picture, by where each corner is. */
+    fun mapped(uv: (Float, Float) -> P): Shaper { for (i in corners.indices step 8) uv(corners[i], corners[i + 1]).let { corners[i + 6] = it.x; corners[i + 7] = it.y }; return this }
+    /** Moves each corner by a rule of its own; its picture bends along. */
+    fun placed(to: (Float, Float) -> P): Shaper { for (i in corners.indices step 8) to(corners[i], corners[i + 1]).let { corners[i] = it.x; corners[i + 1] = it.y }; return this }
+
     /** Everything so far, moved as one. Shapes added later stay put. */
     fun turned(by: Mat4): Shaper {
         for (i in 0 until corners.size / 8) {

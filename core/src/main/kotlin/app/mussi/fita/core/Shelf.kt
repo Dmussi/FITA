@@ -17,6 +17,10 @@ class Frame(
     val slot: List<Draw>,
     /** 0 to 1: the screen going dark as the game starts. */
     val dark: Float,
+    /** The console a game goes into, over all of it. */
+    val stage: List<Layer> = emptyList(),
+    /** How near the television is, and how far it has come on. */
+    val near: Float = 0f, val on: Float = 0f,
 )
 
 /**
@@ -26,7 +30,7 @@ class Frame(
  *
  * No Android and no OpenGL here: it only says where everything is.
  */
-class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -> MediaModel) {
+class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -> MediaModel, private val systemOf: (Int) -> String = { "" }, private val deckOf: (Int) -> Deck? = { null }) {
     enum class Stage { BROWSING, OPENING, OPEN, CLOSING, INSERTING, INSIDE }
 
     var count = 0; private set
@@ -76,7 +80,9 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         if (count == 0) return false
         when (stage) {
             Stage.BROWSING, Stage.CLOSING -> stage = Stage.OPENING
-            Stage.OPENING, Stage.OPEN -> { opened = max(opened, .72f); stage = Stage.INSERTING }
+            Stage.OPENING, Stage.OPEN -> { opened = max(opened, .72f); deck = deckOf(index); heard = 0f; stage = Stage.INSERTING }
+            // Seen it before: straight to the game.
+            Stage.INSERTING -> if (deck != null && inserted * Decks.ALL > .35f) { inserted = 1f; stage = Stage.INSIDE; onInserted(index) } else return false
             else -> return false
         }
         return true
@@ -86,7 +92,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
     fun back(): Boolean {
         when (stage) {
             Stage.OPENING, Stage.OPEN -> stage = Stage.CLOSING
-            Stage.INSERTING -> if (inserted < .75f) stage = Stage.CLOSING else return true
+            Stage.INSERTING -> if (inserted < (if (deck != null) Decks.LOOKS / Decks.ALL else .75f)) stage = Stage.CLOSING else return true
             else -> return stage == Stage.CLOSING
         }
         return true
@@ -94,6 +100,21 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
 
     /** Back from a game: its box is shut and on the shelf again. */
     fun returned() { stage = Stage.BROWSING; opened = 0f; inserted = 0f }
+
+    /** What is heard as a game goes in. */
+    enum class Cue { SLOT, DOOR, SHUT, POWER, SCREEN }
+    var onCue: (Cue) -> Unit = {}
+    private var heard = 0f
+    /** The console a game is going into, when there is a model of it. */
+    private var deck: Deck? = null
+    /** There is a television in this room to look at. */
+    var television = true
+
+    private fun listen() {
+        val now = inserted * if (deck != null) Decks.ALL else 1.15f
+        for ((at, cue) in if (deck != null) Decks.cues else plain) if (at > heard && at <= now && (cue != Cue.SCREEN || television)) onCue(cue)
+        heard = now
+    }
 
     fun step(seconds: Float) {
         val dt = seconds.coerceIn(0f, .05f)
@@ -108,7 +129,9 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
             }
             Stage.INSERTING -> {
                 opened = min(1f, opened + dt / 1.25f)
-                inserted += dt / 1.15f
+                // With no television to look at, it is over sooner.
+                inserted += (if (deck != null && !television && inserted * Decks.ALL > Decks.POWER + .6f) 9f else 1f) * dt / (if (deck != null) Decks.ALL else if (Docks[systemOf(index)] != null) Docks.ALL else 1.15f)
+                listen()
                 if (inserted >= 1f) { inserted = 1f; stage = Stage.INSIDE; onInserted(index) }
             }
             else -> {}
@@ -117,8 +140,14 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
 
     /** [away] is how far the boxes are from coming in: 0 here, 1 off to the right. */
     fun frame(aspect: Float, away: Float = 0f): Frame {
-        val eye = Camera.eye
-        val view = Camera.view
+        val deck = if (inserted > 0f && count > 0) deck else null
+        val dock = if (deck == null && inserted > 0f && count > 0) Docks[systemOf(index)] else null
+        val t = inserted * if (deck != null) Decks.ALL else Docks.ALL
+        scene = null
+        // The view rises a little, to look down at a real console.
+        val above = if (deck == null) 0f else ease(t, 0f, Decks.COMES)
+        val eye = if (above == 0f) Camera.eye else floatArrayOf(0f, mix(Camera.eye[1], 2.45f, above), mix(Camera.eye[2], 5.9f, above))
+        var view = if (above == 0f) Camera.view else Mat4.lookAt(eye, floatArrayOf(0f, mix(.80f, .60f, above), 0f))
         val project = Camera.project(aspect)
         val draws = ArrayList<Draw>()
         val shades = ArrayList<Shade>()
@@ -129,13 +158,28 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         val half = ceil(EDGE * aspect / GAP).toInt() + 2
         val centre = place.value.roundToInt()
         val apart = ease(opened, 0f, .4f)
-        val room = elbow(place.value)
+        val room = elbow(place.value) + (if (deck != null || dock != null) ease(t, 0f, .55f) * 3.2f else 0f)
         for (i in (centre - half)..(centre + half)) {
             if (i !in 0 until count || i == index && opened > 0f) continue
             standing(i, i - place.value, apart, room, away, draws, shades)
         }
         if (opened > 0f) hero(aspect, draws, shades, slot)
-        return Frame(view, project, eye, draws, shades, board, slot, ease(inserted, .86f, 1f))
+        if (deck != null) {
+            if (television) view = Mat4.move(0f, -3.4f * ease(t, Decks.LOOKS, Decks.LOOKS + .62f), 0f) * view
+            if (!television) return Frame(view, project, eye, draws, shades, board, slot, ease(t, Decks.POWER + .1f, Decks.POWER + .6f))
+            return Frame(view, project, eye, draws, shades, board, slot, ease(t, Decks.FILLS + .10f, Decks.ALL), emptyList(), ease(t, Decks.LOOKS, Decks.FILLS), ((t - Decks.LIT) / .85f).coerceIn(0f, 1f))
+        }
+        val s = scene
+        if (dock == null || s == null) return Frame(view, project, eye, draws, shades, board, slot, ease(inserted, .86f, 1f))
+        val near = ease(t, Docks.LOOKS, Docks.FILLS)
+        val mine = s.screen
+        view *= if (mine == null) Mat4.move(0f, -2.9f * ease(t, Docks.LOOKS, Docks.LOOKS + .62f), 0f)
+            else (2 * .24f * (eye[2] - mine[2]) * aspect / mine[3] * 1.02f).let { full ->
+                // The handheld's own screen comes to you instead.
+                val k = exp(ln(full) * near); val c = eye[1] - .42f * (eye[2] - mine[2]) / eye[2]
+                Mat4.move(mix(mine[0], 0f, near), mix(mine[1], c, near), 0f) * Mat4.scale(k, k, 1f) * Mat4.move(-mine[0], -mine[1], 0f)
+            }
+        return Frame(view, project, eye, draws, shades, board, slot, ease(t, Docks.FILLS + .10f, Docks.ALL), s.layers, if (mine == null) near else 0f, if (mine == null) ((t - Docks.LIT) / .85f).coerceIn(0f, 1f) else 0f)
     }
 
     /** How much more than usual the front box needs: a wide one pushes its neighbours. */
@@ -163,6 +207,9 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
 
     private fun visibleShut(part: Part) = part.picture != Picture.INSIDE && part.surface != Surface.INNER && (part.joint == Joint.BODY || part.joint == Joint.LID)
 
+    /** The console with the front game going in, as of this frame. */
+    private var scene: Docks.Scene? = null
+
     private fun hero(aspect: Float, draws: MutableList<Draw>, shades: MutableList<Shade>, slot: MutableList<Draw>) {
         val i = index
         val box = modelOf(i)
@@ -175,7 +222,11 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         val ears = ease(opened, .40f, .66f)
         val out = if (book) ease(opened, .62f, 1f) else ease(opened, .56f, 1f)
         val big = min((if (book || side) 1.12f else .98f) / media.height, 1.45f / media.width) * (if (media.round) 1.06f else 1f) * (if (side) .92f else 1f)
-        val gone = ease(inserted, 0f, .55f)
+        val deck = if (inserted > 0f) deck else null
+        val dock = if (deck == null && inserted > 0f) Docks[systemOf(i)] else null
+        val t = inserted * if (deck != null) Decks.ALL else Docks.ALL
+        val real = deck != null || dock != null
+        val gone = if (real) ease(t, 0f, .55f) else ease(inserted, 0f, .55f)
 
         // Near enough to fill the screen, far enough for both halves.
         // A side opener shares it with what came out, a little of it in front.
@@ -187,14 +238,14 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         // as its cartridge rises, so both stay in sight.
         val sunk = .66f - box.height * k / 2
         val rest = box.height * k / 2 + .03f
-        val y = if (book) rest + come * .10f else if (side) rest + come * .20f else mix(rest + .10f * come, sunk, ease(opened, .40f, .92f)) - gone * 1.7f
+        val y = if (book) rest + come * .10f else if (side) rest + come * .20f else mix(rest + .10f * come, sunk, ease(opened, .40f, .92f)) - gone * (if (real) 3f else 1.7f)
         // Emptied, a case goes back over the shelf; a carton drops away.
-        val away = if (book || side) gone * 2.4f else 0f
+        val away = if (book || side) gone * (if (real) .5f else 2.4f) else 0f
         val z = near * come - away
         val turn = sin(clock * .9f) * 2.2f * (1 - come) - (if (book) 0f else (if (side) 9f else 16f) * come * (1 - gone))
         val tip = if (book) 0f else if (side) 4f * come else 8f * come
         val light = mix(1f, .30f, gone)
-        val body = Mat4.move(x, y, z) * Mat4.rotY(turn) * Mat4.rotX(tip) * Mat4.scale(k)
+        val body = Mat4.move(x - (if (real && (book || side)) gone * 6.5f else 0f), y, z) * Mat4.rotY(turn) * Mat4.rotX(tip) * Mat4.scale(k)
         val shut = 1f - gone
         val lid = if (book) body * Mat4.move(-box.width / 2, 0f, box.depth / 2) * Mat4.rotY(-173f * swing * shut) * Mat4.move(box.width / 2, 0f, -box.depth / 2)
             else body
@@ -210,8 +261,8 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         val heldX = if (book) x + .02f else if (side) pair / 2f - media.width * big / 2f + .02f else 0f
         val heldY = if (book) y + .06f else if (side) y + .04f else 1.32f
         val heldZ = z + away + if (book) .75f * min(1f, aspect * .6f) else if (side) .42f else .25f
-        val drop = ease(inserted, .42f, .96f)
-        val over = ease(inserted, 0f, .46f)
+        val drop = if (real) 0f else ease(inserted, .42f, .96f)
+        val over = if (real) 0f else ease(inserted, 0f, .46f)
         val inZ = 1.9f
         val overY = SLOT + media.height * big * .5f + .50f
         // Out of a carton it slides along the box's own lean, clear of the
@@ -226,15 +277,17 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         val pz = mix(mix(from[2], heldZ, take), inZ, over)
         val size = mix(mix(small, big, take), big, over)
         val sway = sin(clock * 1.3f) * 9f * take * (1 - over)
-        val spin = if (media.round) out * 24f * sin(clock * .7f) + inserted * inserted * 540f else 0f
+        val spin = if (media.round) out * 24f * sin(clock * .7f) + (if (dock != null) 0f else inserted * inserted * 540f) else 0f
         val hand = Mat4.move(px, py, pz) * Mat4.rotY(mix(turn, sway - (if (book) 10f else 0f), take) * (1 - over)) *
             Mat4.rotX(mix(tip, -4f, take) * (1 - over)) * Mat4.rotZ(-spin) * Mat4.scale(size)
-        if (swing > .01f) for (part in media.parts) draws += Draw(part, hand, i, 1f, 1f)
+        if (deck != null) Decks.scene(deck, media, i, floatArrayOf(px, py, pz, size, mix(turn, sway - (if (book) 10f else 0f), take), mix(tip, -4f, take)), t).let { draws += it.draws; shades += it.shade }
+        else if (dock != null) scene = Docks.scene(systemOf(i), dock, media, i, hand, t, clock)
+        else if (swing > .01f) for (part in media.parts) draws += Draw(part, hand, i, 1f, 1f)
         draws += glass
         if (book) shades += Shade(x, z, box.width * k, box.depth * k, turn, .5f * (1 - .6f * come))
             else shades += Shade(x, z, box.width * k, box.depth * k, turn, .5f * (1 - come))
 
-        if (inserted > 0f) {
+        if (inserted > 0f && !real) {
             val rise = ease(inserted, .05f, .42f)
             val at = Mat4.move(0f, SLOT - .95f * (1 - rise), inZ)
             for (part in slotFor(media, big)) slot += Draw(part, at, -1, 1f, 1f)
@@ -264,6 +317,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
 
     companion object {
         private const val HALF = .24f
+        private val plain = listOf(.33f to Cue.SLOT)
         private const val EDGE = 1.75f
         private const val TURN = 57f
         private const val FIRST = 1.62f

@@ -15,6 +15,7 @@ import app.mussi.fita.core.BoxModel
 import app.mussi.fita.core.Capy
 import app.mussi.fita.core.Surface
 import app.mussi.fita.core.Looks
+import app.mussi.fita.core.Deck
 import app.mussi.fita.core.Draw
 import app.mussi.fita.core.GameSystem
 import app.mussi.fita.core.Lobby
@@ -157,7 +158,10 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         private var games: List<Game> = emptyList()
         private val shapes = ConcurrentHashMap<Int, Float>()
         private val boxes = ConcurrentHashMap<String, BoxModel>()
-        val shelf = Shelf(::box) { Models.media(games[it].system) }
+        val shelf = Shelf(::box, { Models.media(games[it].system) }, deckOf = { games.getOrNull(it)?.let { g -> decks[g.system.id] } })
+        /** The consoles there are models of, read away from the drawing. */
+        private val decks = ConcurrentHashMap<String, Deck>()
+        private val sought: MutableSet<String> = ConcurrentHashMap.newKeySet()
         val lobby = Lobby()
         val capy = Capy()
         var capyOn = true
@@ -214,6 +218,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             dressed.clear(); asked.clear(); ready.clear(); shapes.clear()
             glowOf = -1; newGlow = blank; oldGlow = blank
             games = list
+            shelf.onCue = { c -> post { Sounds.play(when (c) { Shelf.Cue.SLOT -> Sounds.Of.SLOT; Shelf.Cue.POWER -> Sounds.Of.POWER; Shelf.Cue.SCREEN -> Sounds.Of.SCREEN; else -> Sounds.Of.DOOR }) } }
             shelf.onInserted = { i -> post { onPlay(i) } }
             shelf.show(list.size, index.coerceIn(0, maxOf(0, list.size - 1)))
             toldIndex = -1
@@ -316,6 +321,10 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         private fun dress() {
             if (games.isEmpty()) return
             val at = shelf.index
+            val id = games[at].system.id
+            if (sought.add(id)) loader.execute { runCatching { decks[id] = Deck.read(id, context.assets.open("decks/$id.deck").use { it.readBytes() }) } }
+            // One part a frame goes to the graphics chip, long before it is seen.
+            decks[id]?.bits?.firstOrNull { it.part.mesh !in buffers }?.let { buffers[it.part.mesh] = upload(it.part.mesh) }
             // Nearest first, so the game in front is never the one waiting.
             for (k in 0..KEEP) for (i in intArrayOf(at + k, at - k)) if (i in games.indices && asked.add(i)) ask(i)
             repeat(2) {
@@ -380,18 +389,22 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         private fun draw() {
             glDisable(GL_DEPTH_TEST); glDepthMask(true)
             glClearColor(0f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
+            shelf.television = roomLook.id != "own"
             val f = shelf.frame(aspect, shelfAway.value)
             val front = lobby.draws(lobbyAway.value)
             val see = f.project * f.view
             val far = see.point(0f, 0f, -1.2f)
 
             glUseProgram(room.id)
+            glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D, dressed[shelf.index]?.pictures?.get(Picture.FRONT) ?: blank)
+            glUniform1i(room["uGame"], 4); glUniform1f(room["uNear"], f.near); glUniform1f(room["uOn"], f.on)
+            glUniform1f(room["uShape"], if (games.isEmpty()) 1f else box(shelf.index).let { it.width / it.height })
             glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, softRoom)
             glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, bedroom)
             glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, newGlow)
             glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, oldGlow)
             glUniform1i(room["uOld"], 0); glUniform1i(room["uNew"], 1); glUniform1i(room["uRoom"], 2); glUniform1i(room["uSoft"], 3)
-            glUniform1f(room["uBlur"], ease(1f - shelfAway.value))
+            glUniform1f(room["uBlur"], ease(1f - shelfAway.value) * (1f - min(1f, f.near * 5f)))
             glUniform1f(room["uMix"], glowMix); glUniform1f(room["uFloor"], far[1] / far[3]); glUniform1f(room["uDim"], 1f - f.dark)
             glUniform1f(room["uAspect"], aspect); glUniform1f(room["uTime"], clock)
             glUniform1f(room["uPainted"], if (roomLook.id == "own") 0f else 1f); glUniform1f(room["uRain"], if (roomLook.rain) 1f else 0f)

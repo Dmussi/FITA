@@ -172,6 +172,23 @@ class CoreTest {
         }
     }
 
+    @Test fun aGameGoesIntoItsConsole() {
+        val nes = Systems["nes"]!!
+        val deck = Deck.read("nes", listOf("src/main/assets", "../app/src/main/assets", "app/src/main/assets").map { java.io.File(it, "decks/nes.deck") }.first { it.exists() }.readBytes())
+        assertTrue(Deck.Moves.entries.filter { it != Deck.Moves.TRAY }.all { m -> deck.bits.any { it.moves == m } })
+        val heard = ArrayList<Shelf.Cue>(); var played = 0
+        fun shelf() = Shelf({ Models.box(nes) }, { Models.media(nes) }, deckOf = { deck }).apply { show(2, 0); onCue = { heard += it }; onInserted = { played++ } }
+        fun Shelf.run(seconds: Float) { var t = seconds; while (t > 0) { step(1 / 60f); frame(1.78f); t -= 1 / 60f } }
+        shelf().apply { press(); run(1.5f); press(); run(Decks.ALL + .1f); assertEquals(Shelf.Stage.INSIDE, stage) }
+        assertEquals(listOf(Shelf.Cue.DOOR, Shelf.Cue.SLOT, Shelf.Cue.SHUT, Shelf.Cue.POWER, Shelf.Cue.SCREEN), heard); assertEquals(1, played)
+        // Pressing again skips the rest, once.
+        shelf().apply { press(); run(1.5f); press(); assertFalse(press()); run(.6f); assertTrue(press()); assertEquals(Shelf.Stage.INSIDE, stage); assertFalse(press()) }
+        assertEquals(2, played)
+        // Taken back before the television, it goes home.
+        shelf().apply { press(); run(1.5f); press(); run(.8f); assertTrue(back()); run(2.5f); assertEquals(Shelf.Stage.BROWSING, stage) }
+        assertEquals(2, played)
+    }
+
     @Test fun nothingPassesThroughTheShelf() {
         for (sys in Systems.all) for (aspect in listOf(4 / 3f, 16 / 9f)) {
             val s = shelf(sys.id)

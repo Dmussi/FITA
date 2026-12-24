@@ -77,7 +77,7 @@ object Look {
 /** FITA's few sounds (tools/sounds/make.py), as loud as the player's music. */
 object Sounds {
     enum class Of(val raw: Int, val gain: Float) {
-        TICK(R.raw.tick, .5f), ENTER(R.raw.enter, .7f), LEAVE(R.raw.leave, .7f), OPEN(R.raw.open, .7f), SHUT(R.raw.shut, .7f), SLOT(R.raw.slot, .9f), LOVE(R.raw.love, .7f),
+        TICK(R.raw.tick, .5f), ENTER(R.raw.enter, .7f), LEAVE(R.raw.leave, .7f), OPEN(R.raw.open, .7f), SHUT(R.raw.shut, .7f), SLOT(R.raw.slot, .9f), DOOR(R.raw.door, .8f), POWER(R.raw.power, .8f), SCREEN(R.raw.tv, .8f), LOVE(R.raw.love, .7f),
         COIN(R.raw.coin, .7f), LEVEL(R.raw.level, .8f), MUNCH(R.raw.munch, .8f), SPLASH(R.raw.splash, .7f), SQUEAK(R.raw.squeak, .6f),
     }
     private var pool: SoundPool? = null

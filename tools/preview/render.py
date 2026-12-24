@@ -63,6 +63,7 @@ ROOM = os.environ.get("ROOM", "sunset"); WOOD = int(os.environ.get("WOOD", "8A56
 AIR = dict(morning=(1.35, 1.22, 1.05), day=(1.5, 1.5, 1.5), night=(.72, .80, 1.10), rain=(.86, .95, 1.05)).get(ROOM, (1., 1., 1.))
 FILE = "bedroom" if ROOM == "sunset" else f"rooms/{ROOM}"
 bedroom = picture(ART / f"{FILE}.webp"); soft = picture(ART / f"{FILE}_soft.webp"); capy = picture(ART / "capy.webp"); consoles = {}
+SHAPES = {"snes": 1.78 / 1.27, "psx": 1.42 / 1.25, "gba": 1.0}
 def console(n):
     if n not in consoles: consoles[n] = picture(ART / f"consoles/{n}.webp")
     return consoles[n]
@@ -74,9 +75,10 @@ for name in names:
     ms = ctx.framebuffer(ctx.renderbuffer((W, H), samples=4), ctx.depth_renderbuffer((W, H), samples=4)); fb = ctx.simple_framebuffer((W, H))
     ms.use(); ms.clear(); ctx.enable(moderngl.DEPTH_TEST | moderngl.BLEND); ctx.blend_func = moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA
     ctx.disable(moderngl.DEPTH_TEST)
+    game(f["front"], f["games"][f["front"]])[0]["FRONT"].use(4)
     glow = game(f["front"], f["games"][f["front"]])[1]; glow.use(0); bedroom.use(1); soft.use(2)
     v = f["view"]; floor = (v[9]*-1.2 + v[13]) / (v[11]*-1.2 + v[15])
-    for k, x in dict(uRoom=1, uSoft=2, uBlur=float(f["blur"]), uOld=0, uNew=0, uMix=1.0, uFloor=floor, uDim=1 - f["dark"], uAspect=f["aspect"], uTime=3.0, uPainted=1.0, uRain=float(ROOM == "rain")).items(): put(room, k, x)
+    for k, x in dict(uRoom=1, uSoft=2, uBlur=float(f["blur"]) * (1 - min(1, f["near"] * 5) if f["near"] else 1), uOld=0, uNew=0, uMix=1.0, uFloor=floor, uDim=1 - f["dark"], uAspect=f["aspect"], uTime=3.0 + float(f["near"]) * 2 + float(f["on"]), uPainted=1.0, uRain=float(ROOM == "rain"), uGame=4, uNear=float(f["near"]), uOn=float(f["on"]), uShape=SHAPES.get(f["games"][f["front"]], 1.0)).items(): put(room, k, x)
     room_va.render(moderngl.TRIANGLE_STRIP)
     ctx.enable(moderngl.DEPTH_TEST)
     avg = np.frombuffer(glow.read(), "u1").reshape(-1, 3).mean(0) / 255
@@ -86,6 +88,7 @@ for name in names:
         for k, x in dict(uAir=AIR, uEye=tuple(f["eye"]), uColour=((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255), uGlow=tuple(avg), uAlpha=d["alpha"],
                          uLight=d["light"] * (1 - f["dark"]), uMirror=mirror, uEdge=f["edge"], uSurface=d["surface"], uHasPicture=d["picture"] != "NONE", uPicture=0).items(): put(solid, k, x)
         if d["game"] == -2: capy.use(0)
+        elif d["picture"] == "CONSOLE": console(f["games"][d["game"]]).use(0)
         elif d["surface"] == 7: console(f["games"][d["game"]]).use(0)
         elif d["picture"] == "SHELL": cart(f["games"][d["game"]]).use(0)
         elif d["picture"] != "NONE": game(d["game"], f["games"][d["game"]])[0][d["picture"]].use(0)
@@ -106,5 +109,10 @@ for name in names:
         (ctx.disable if d["surface"] == 7 and d["game"] != -2 else ctx.enable)(moderngl.DEPTH_TEST); draw(d, 1.0)
     ctx.enable(moderngl.DEPTH_TEST)
     for d in f["slot"]: draw(d, 1.0)
+    for l in f["stage"]:
+        ctx.depth_func = "<"; ms.color_mask = (False,) * 4; ms.use(); ms.clear(depth=1.0); ms.color_mask = (True,) * 4; ms.use()
+        (ctx.enable if l["deep"] else ctx.disable)(moderngl.DEPTH_TEST)
+        for d in l["draws"]: draw(d, 1.0)
+    ctx.enable(moderngl.DEPTH_TEST)
     ctx.copy_framebuffer(fb, ms)
     Image.frombytes("RGB", (W, H), fb.read(components=3)).transpose(Image.FLIP_TOP_BOTTOM).save(src/f"{name}.png")

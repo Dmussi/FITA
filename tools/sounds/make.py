@@ -32,6 +32,10 @@ SOUNDS = {
     "shut": (.55, mix(.34, (0, noise(.18, 600, 4200) * swell(.18, 1.2), .4), (.15, thunk(130), .9))),
     # Plastic slides, then both sides of the slot click home.
     "slot": (.75, mix(.55, (0, noise(.22, 1200, 6500) * swell(.22, 1.6), .32), (.20, thunk(110, .2), 1.), (.20, noise(.03, 1800, 7000) * fall(.03, 180), .8), (.265, noise(.03, 2400, 8000) * fall(.03, 200), .55), (.265, tone(240, .1, 50), .4))),
+    # A console: its plastic door, its button, and an old television coming on.
+    "door": (.50, mix(.22, (0, noise(.09, 1400, 6000) * swell(.09, 1.4), .22), (.075, thunk(210, .1), .7), (.078, noise(.03, 1600, 6000) * fall(.03, 170), .5))),
+    "power": (.60, mix(.16, (0, noise(.012, 1800, 7500) * fall(.012, 300), .8), (.004, tone(330, .06, 70), .6), (.055, noise(.01, 2400, 8000) * fall(.01, 350), .35))),
+    "tv": (.42, mix(1.0, (0, thunk(62, .3), 1.), (.02, noise(.34, 1500, 9000) * swell(.34, .45), .30), (.05, tone(120, .9, 3.2, (.5, 1, .3, .4)), .16), (0, glide(5200, 7800, .5, 7), .035))),
     "love": (.45, mix(.75, (0, bell(784), .6), (.11, bell(1175, .6), .6))),
     "coin": (.45, mix(.60, (0, bell(1319, .3), .5), (.07, bell(1760), .6))),
     "level": (.55, mix(1.2, *[(i * .10, bell(f, .8), .5) for i, f in enumerate((523, 659, 784, 1047))])),

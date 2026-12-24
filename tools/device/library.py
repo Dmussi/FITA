@@ -4,8 +4,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); random.seed(4)
 GAMES = {"gba": ["Capy Quest", "Neon River", "Moon Bakery", "Tiny Harbor"], "snes": ["Last Lantern", "Orbit Kids", "Pepper Knight", "Cloud Railway"], "n64": ["Hill Racer", "Island Post", "Robo Garden"],
-         "psx": ["Night Signal", "Velvet Engine", "Paper Dragon"], "gc": ["Lighthouse Isle", "Marble Valley"], "nds": ["Pocket Detective", "Tea Garden"], "megadrive": ["Turbo Heron", "Crystal Dive"], "switch": ["Sunny Workshop", "Star Ferry"]}
-SHAPE = {"gba": (500, 500), "snes": (700, 500), "n64": (700, 500), "psx": (500, 500), "gc": (500, 700), "nds": (560, 500), "megadrive": (500, 700), "switch": (430, 700)}
+         "psx": ["Night Signal", "Velvet Engine", "Paper Dragon"], "gc": ["Lighthouse Isle", "Marble Valley"], "nds": ["Pocket Detective", "Tea Garden"], "megadrive": ["Turbo Heron", "Crystal Dive"], "switch": ["Sunny Workshop", "Star Ferry"], "nes": ["Moon Patrol Cat", "Brick Garden"]}
+SHAPE = {"gba": (500, 500), "snes": (700, 500), "n64": (700, 500), "psx": (500, 500), "gc": (500, 700), "nds": (560, 500), "megadrive": (500, 700), "switch": (430, 700), "nes": (500, 700)}
 FONTS = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"]
 FONT = next((f for f in FONTS if Path(f).exists()), None)
 def cover(title, size):

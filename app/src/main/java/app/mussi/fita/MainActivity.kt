@@ -126,7 +126,10 @@ class MainActivity : Activity() {
     override fun onNewIntent(to: Intent) {
         super.onNewIntent(to)
         if (busy.visibility == View.VISIBLE || waiting != null || playing) return
-        when (to.getStringExtra("show")) {
+        val name = to.getStringExtra("show") ?: return
+        // "in:nes": that console's games.
+        if (name.startsWith("in:")) { if (place == null) places.firstOrNull { it.system?.id == name.drop(3) }?.let(::enter); return }
+        when (name) {
             "menu" -> menu(); "settings" -> settings(); "looks" -> looks(); "apps" -> AppsWindow(this).show(); "quick" -> QuickPanel(this, second).show()
             "search" -> search(); "time" -> PlayWindow(this, library, plays).show(); "cappy" -> cappy(); "setup" -> if (setup == null) setUp(0)
             "romm" -> if (RommHome.on(this)) rommGames()
@@ -155,7 +158,7 @@ class MainActivity : Activity() {
     /** The shelf is heard: a box passes, opens, shuts, and a game goes in. */
     private fun sound(i: Int, s: Shelf.Stage) {
         if (s == stage) { if (i != index && i >= 0) Sounds.play(Sounds.Of.TICK) }
-        else when (s) { Shelf.Stage.OPENING -> Sounds.play(Sounds.Of.OPEN, 180); Shelf.Stage.CLOSING -> Sounds.play(Sounds.Of.SHUT, 250); Shelf.Stage.INSERTING -> Sounds.play(Sounds.Of.SLOT, 330); else -> {} }
+        else when (s) { Shelf.Stage.OPENING -> Sounds.play(Sounds.Of.OPEN, 180); Shelf.Stage.CLOSING -> Sounds.play(Sounds.Of.SHUT, 250); else -> {} }
     }
 
     private fun roms(): Uri? = prefs.getString("roms", null)?.let(Uri::parse)

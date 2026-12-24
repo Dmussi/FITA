@@ -12,7 +12,9 @@ layout(location=2) in vec2 aUv;
 out vec3 vPlace;
 out vec3 vNormal;
 out vec2 vUv;
+out float vShade;
 void main() {
+    vShade = length(aNormal);
     vec4 p = uAt * vec4(aPlace, 1.0);
     vec3 n = mat3(uAt) * aNormal;
     vPlace = p.xyz;
@@ -38,6 +40,7 @@ uniform bool uHasPicture;
 uniform sampler2D uPicture;
 in vec3 vPlace;
 in vec3 vNormal;
+in float vShade;
 in vec2 vUv;
 out vec4 outColour;
 
@@ -94,6 +97,16 @@ void main() {
         }
         if (t.a < 0.05) discard;
         outColour = vec4(t.rgb * uLight, t.a) * a;
+        return;
+    }
+    if (uSurface == 9) {
+        // A small screen with the game on it: it shines by itself, in lines.
+        vec2 q = vUv * 2.0 - 1.0;
+        vec3 t = texture(uPicture, vUv).rgb * (0.90 + 0.10 * sin(vUv.y * 160.0 * 6.2831));
+        t = t * (1.12 - 0.30 * dot(q, q) * 0.5) + vec3(0.035, 0.045, 0.05);
+        // Glass over it: the lamp, faintly, across a corner.
+        t += vec3(0.16, 0.14, 0.11) * smoothstep(0.10, 0.0, abs(vUv.x - 0.80 + vUv.y * 0.35) - 0.06) * (1.0 - vUv.y) * 0.7;
+        outColour = vec4(t * uLight, 1.0) * uAlpha;
         return;
     }
     vec3 n = normalize(vNormal);
@@ -158,6 +171,12 @@ void main() {
         c = base * 0.10 + room(r, 0.05) * (0.12 + 0.88 * graze);
         alpha *= clamp(0.13 + graze + dot(c, vec3(0.3)), 0.0, 0.85);
     }
+    if (uSurface >= 10) {
+        if (uSurface == 10) c *= 0.955 + 0.09 * noise(vUv * 190.0);
+        c += room(r, uSurface == 11 ? 0.15 : 0.50) * ((uSurface == 11 ? 0.10 : 0.045) + 0.45 * graze);
+        float s = clamp(vShade, 0.0, 1.0);
+        c *= mix(0.05, 1.0, smoothstep(0.04, 0.86, s));
+    }
     c *= uLight;
     if (uMirror < 0.0) {
         // The polished floor: fainter the higher the thing above it stands.
@@ -198,6 +217,12 @@ uniform float uTime;
 // 1 in the painted bedroom, 0 with a picture of the player's own.
 uniform float uPainted;
 uniform float uRain;
+// How near the television is (0 the room, 1 its glass fills the view), how far
+// it has come on, and the game's cover with its shape.
+uniform float uNear;
+uniform float uOn;
+uniform sampler2D uGame;
+uniform float uShape;
 in vec2 vAt;
 out vec4 outColour;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -213,6 +238,15 @@ void main() {
     // A narrow screen keeps the window and the set, not the bookcase.
     vec2 middle = vec2(mix(0.5 + (1.0 - span.x) * 0.32, 0.5, step(1.0, span.x)), 0.5 - (1.0 - span.y) * 0.35);
     vec2 uv = middle + vec2(vAt.x, -vAt.y) * 0.5 * span;
+
+    vec2 glass = vec2(1211.7, 398.0) / vec2(1672.0, 941.0); vec2 half_ = vec2(141.0, 107.0) / vec2(1672.0, 941.0);
+    if (uNear > 0.0) {
+        // Each step nearer is as much bigger as the last.
+        vec2 full = half_ * vec2(max(1.0, uAspect * (half_.y * 941.0) / (half_.x * 1672.0)), max(1.0, (half_.x * 1672.0) / (half_.y * 941.0) / uAspect)) * 0.93;
+        float k = pow(full.y / (0.5 * span.y), uNear);
+        float gone = (1.0 - k) / (1.0 - full.y / (0.5 * span.y));
+        uv = mix(middle, glass, gone) + vec2(vAt.x, -vAt.y) * 0.5 * span * k;
+    }
 
     // Out of focus is a second, small picture: working the blur out for every
     // pixel cost the shelf ten frames a second on a real handheld.
@@ -244,6 +278,41 @@ void main() {
     c *= 1.0 + (tick - 1.0) * exp(-dot(t, t) * 9.0) * 2.0 * uPainted;
     c += show * uBlur * 0.10 * exp(-dot(t, t) * 7.0);
 
+    // The game comes on: a line of light that opens, snow, then its picture.
+    if (uOn > 0.0) {
+        vec2 q = (uv - glass) / half_;
+        vec2 bent = q * (1.0 + vec2(0.030, 0.052) * q.yx * q.yx);
+        float edge = 0.012 + 0.02 * (1.0 - uNear);
+        vec2 far = abs(bent) - (1.0 - 0.085);
+        float round_ = length(max(far, 0.0)) + min(max(far.x, far.y), 0.0) - 0.085;
+        float inside = smoothstep(edge, -edge * 0.4, round_);
+        float open = smoothstep(0.0, 0.16, uOn);
+        // Its whole cover, with the same cover far out of focus beside it.
+        float set_ = (half_.x * 1672.0) / (half_.y * 941.0);
+        vec2 st = bent * 0.5 + 0.5;
+        vec2 fit = uShape > set_ ? vec2(1.0, uShape / set_) : vec2(set_ / uShape, 1.0);
+        float roll = (1.0 - smoothstep(0.20, 0.42, uOn)) * 0.35 * sin(uOn * 30.0);
+        vec2 g = (st - 0.5) * fit + 0.5; g.y += roll;
+        vec3 wide = textureLod(uGame, (st - 0.5) + 0.5, 5.0).rgb * 0.42;
+        float on_ = step(0.0, g.x) * step(g.x, 1.0) * step(0.0, g.y) * step(g.y, 1.0);
+        float split = 0.0022 * (1.0 - uNear * 0.6);
+        vec3 pic = mix(wide, vec3(texture(uGame, g + vec2(split, 0.0)).r, texture(uGame, g).g, texture(uGame, g - vec2(split, 0.0)).b), on_);
+        float snow = hash(floor(st * vec2(220.0, 165.0)) + fract(uTime * 13.0));
+        pic = mix(vec3(snow * 0.8) * vec3(0.85, 0.95, 1.05), pic, smoothstep(0.14, 0.34, uOn));
+        // Lines, and the glass bulging away from the light.
+        pic *= 0.86 + 0.14 * cos(st.y * 170.0 * 6.2831);
+        pic *= 1.18 * (1.0 - 0.34 * pow(max(abs(q.x), abs(q.y)), 4.0)) * (1.0 - 0.10 * dot(q, q));
+        pic += vec3(0.10, 0.10, 0.12) * exp(-dot(q - vec2(-0.45, -0.62), q - vec2(-0.45, -0.62)) * 5.0);
+        float line = exp(-abs(q.y) * mix(90.0, 2.0, open)) * (1.0 - smoothstep(0.10, 0.24, uOn));
+        float shut = smoothstep(open + 0.02, open - 0.02, abs(q.y));
+        vec3 dark = vec3(0.012, 0.014, 0.018) + vec3(0.03, 0.035, 0.045) * exp(-dot(q - vec2(-0.45, -0.62), q - vec2(-0.45, -0.62)) * 3.0);
+        c = mix(c, mix(dark, pic, shut) + vec3(0.9, 0.97, 1.0) * line, inside);
+        // Its light falls on the set and the wall.
+        vec3 glow_ = textureLod(uGame, vec2(0.5), 9.0).rgb;
+        vec2 o = (uv - glass) * vec2(shape, 1.0);
+        c += glow_ * exp(-dot(o, o) * 26.0) * 0.42 * smoothstep(0.1, 0.4, uOn) * (1.0 - inside);
+    }
+
     // The lamp breathes.
     vec2 l = (uv - vec2(0.909, 0.385)) * vec2(shape, 1.0);
     c += vec3(0.32, 0.15, 0.04) * uPainted * exp(-dot(l, l) * 14.0) * (0.35 + 0.10 * sin(uTime * 1.9) + 0.05 * sin(uTime * 5.3));
@@ -258,8 +327,8 @@ void main() {
     }
 
     // Under the board it is dark, so the words there read well.
-    c *= mix(0.22, 1.0, smoothstep(uFloor - 0.30, uFloor + 0.05, vAt.y));
-    c *= mix(1.0, 0.80, uBlur) * (1.0 - 0.28 * smoothstep(0.6, 1.5, length(vAt * vec2(0.85, 0.95))));
+    c *= mix(mix(0.22, 1.0, smoothstep(uFloor - 0.30, uFloor + 0.05, vAt.y)), 1.0, smoothstep(0.0, 0.35, uNear));
+    c *= mix(1.0, 0.80, uBlur) * (1.0 - 0.28 * (1.0 - uNear) * smoothstep(0.6, 1.5, length(vAt * vec2(0.85, 0.95))));
     c *= uDim;
     outColour = vec4(max(c, 0.0) + (hash(gl_FragCoord.xy) - 0.5) / 160.0, 1.0);
 }
