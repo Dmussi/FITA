@@ -206,6 +206,16 @@ class CoreTest {
         }
     }
 
+    @Test fun consolesAndGamesNeverStandTogether() {
+        val swap = Swap(); var frames = 0
+        fun run(n: Int, ready: Boolean = true) = repeat(n) { swap.step(1 / 60f, ready); frames++; assertTrue(swap.consoles == 0f || swap.games == 0f) }
+        swap.toGames = true; run(30, ready = false); assertEquals(0f, swap.games); assertEquals(0f, swap.consoles)
+        run(30); assertTrue(swap.resting); assertEquals(1f, swap.games)
+        // In and out again, before either has arrived.
+        swap.toGames = false; run(5); swap.toGames = true; run(4); swap.toGames = false; run(12); swap.toGames = true; run(3); swap.toGames = false
+        run(30); assertTrue(swap.resting); assertEquals(1f, swap.consoles)
+    }
+
     @Test fun aGameGoesIntoItsConsole() {
         val nes = Systems["nes"]!!
         val folder = listOf("src/main/assets", "../app/src/main/assets", "app/src/main/assets").map { java.io.File(it, "decks") }.first { it.exists() }

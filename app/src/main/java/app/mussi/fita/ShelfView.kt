@@ -172,8 +172,11 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         private var consoles: List<Place> = emptyList()
         private val photos = HashMap<String, Int>()
         /** 0 here, 1 out of sight: the consoles to the left, the boxes to the right. */
-        private val lobbyAway = Spring(0f, 7.5f)
-        private val shelfAway = Spring(1f, 7.5f)
+        private val swap = Swap()
+        /** How sharp the room is: soft behind the games. */
+        private val sharp = Spring(1f, 7.5f)
+        /** How much of what is drawn next is there. */
+        private var veil = 1f
         private var toldSystem = -1
         private var bedroom = 0
         private var roomIs = ""
@@ -227,11 +230,9 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             shelf.onInserted = { i -> post { onPlay(i) } }
             shelf.show(list.size, index.coerceIn(0, maxOf(0, list.size - 1)))
             toldIndex = -1
-            // From the lobby or from another system, the boxes slide in.
             if (lobbyUp) capy.jump() else capy.cross()
             lobbyUp = false
-            lobbyAway.target = 1f
-            shelfAway.value = maxOf(shelfAway.value, .55f); shelfAway.target = shelfAway.value
+            swap.toGames = true; swap.again(); sharp.target = 0f
             waiting = SystemClock.uptimeMillis()
         }
 
@@ -246,7 +247,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
 
         fun leave() {
             lobbyUp = true; waiting = 0L
-            lobbyAway.target = 0f; shelfAway.target = 1f
+            swap.toGames = false; sharp.target = 1f
             shelf.returned()
         }
 
@@ -289,7 +290,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             val now = System.nanoTime()
             val dt = if (last == 0L) 0f else (now - last) / 1e9f
             last = now
-            shelf.step(dt); lobby.step(dt); lobbyAway.step(min(dt, .05f)); shelfAway.step(min(dt, .05f))
+            shelf.step(dt); lobby.step(dt); swap.step(dt, waiting == 0L); sharp.step(min(dt, .05f))
             clock = (clock + min(dt, .05f)) % 3600f
             capy.step(dt)
             // Once a minute is often enough to look at the clock.
@@ -304,7 +305,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             tell()
             draw()
             // A shelf left alone stops moving, and stops using the battery.
-            if (!shelf.moving && !lobby.moving && !(capyOn && capy.busy) && lobbyAway.resting && shelfAway.resting && glowMix >= 1f && ready.isEmpty() && opened.isEmpty() && waiting == 0L &&
+            if (!shelf.moving && !lobby.moving && !(capyOn && capy.busy) && swap.resting && sharp.resting && glowMix >= 1f && ready.isEmpty() && opened.isEmpty() && waiting == 0L &&
                 SystemClock.uptimeMillis() - lastTouch > 20_000) { renderMode = RENDERMODE_WHEN_DIRTY; last = 0L }
         }
 
@@ -348,7 +349,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             if (ready.isEmpty()) opened.poll()?.let { (made, i, art) ->
                 if (made == edition) dressed[i]?.let { d -> d.play = art.play; for ((k, b) in art.pictures) d.pictures.put(k, texture(b, true))?.let { old -> glDeleteTextures(1, intArrayOf(old), 0) } }
             }
-            if (waiting != 0L && (SystemClock.uptimeMillis() - waiting > 700 || intArrayOf(at, at - 1, at + 1).all { it !in games.indices || it in dressed || it in bare })) { waiting = 0L; shelfAway.target = 0f }
+            if (waiting != 0L && (SystemClock.uptimeMillis() - waiting > 700 || (at - 2..at + 2).all { it !in games.indices || it in dressed || it in bare })) waiting = 0L
             if (bare.size > 40) bare.removeAll { it !in asked }
             if (glowOf != at) dressed[at]?.let { d ->
                 oldGlow = newGlow; newGlow = d.glow; glowOf = at; glowMix = 0f; tint = d.colour
@@ -406,11 +407,10 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glDisable(GL_DEPTH_TEST); glDepthMask(true)
             glClearColor(0f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
             shelf.television = roomLook.id != "own"
-            val all = shelf.frame(aspect, shelfAway.value)
+            val f = shelf.frame(aspect, if (swap.games == 0f) 1f else Swap.aside(swap.games))
             // A box without its cover yet isn't there yet.
-            val f = if (waiting != 0L) all.copy(draws = emptyList(), shades = emptyList()) else all
             val seen = f.draws.filter { it.game < 0 || it.game in dressed || it.game in bare }
-            val front = lobby.draws(lobbyAway.value)
+            val front = if (swap.consoles == 0f) emptyList() else lobby.draws(Swap.aside(swap.consoles))
             val see = f.project * f.view
             val far = see.point(0f, 0f, -1.2f)
 
@@ -423,7 +423,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, newGlow)
             glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, oldGlow)
             glUniform1i(room["uOld"], 0); glUniform1i(room["uNew"], 1); glUniform1i(room["uRoom"], 2); glUniform1i(room["uSoft"], 3)
-            glUniform1f(room["uBlur"], ease(1f - shelfAway.value) * (1f - min(1f, f.near * 5f)))
+            glUniform1f(room["uBlur"], ease(1f - sharp.value) * (1f - min(1f, f.near * 5f)))
             glUniform1f(room["uMix"], glowMix); glUniform1f(room["uFloor"], far[1] / far[3]); glUniform1f(room["uDim"], 1f - f.dark)
             glUniform1f(room["uAspect"], aspect); glUniform1f(room["uTime"], clock)
             glUniform1f(room["uPainted"], if (roomLook.id == "own") 0f else 1f); glUniform1f(room["uRain"], if (roomLook.rain) 1f else 0f)
@@ -441,7 +441,9 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glColorMask(false, false, false, false); glDepthFunc(GL_LESS)
             for (d in seen) part(d, 1f)
             glColorMask(true, true, true, true); glDepthFunc(GL_LEQUAL)
+            veil = ease(swap.games)
             for (d in seen) part(d, 1f - f.dark)
+            veil = 1f
             val him = if (capyOn) capy.draws(1f - f.dark) else emptyList()
             him.getOrNull(1)?.let { part(it, 1f, capySheet) }
             glClear(GL_DEPTH_BUFFER_BIT)
@@ -457,17 +459,27 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             for (s in f.shades) {
                 val a = s.turn * PI.toFloat() / 180f
                 glUniform4f(shade["uBox"], s.x, s.z, s.w, s.d)
-                glUniform3f(shade["uTurn"], cos(a), sin(a), s.strength)
+                glUniform3f(shade["uTurn"], cos(a), sin(a), s.strength * ease(swap.games))
                 glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
             }
 
             glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS)
             glUseProgram(solid.id)
             glUniform1f(solid["uMirror"], 1f)
+            veil = ease(swap.games)
+            if (veil < 1f) {
+                // Its depth first, so a fading box doesn't show its own inside.
+                glColorMask(false, false, false, false)
+                for (d in seen) if (d.part.surface != Surface.CLEAR) part(d, 1f)
+                glColorMask(true, true, true, true); glDepthFunc(GL_LEQUAL)
+            }
             for (d in seen) part(d, 1f - f.dark)
+            glDepthFunc(GL_LESS)
             for (d in f.slot) part(d, 1f - f.dark)
             glDisable(GL_DEPTH_TEST)
+            veil = ease(swap.consoles)
             for (d in front) photo(d)
+            veil = 1f
             // In front of the consoles, behind a box that has come forward.
             glEnable(GL_DEPTH_TEST)
             for (d in him) part(d, 1f, capySheet)
@@ -495,7 +507,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             val picture = d.part.picture != Picture.NONE
             glUniformMatrix4fv(solid["uAt"], 1, false, d.at.m, 0)
             glUniform3f(solid["uColour"], (c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f)
-            glUniform1f(solid["uAlpha"], d.alpha); glUniform1f(solid["uLight"], d.light * light)
+            glUniform1f(solid["uAlpha"], d.alpha * veil); glUniform1f(solid["uLight"], d.light * light)
             glUniform1i(solid["uSurface"], d.part.surface.id); glUniform1i(solid["uHasPicture"], if (picture) 1 else 0)
             if (picture) glBindTexture(GL_TEXTURE_2D, if (wear != 0) wear else if (d.part.picture == Picture.SHELL) dressed[d.game]?.pictures?.get(Picture.SHELL) ?: cart(games[d.game].system) else dressed[d.game]?.pictures?.let { it[d.part.picture] ?: if (d.part.picture == Picture.PLAY_LOW) it[Picture.PLAY] else null } ?: blank)
             val b = buffers.getOrPut(d.part.mesh) { upload(d.part.mesh) }
