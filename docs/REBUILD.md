@@ -49,7 +49,7 @@ What D-Slot is made of, by `git blame` on 23 December 2026 (tests left out):
 
 ## Steps
 
-1. **Shelf** (this one): boxes for 23 systems, opening, the slot, folders,
+1. **Shelf** (built): boxes for 23 systems, opening, the slot, folders,
    ES-DE artwork, starting RetroArch and standalone emulators.
 2. **Second screen and guides**: art, info and guides beside the shelf.
 3. **Get Apps and Quick Settings**, and FITA updating itself.
