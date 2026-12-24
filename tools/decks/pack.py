@@ -16,7 +16,7 @@ def local(x):
     m = np.eye(4); a, b, c, w = x.get("rotation", [0, 0, 0, 1]); s = x.get("scale", [1, 1, 1])
     m[:3, :3] = np.array([[1-2*(b*b+c*c), 2*(a*b-c*w), 2*(a*c+b*w)], [2*(a*b+c*w), 1-2*(a*a+c*c), 2*(b*c-a*w)], [2*(a*c-b*w), 2*(b*c+a*w), 1-2*(a*a+b*b)]]) * s
     m[:3, 3] = x.get("translation", [0, 0, 0]); return m
-MOVES = (("top", r"screen - top"), ("screen", r"screen"), ("door", r"(cartridge door|disc lid|lid)\b"), ("power", r"power button"), ("reset", r"reset button"), ("open", r"open button"), ("tray", r"disc tray"), ("light", r"power indicator"))
+MOVES = (("top", r"screen - top"), ("screen", r"screen"), ("door", r"(cartridge door|disc lid|lid)\b"), ("power", r"power button"), ("reset", r"reset button"), ("open", r"open button"), ("tray", r"disc tray"), ("light", r"(power|disc slot) indicator"))
 def joint(name): return next((k.upper() for k, r in MOVES if re.match(r, name.lower())), None)
 parts = {}
 def walk(i, m, own, pivot):

@@ -178,8 +178,9 @@ class CoreTest {
         val decks = folder.listFiles()!!.map { Deck.read(it.nameWithoutExtension, it.readBytes()) }
         for (d in decks) {
             assertNotNull(d.id, Decks[d.id])
-            val hand = Decks[d.id]!!.kind == Decks.Kind.HAND
-            for (m in listOf(Deck.Moves.BODY, if (hand) Deck.Moves.SCREEN else Deck.Moves.DOOR, Deck.Moves.POWER, Deck.Moves.LIGHT)) assertTrue("${d.id} $m", d.bits.any { it.moves == m })
+            val way = Decks[d.id]!!
+            // An Atari has no flap and no light.
+            for (m in listOfNotNull(Deck.Moves.BODY, Deck.Moves.POWER, Deck.Moves.SCREEN.takeIf { way.kind == Decks.Kind.HAND }, Deck.Moves.DOOR.takeIf { way.opens != 0f }, Deck.Moves.LIGHT.takeIf { d.id != "atari2600" })) assertTrue("${d.id} $m", d.bits.any { it.moves == m })
             val media = Models.media(Systems[d.id]!!)
             for (t in listOf(0f, .5f, .8f, 1f, 1.2f, 2f)) assertTrue(Decks.scene(d, media, 0, floatArrayOf(0f, 1f, 2f, .7f, 0f, 0f, 0f), t).draws.all { w -> w.at.m.all { it.isFinite() } })
         }
