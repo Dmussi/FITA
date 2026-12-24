@@ -27,6 +27,16 @@ object Covers {
         dir(context, system, "picked/$kind").listFiles().orEmpty().filter { it.name.endsWith(".png") }.associate { it.name.removeSuffix(".png") to Uri.fromFile(it) }
     }.filterValues { it.isNotEmpty() }
     fun isPicked(context: Context, game: Game) = Library.ART.any { File(dir(context, game.system.id, "picked/$it"), Titles.key(game.file) + ".png").isFile }
+    /** Whose artwork was picked, there: its manual is that game's too. */
+    private fun ids(context: Context) = context.getSharedPreferences("picked", Context.MODE_PRIVATE)
+    fun pickedId(context: Context, game: Game): String? = ids(context).getString(game.key, null)
+    fun pickId(context: Context, game: Game, id: String) { ids(context).edit().putString(game.key, id).apply(); manual(context, game).delete() }
+    fun unpickAll(context: Context, game: Game) { unpick(context, game); ids(context).edit().remove(game.key).apply(); manual(context, game).delete() }
+
+    /** Where FITA keeps a manual it fetched. */
+    fun manual(context: Context, game: Game) = File(dir(context, game.system.id, "manuals").apply { mkdirs() }, Titles.key(game.file) + ".pdf")
+    fun manuals(context: Context, system: String): Map<String, Uri> = dir(context, system, "manuals").listFiles().orEmpty().filter { it.name.endsWith(".pdf") }.associate { it.name.removeSuffix(".pdf") to Uri.fromFile(it) }
+
     fun unpick(context: Context, game: Game, kinds: Collection<String> = Library.ART) { for (k in kinds) File(dir(context, game.system.id, "picked/$k"), Titles.key(game.file) + ".png").delete() }
 
     /** A picture of a game from elsewhere, in place of what FITA had. */

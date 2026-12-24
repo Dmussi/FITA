@@ -22,7 +22,7 @@ fun main(args: Array<String>) {
         shelf.show(systems.size, index.toInt())
         // "a1.0a.6" presses A, waits a second, presses A, waits .6.
         Regex("([a-z]?)([0-9.]+)").findAll(presses).forEach { m ->
-            when (m.groupValues[1]) { "a" -> shelf.press(); "b" -> shelf.back(); "r" -> shelf.move(1); "l" -> shelf.move(-1) }
+            when (m.groupValues[1]) { "a" -> shelf.press(); "b" -> shelf.back(); "r" -> shelf.move(1); "f" -> shelf.flip(); "l" -> shelf.move(-1) }
             var t = m.groupValues[2].toFloat()
             while (t > 0) { shelf.step(minOf(t, 1 / 60f)); t -= 1 / 60f }
         }

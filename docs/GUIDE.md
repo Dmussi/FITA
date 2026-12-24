@@ -102,6 +102,8 @@ FITA uses artwork from three places, yours first:
 - **The internet.** **Settings > Games and Artwork > Get Missing Covers** finds covers and screenshots in the libretro project's collection. It's free and needs no account. It works best when your files have full names, like `Game Title (USA).gba`.
 - **ScreenScraper.** **Settings > Games and Artwork > ScreenScraper** signs you in with your own free account from [screenscraper.fr](https://www.screenscraper.fr). It then finds what is missing, one system at a time or all: covers, spines, backs, whole cartridges, screenshots, title screens and descriptions. A game takes some seconds and your account has a daily limit, but you can stop at any time and go on later. For one game, open its menu and choose **Get Artwork**. If ScreenScraper doesn't know the file, as with many ROM hacks, choose **Search by Name** there and pick the game whose artwork it should have. Your password is kept encrypted on your device.
 
+**The box in your hands.** With a box open, **R1** shuts it and turns it round, so you can read its back. **Y** opens the game's manual over the whole screen, and its first page lies in the lid from then on. FITA takes manuals from your ES-DE `manuals` folder, or gets one from ScreenScraper the first time you ask. In a manual, **L1** and **R1** turn the pages, **A** zooms and **B** closes it.
+
 A game without a cover gets a box with its name printed on it.
 
 ## Emulators

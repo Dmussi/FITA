@@ -20,8 +20,13 @@ object ScreenScraper {
     fun regions(file: String): List<String> =
         (tag.findAll(file).flatMap { it.groupValues[1].split(',') }.mapNotNull { words[it.trim().lowercase()] }.toList() + listOf("us", "wor", "eu", "ss", "uk", "jp")).distinct()
 
-    fun pick(all: List<Media>, kind: String, regions: List<String>): Media? {
-        for (type in kinds[kind] ?: return null) {
+    fun pick(all: List<Media>, kind: String, regions: List<String>): Media? = of(all, kinds[kind].orEmpty(), regions)
+
+    /** The booklet that came in the box, as a PDF. Big, so only asked for by name. */
+    fun manual(all: List<Media>, regions: List<String>): Media? = of(all, listOf("manuel"), regions)
+
+    private fun of(all: List<Media>, types: List<String>, regions: List<String>): Media? {
+        for (type in types) {
             val some = all.filter { it.type == type && it.url.startsWith("http") }
             regions.firstNotNullOfOrNull { r -> some.firstOrNull { it.region == r } }?.let { return it }
             some.firstOrNull()?.let { return it }

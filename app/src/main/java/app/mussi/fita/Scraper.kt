@@ -158,9 +158,28 @@ object Scraper {
         val found = if (hit.found.media.isNotEmpty()) hit.found else read(ask(c, "jeuInfos.php", listOf("gameid" to hit.id)), g.file)
         val art = pictures(c, g, found, true) { true }
         if (art.isEmpty()) throw Sorry("ScreenScraper has no artwork for ${hit.name}.", false)
-        unknown(c).edit().remove(g.key).apply()
+        unknown(c).edit().remove(g.key).apply(); Covers.pickId(c, g, hit.id)
         if (found.about.isNotEmpty() || found.facts.isNotEmpty()) Covers.tell(c, g, found.about, found.facts)
-        return Game(g.system, g.file, g.rom, g.path, g.art + art, g.about.ifEmpty { found.about }, g.facts.ifEmpty { found.facts })
+        return Game(g.system, g.file, g.rom, g.path, g.art.filterNot { it.key == "manuals" && it.value.scheme == "file" } + art, g.about.ifEmpty { found.about }, g.facts.ifEmpty { found.facts })
+    }
+
+    /** The game's manual, fetched and kept. [tell] hears the bytes so far. */
+    fun manual(c: Context, g: Game, tell: (Long) -> Unit, stop: () -> Boolean): Uri? {
+        val found = Covers.pickedId(c, g)?.let { read(ask(c, "jeuInfos.php", listOf("gameid" to it)), g.file) }
+            ?: try { look(c, g) } catch (e: Sorry) { if (e.end) throw e else throw Sorry("ScreenScraper doesn't know this game by its file. Choose Get Artwork in the menu and search by name, then it knows the manual too.", false) }
+        val m = ScreenScraper.manual(found.media, ScreenScraper.regions(g.file)) ?: throw Sorry("ScreenScraper has no manual for ${g.title}.", false)
+        val to = Covers.manual(c, g); val next = java.io.File(to.path + ".new")
+        try {
+            open(m.url) { from ->
+                from.inputStream.use { i -> next.outputStream().use { o ->
+                    val b = ByteArray(1 shl 16); var n = 0L
+                    while (true) { if (stop()) return@open; val k = i.read(b); if (k < 0) break; o.write(b, 0, k); n += k; tell(n); if (n > 400L shl 20) throw Sorry("This manual is too big.", false) }
+                } }
+            }
+            if (stop()) return null
+            if (next.length() < 5 || next.inputStream().use { i -> ByteArray(4).also { i.read(it) } }.toString(Charsets.US_ASCII) != "%PDF") throw Sorry("ScreenScraper sent no manual that can be read.", false)
+            return if (next.renameTo(to)) Uri.fromFile(to) else null
+        } finally { next.delete() }
     }
 
     private fun pictures(c: Context, g: Game, found: Found, picked: Boolean, wanted: (String) -> Boolean): Map<String, Uri> {
@@ -177,7 +196,7 @@ object Scraper {
     // ---- Getting -----------------------------------------------------------------
 
     /** Games with something missing that ScreenScraper may have. */
-    fun missing(library: List<Game>) = library.filter { it.system.id in ScreenScraper.systems && listOf("covers", "spines", "physicalmedia", "titlescreens").any { k -> it.art[k] == null } }
+    fun missing(library: List<Game>) = library.filter { it.system.id in ScreenScraper.systems && listOf("covers", "backcovers", "spines", "physicalmedia", "titlescreens").any { k -> it.art[k] == null } }
 
     /** Those it didn't know, so they are not asked for again and again. */
     private fun unknown(c: Context) = c.getSharedPreferences("screenscraper-unknown", Context.MODE_PRIVATE)

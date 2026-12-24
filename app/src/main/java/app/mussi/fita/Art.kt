@@ -68,7 +68,7 @@ object Art {
         val low = if (twin) Bitmap.createBitmap(title!!, 0, title.height - title.height / 2, title.width, title.height / 2) else null
         return InnerArt(mapOf(
             Picture.BACK to (load(context, game.art["backcovers"]) ?: back(game, shape, box.mean, shot)),
-            Picture.INSIDE to booklet(game, shape, shot ?: front),
+            Picture.INSIDE to (game.art["manuals"]?.let { Manual.cover(context, it, shape) } ?: booklet(game, shape, shot ?: front)),
             Picture.PLAY to play,
             Picture.LABEL to (cart?.second ?: label(context, game, front, label.first / label.second, round))) +
             (cart?.let { mapOf(Picture.SHELL to it.first) } ?: emptyMap()) + (low?.let { mapOf(Picture.PLAY_LOW to it) } ?: emptyMap()),

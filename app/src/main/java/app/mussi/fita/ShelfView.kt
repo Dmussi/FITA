@@ -72,7 +72,13 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
     fun press() = act { painter.shelf.press() }
     /** Main thread's own note of which of the two is up. */
     private var inLobby = true
+    /** Main thread: a box is open before you, so a swipe turns it round. */
+    var open = false
     fun back() = act { painter.shelf.back() }
+    /** The open box is turned round. */
+    fun flip() = act { painter.shelf.flip() }
+    /** A game got something new to show. */
+    fun again(i: Int, game: Game) = act { painter.again(i, game) }
     /** Back from a game; the capybara waves hello. */
     fun returned() = act { painter.shelf.returned(); painter.capy.wave() }
     /** The capybara on the shelf: there, or not. */
@@ -111,7 +117,8 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
                 if (dragging) { val by = (lastX - e.x) / (height * .30f); lastX = e.x; act { if (painter.lobbyUp) painter.lobby.drag(by * .6f) else painter.shelf.drag(by) } }
             }
             MotionEvent.ACTION_UP -> {
-                if (dragging) {
+                if (dragging && open && abs(e.x - downX) > width * .08f) flip()
+                else if (dragging) {
                     speed?.computeCurrentVelocity(1000)
                     val throwBy = (-(speed?.xVelocity ?: 0f) / (height * 1.6f)).roundToInt().coerceIn(-12, 12)
                     if (throwBy != 0) move(throwBy)
@@ -235,6 +242,11 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             lobbyUp = false
             swap.toGames = true; swap.again(); sharp.target = 0f
             waiting = SystemClock.uptimeMillis()
+        }
+
+        fun again(i: Int, game: Game) {
+            if (games.getOrNull(i)?.key != game.key) return
+            games = games.toMutableList().also { it[i] = game }; asked -= i; bare -= i
         }
 
         fun systems(list: List<Place>, index: Int) {

@@ -40,17 +40,31 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
 
     private val place = Spring(0f, 13f)
     private var opened = 0f
+    /** The open box is shut again and turned round, to read its back: 0 to 1. */
+    private val flip = Spring(0f, 7f)
+    /** A was pressed while its back was up: it goes in once it has turned round. */
+    private var wanted = false
     private var inserted = 0f
     private var clock = 0f
 
     val index get() = place.target.roundToInt().coerceIn(0, max(0, count - 1))
-    val moving get() = !place.resting || stage !in setOf(Stage.BROWSING, Stage.OPEN, Stage.INSIDE)
+    val moving get() = !place.resting || !flip.resting || stage !in setOf(Stage.BROWSING, Stage.OPEN, Stage.INSIDE)
 
     fun show(count: Int, index: Int) {
         this.count = count
         place.value = index.toFloat(); place.target = place.value; place.speed = 0f
-        stage = Stage.BROWSING; opened = 0f; inserted = 0f
+        stage = Stage.BROWSING; opened = 0f; inserted = 0f; front()
     }
+
+    private fun front() { flip.value = 0f; flip.target = 0f; flip.speed = 0f; wanted = false }
+
+    /** The R button: the back of the open box, or its inside again. */
+    fun flip(): Boolean {
+        if (stage != Stage.OPEN && stage != Stage.OPENING) return false
+        flip.target = 1f - flip.target; wanted = false
+        return true
+    }
+    val flipped get() = flip.target > .5f
 
     fun move(by: Int): Boolean {
         if (stage != Stage.BROWSING || count == 0) return false
@@ -80,7 +94,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         if (count == 0) return false
         when (stage) {
             Stage.BROWSING, Stage.CLOSING -> stage = Stage.OPENING
-            Stage.OPENING, Stage.OPEN -> { opened = max(opened, .72f); deck = deckOf(index); heard = 0f; stage = Stage.INSERTING }
+            Stage.OPENING, Stage.OPEN -> if (flip.value > .03f) { flip.target = 0f; wanted = true } else { front(); opened = max(opened, .72f); deck = deckOf(index); heard = 0f; stage = Stage.INSERTING }
             // Seen it before: straight to the game.
             Stage.INSERTING -> if (deck != null && inserted * Decks.ALL > .35f) { inserted = 1f; stage = Stage.INSIDE; onInserted(index) } else return false
             else -> return false
@@ -91,7 +105,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
     /** The B button. False when there is nothing to put back. */
     fun back(): Boolean {
         when (stage) {
-            Stage.OPENING, Stage.OPEN -> stage = Stage.CLOSING
+            Stage.OPENING, Stage.OPEN -> { stage = Stage.CLOSING; flip.target = 0f; wanted = false }
             Stage.INSERTING -> if (inserted < (if (deck != null) Decks.LOOKS / Decks.ALL else .75f)) stage = Stage.CLOSING else return true
             else -> return stage == Stage.CLOSING
         }
@@ -99,7 +113,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
     }
 
     /** Back from a game: its box is shut and on the shelf again. */
-    fun returned() { stage = Stage.BROWSING; opened = 0f; inserted = 0f }
+    fun returned() { stage = Stage.BROWSING; opened = 0f; inserted = 0f; front() }
 
     /** What is heard as a game goes in. */
     enum class Cue { SLOT, DOOR, SHUT, POWER, SCREEN }
@@ -119,13 +133,14 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
     fun step(seconds: Float) {
         val dt = seconds.coerceIn(0f, .05f)
         clock += dt
-        place.step(dt)
+        place.step(dt); flip.step(dt)
+        if (wanted && flip.value <= .03f) press()
         when (stage) {
             Stage.OPENING -> { opened += dt / 1.25f; if (opened >= 1f) { opened = 1f; stage = Stage.OPEN } }
             Stage.CLOSING -> {
                 inserted = max(0f, inserted - dt / .45f)
                 if (inserted == 0f) opened -= dt / .8f
-                if (opened <= 0f) { opened = 0f; stage = Stage.BROWSING }
+                if (opened <= 0f) { opened = 0f; stage = Stage.BROWSING; front() }
             }
             Stage.INSERTING -> {
                 opened = min(1f, opened + dt / 1.25f)
@@ -230,9 +245,13 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         val come = ease(opened, 0f, .42f)
         val book = box.kind != Box.CARTON
         val side = box.side
-        val swing = if (book) ease(opened, .22f, .74f) else ease(opened, .22f, .56f)
-        val ears = ease(opened, .40f, .66f)
-        val out = if (book) ease(opened, .62f, 1f) else ease(opened, .56f, 1f)
+        // To show its back, the game goes in, the box shuts, and it turns round.
+        val held = 1f - ease(flip.value, 0f, .34f)
+        val open = 1f - ease(flip.value, .20f, .56f)
+        val round = ease(flip.value, .48f, 1f)
+        val swing = (if (book) ease(opened, .22f, .74f) else ease(opened, .22f, .56f)) * open
+        val ears = ease(opened, .40f, .66f) * open
+        val out = (if (book) ease(opened, .62f, 1f) else ease(opened, .56f, 1f)) * held
         val big = min((if (book || side) 1.12f else .98f) / media.height, 1.45f / media.width) * (if (media.round) 1.06f else 1f) * (if (side) .92f else 1f)
         val deck = if (inserted > 0f) deck else null
         val dock = if (deck == null && inserted > 0f) Docks[systemOf(i)] else null
@@ -245,17 +264,18 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         val pair = box.width * k + media.width * big * .74f
         val wide = if (book) box.width * k * 1.06f else if (side) (pair + .34f) * .5f else box.width * k * .60f
         val near = min(if (book || side) 1.25f else 1.55f, 6.3f - wide / (HALF * aspect) * 1.07f)
-        val x = if (book) box.width * k / 2f * swing else if (side) (box.width * k - pair) / 2f * ease(opened, .30f, .85f) else 0f
+        val x = if (book) box.width * k / 2f * swing else if (side) (box.width * k - pair) / 2f * ease(opened, .30f, .85f) * open else 0f
         // A carton comes out past the shelf's edge, then sinks in front of it
         // as its cartridge rises, so both stay in sight.
         val sunk = .66f - box.height * k / 2
         val rest = box.height * k / 2 + .03f
-        val y = if (book) rest + come * .10f else if (side) rest + come * .20f else mix(rest + .10f * come, sunk, ease(opened, .40f, .92f)) - gone * (if (real) 3f else 1.7f)
+        val y = if (book) rest + come * .10f else if (side) rest + come * .20f else mix(rest + .10f * come, sunk, ease(opened, .40f, .92f) * open) - gone * (if (real) 3f else 1.7f)
         // Emptied, a case goes back over the shelf; a carton drops away.
         val away = if (book || side) gone * (if (real) .5f else 2.4f) else 0f
-        val z = near * come - away
-        val turn = sin(clock * .9f) * 2.2f * (1 - come) - (if (book) 0f else (if (side) 9f else 16f) * come * (1 - gone))
-        val tip = if (book) 0f else if (side) 4f * come else 8f * come
+        // Its back has small print: nearer to read it.
+        val z = near * come - away + min(.95f, max(0f, 6.3f - (box.width * k * .56f) / (HALF * aspect) - near)) * round
+        val turn = sin(clock * .9f) * 2.2f * (1 - come) - (if (book) 0f else (if (side) 9f else 16f) * come * (1 - gone)) + 180f * round
+        val tip = (if (book) 0f else if (side) 4f * come else 8f * come) * (1 - 2 * round)
         val light = mix(1f, .30f, gone)
         val body = Mat4.move(x - (if (real && (book || side)) gone * 6.5f else 0f), y, z) * Mat4.rotY(turn) * Mat4.rotX(tip) * Mat4.scale(k)
         val shut = 1f - gone
@@ -280,8 +300,8 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         // Out of a carton it slides along the box's own lean, clear of the
         // flaps, and only then comes up to you. A case hands it over at once.
         val small = if (book) k * Models.snug(box.width, box.height, media) else if (side) min(k, box.height * k * .86f / media.height) else min(k, box.width * k * .86f / media.width)
-        val clear = if (book) 0f else ease(opened, .54f, .84f)
-        val take = if (book) out else ease(opened, .78f, 1f)
+        val clear = if (book) 0f else ease(opened, .54f, .84f) * held
+        val take = if (book) out else ease(opened, .78f, 1f) * min(1f, held * 1.6f - .6f).coerceAtLeast(0f)
         val path = clear * (if (side) box.width + media.width * small / k + .08f else box.height + media.height * small / k + .06f) / 2f
         val from = if (book) seat else body.point(if (side) path else 0f, if (side) 0f else path, 0f)
         val px = mix(mix(from[0], heldX, take), 0f, over)

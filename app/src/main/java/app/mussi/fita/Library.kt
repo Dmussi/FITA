@@ -77,7 +77,12 @@ object Library {
                     runCatching { list(context, media!!, kind.id) }.getOrDefault(emptyList())
                         .filter { !it.folder && it.name.substringAfterLast('.', "").lowercase() in PICTURES }
                         .associate { Titles.key(it.name) to DocumentsContract.buildDocumentUriUsingTree(media, it.id) }
+                // ES-DE keeps manuals beside the pictures.
+                for (kind in kinds) if (kind.folder && kind.name.equals("manuals", true)) pictures["manuals"] =
+                    runCatching { list(context, media!!, kind.id) }.getOrDefault(emptyList()).filter { !it.folder && it.name.endsWith(".pdf", true) }
+                        .associate { Titles.key(it.name) to DocumentsContract.buildDocumentUriUsingTree(media, it.id) }
             }
+            Covers.manuals(context, system.id).let { if (it.isNotEmpty()) pictures["manuals"] = it + pictures["manuals"].orEmpty() }
             // FITA's own downloads, where the player's folder has nothing.
             for ((kind, all) in Covers.mine(context, system.id)) pictures[kind] = all + pictures[kind].orEmpty()
             for ((kind, all) in Covers.picked(context, system.id)) pictures[kind] = pictures[kind].orEmpty() + all

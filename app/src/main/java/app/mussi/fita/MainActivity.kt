@@ -237,10 +237,11 @@ class MainActivity : Activity() {
             countText.text = "${index + 1} of ${games.size}"
             titleText.text = g?.let { (if (collections.has(Collections.FAVORITES, it)) "♥  " else "") + it.title }.orEmpty()
             hints.text = if (stage == Shelf.Stage.BROWSING || stage == Shelf.Stage.CLOSING) "A  Open     B  Back     X  Favorite     Y  Search     L1 R1  System     L2 R2  Letter"
-                else "A  Play     B  Put back"
+                else "A  Play     B  Put back     R1  Turn Round" + if (g != null && manualHere(g)) "     Y  Manual" else ""
         }
         // With a box open its cover says the title, and words over it don't read.
         val open = place != null && stage != Shelf.Stage.BROWSING
+        shelf.open = open && (stage == Shelf.Stage.OPEN || stage == Shelf.Stage.OPENING)
         titleText.visibility = if (open) View.GONE else View.VISIBLE
         hints.background = if (open) Glass.panel(this, 16) else null
         hints.setTextColor(if (open) Glass.INK else Glass.MUTED)
@@ -365,8 +366,8 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (first && place != null) {
                 if (stage == Shelf.Stage.BROWSING) { Sounds.play(Sounds.Of.LEAVE); lobby() } else shelf.back()
             }
-            KeyEvent.KEYCODE_BUTTON_L1 -> system(-1)
-            KeyEvent.KEYCODE_BUTTON_R1 -> system(1)
+            KeyEvent.KEYCODE_BUTTON_L1 -> if (shelf.open) { if (first) turn() } else system(-1)
+            KeyEvent.KEYCODE_BUTTON_R1 -> if (shelf.open) { if (first) turn() } else system(1)
             KeyEvent.KEYCODE_BUTTON_L2 -> letter(-1)
             KeyEvent.KEYCODE_BUTTON_R2 -> letter(1)
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_MENU -> if (first) menu()
@@ -374,7 +375,7 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_BUTTON_THUMBR -> if (first) cappy()
             KeyEvent.KEYCODE_BUTTON_SELECT -> if (first) system()?.let(::emulator)
             KeyEvent.KEYCODE_BUTTON_X -> if (first && stage == Shelf.Stage.BROWSING) games.getOrNull(index)?.let(::favorite)
-            KeyEvent.KEYCODE_BUTTON_Y -> if (first && stage == Shelf.Stage.BROWSING) search()
+            KeyEvent.KEYCODE_BUTTON_Y -> if (first) { if (stage == Shelf.Stage.BROWSING) search() else if (shelf.open) games.getOrNull(index)?.let(::manual) }
             else -> return super.onKeyDown(code, e)
         }
         return true
@@ -422,6 +423,7 @@ class MainActivity : Activity() {
         }
         if (game != null && saves.folders.isNotEmpty()) menu.row("Saves") { copies(game) }
         if (game != null && Scraper.ready(this) && Scraper.player(this) != null) menu.row("Get Artwork") { artwork(game) }
+        if (game != null && manualHere(game)) menu.row("Manual", if (game.art["manuals"] != null) "Kept" else null) { manual(game) }
         if (game != null) menu.row("Collections") { collections() }
         if (library.isNotEmpty()) menu.row("Search", "Y") { search() }.row("Play Time") { PlayWindow(this, library, plays).show() }
         menu.row("Visit Cappy", "R3") { cappy() }
@@ -711,12 +713,40 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun turn() { Sounds.play(Sounds.Of.SHUT); shelf.flip() }
+
+    private fun manualHere(g: Game) = g.art["manuals"] != null || Scraper.ready(this)
+
+    /** The booklet from the box: read at once, or fetched the first time. */
+    private fun manual(game: Game) {
+        game.art["manuals"]?.let { ManualWindow(this, game, it).show(); return }
+        if (Scraper.player(this) == null) return scraper()
+        if (busy.visibility == View.VISIBLE) return
+        val mine = ++scans; stopped = false
+        busyTitle.text = "Getting the manual…"; busyLine.text = "B  Stop"; busy.visibility = View.VISIBLE
+        worker.execute {
+            var told = 0L
+            val r = runCatching { Scraper.manual(this, game, { n -> if (n - told > 200_000) { told = n; runOnUiThread { if (mine == scans) busyLine.text = "%.1f MB     B  Stop".format(n / 1e6) } } }) { stopped || isDestroyed } }
+            val new = r.getOrNull()?.let { Game(game.system, game.file, game.rom, game.path, game.art + ("manuals" to it), game.about, game.facts) }
+            if (new != null) Library.keep(this, library.map { if (it.id == new.id) new else it })
+            runOnUiThread {
+                if (isDestroyed || mine != scans) return@runOnUiThread
+                busy.visibility = View.GONE
+                r.onFailure { toast((it as? Scraper.Sorry)?.message ?: "The manual didn't arrive. Is there internet?") }
+                if (new == null) return@runOnUiThread
+                library = library.map { if (it.id == new.id) new else it }; games = games.map { if (it.id == new.id) new else it }
+                games.indexOfFirst { it.id == new.id }.let { if (it >= 0) shelf.again(it, new) }
+                label(); ManualWindow(this, new, new.art.getValue("manuals")).show()
+            }
+        }
+    }
+
     /** One game's artwork: by its file, or by a name the player gives. */
     private fun artwork(game: Game) {
         val menu = GlassMenu(this, "Artwork", "For ${game.title}. A hack or a translation is often not known by its file: search for its name, or for the game it was made from.")
             .row("Find by Its File") { scrape(game) { Scraper.one(this, game) } }
             .row("Search by Name") { artworkNamed(game, ScreenScraper.asked(game.title)) }
-        if (Covers.isPicked(this, game)) menu.row("Undo My Pick") { Covers.unpick(this, game); scan() }
+        if (Covers.isPicked(this, game)) menu.row("Undo My Pick") { Covers.unpickAll(this, game); scan() }
         menu.row("Back") { this@MainActivity.menu() }.open()
     }
 

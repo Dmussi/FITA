@@ -216,6 +216,18 @@ class CoreTest {
         }
     }
 
+    @Test fun anOpenBoxTurnsRound() {
+        val sys = Systems["psx"]!!; val box = Models.box(sys)
+        val shelf = Shelf({ box }, { Models.media(sys) }); fun run(s: Float) = repeat((s * 60).toInt()) { shelf.step(1 / 60f) }
+        shelf.show(3, 0); assertFalse(shelf.flip()); shelf.press(); run(1.5f)
+        // The back is towards you: its normal comes out of the screen.
+        fun back() = shelf.frame(1.78f).draws.first { it.game == 0 && it.part.picture == Picture.BACK }.let { d -> d.at.m[10] * d.part.mesh.corners[5] }
+        assertTrue(back() < 0); assertTrue(shelf.flip()); run(1.5f); assertTrue(back() > 0); assertTrue(shelf.flipped)
+        // Play from there: it turns back first, then the game goes in.
+        var played = -1; shelf.onInserted = { played = it }; shelf.press(); assertEquals(Shelf.Stage.OPEN, shelf.stage); run(5f); assertEquals(0, played); assertFalse(shelf.flipped)
+        shelf.returned(); shelf.press(); run(1.5f); shelf.flip(); run(1f); shelf.back(); run(2f); assertEquals(Shelf.Stage.BROWSING, shelf.stage); assertFalse(shelf.flipped)
+    }
+
     @Test fun aHackIsFoundByName() {
         assertEquals("Banjo-Kazooie", ScreenScraper.asked("Banjo-Kazooie+NS v2.0")); assertEquals("Super Mario Land DX", ScreenScraper.asked("Super Mario Land DX")); assertEquals("Vice City", ScreenScraper.asked("Vice City"))
         assertEquals(listOf("banjo kazooie", "kazooie", "banjo"), ScreenScraper.tries("banjo kazooie ")); assertEquals(listOf("Banjo"), ScreenScraper.tries("Banjo"))
