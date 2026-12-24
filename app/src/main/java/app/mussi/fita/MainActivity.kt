@@ -707,7 +707,7 @@ class MainActivity : Activity() {
     }
 
     private fun credits() {
-        GlassMenu(this, "Credits", "FITA and Cappy the capybara are made by Diego Mussi, with ChatGPT and Claude.\n\n" +
+        GlassMenu(this, "Credits", "FITA and Cappy the capybara are made by Diego Mussi, with ChatGPT and Claude. FITA is free software under the GNU GPL, version 3.\n\n" +
             "Cartridge art for Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, PC Engine, Lynx, " +
             "Neo Geo Pocket and WonderSwan, and the Game Boy and Game Boy Color slots: slot. for Android by Baggio94, a port of slot. by Brandon Kowalski, with artwork by Markus. GPL-3.0.\n\n" +
             "Covers FITA fetches come from the libretro project. Achievements come from RetroAchievements.\n\nGet Apps lists the Obtainium Emulation Pack by RJNY and others, public domain. Each app belongs to its makers.\n\nSome console photos: Evan Amos, public domain.\n\nConsole names and designs belong to their makers. FITA isn't connected with them.", R.drawable.capy_wink)

@@ -81,6 +81,12 @@ FITA and Cappy are made by **Diego Mussi**, with ChatGPT and Claude.
 - Get Apps lists the [Obtainium Emulation Pack](https://github.com/RJNY/Obtainium-Emulation-Pack) by RJNY and others, public domain. Covers come from the [libretro project](https://github.com/libretro-thumbnails/libretro-thumbnails).
 - Console and game names, designs and covers belong to their makers. FITA isn't connected with them.
 
+## License
+
+FITA is free software: copyright © 2026 Diego Mussi, under the [GNU GPL, version 3](LICENSE). You may use it, study it, change it and share it. If you share a changed FITA, share its code too, under the same license.
+
+What others made keeps its own terms, listed in the credits above. Console and game names, designs and covers aren't covered by this license.
+
 ## Build
 
 JDK 17, Android SDK 35 and Gradle 8.9: `gradle :core:test :app:assembleDebug`.
