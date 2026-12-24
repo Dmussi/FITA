@@ -91,6 +91,38 @@ class CoreTest {
         assertNull(LabelBox.find(IntArray(w * h) { (0xFF shl 24) or (it * 2654435 and 0xFFFFFF) }, w, h))
     }
 
+    @Test fun aWholeCartridgeIsToldFromItsLabel() {
+        val nes = Skins["nes"]!!; val h = 400; val w = (h * nes.aspect).toInt()
+        // As ScreenScraper shows one: clear round it, steps at its foot, a busy label up to its top edge.
+        val px = IntArray((w + 40) * (h + 40)) { i ->
+            val x = i % (w + 40) - 20; val y = i / (w + 40) - 20
+            if (x !in 0 until w || y !in 0 until h || y > h * .83f && (x < w * .06f || x > w * .94f)) 0
+            else if (x > w * .41f && x < w * .86f && y < h * .67f) (0xFF shl 24) or (i * 2654435 and 0xFFFFFF) else 0xFF9A9CA0.toInt()
+        }
+        val at = CartFace.whole(px, w + 40, h + 40, nes.aspect)!!
+        assertEquals(listOf(20, 20, 20 + w, 20 + h), at.toList())
+        val s = CartFace.sticker(nes)
+        assertTrue(s[0] in .38f.. .43f && s[1] < .01f && s[2] in .84f.. .89f && s[3] in .65f.. .71f)
+        // A label alone, a cartridge of another mould and a picture of nothing are not.
+        assertNull(CartFace.whole(IntArray(240 * 400) { (0xFF shl 24) or (it * 2654435 and 0xFFFFFF) }, 240, 400, nes.aspect))
+        assertNull(CartFace.whole(px, w + 40, h + 40, 1.4f)); assertNull(CartFace.whole(IntArray(100 * 100), 100, 100, 1f))
+        for (sys in Systems.all) Skins[sys.id]?.takeIf { it.label.isNotEmpty() }?.let { k -> CartFace.sticker(k).let { assertTrue(sys.id, it.all { v -> v in -.001f..1.001f } && it[2] > it[0] && it[3] > it[1]) } }
+    }
+
+    @Test fun screenScraperPicturesAreChosenByRegion() {
+        assertTrue(Systems.all.all { it.id in ScreenScraper.systems })
+        assertEquals("jp", ScreenScraper.regions("Rockman (Japan).nes").first()); assertEquals(listOf("us", "eu"), ScreenScraper.regions("Lolo (USA, Europe).nes").take(2))
+        fun m(t: String, r: String) = ScreenScraper.Media(t, r, "https://x/$t/$r")
+        val all = listOf(m("box-2D", "eu"), m("box-2D", "us"), m("box-2D", "jp"), m("support-texture", "us"), m("support-2D", "jp"), m("ss", ""))
+        assertEquals("jp", ScreenScraper.pick(all, "covers", ScreenScraper.regions("A (Japan).nes"))!!.region); assertEquals("us", ScreenScraper.pick(all, "covers", ScreenScraper.regions("A.nes"))!!.region)
+        // The whole cartridge from elsewhere is better than the label alone.
+        assertEquals("support-2D", ScreenScraper.pick(all, "physicalmedia", listOf("us"))!!.type)
+        assertNotNull(ScreenScraper.pick(all, "screenshots", listOf("us"))); assertNull(ScreenScraper.pick(all, "spines", listOf("us")))
+        assertEquals("1990  ·  HAL Laboratory  ·  Puzzle  ·  1 player", ScreenScraper.facts("1990-03-01", "HAL Laboratory", "Puzzle", "1"))
+        assertNull(ScreenScraper.refusal(404, "Erreur : Rom non trouvée !")); assertTrue("password" in ScreenScraper.refusal(403, "Erreur de login : Vérifier vos identifiants !")!!)
+        assertTrue("tomorrow" in ScreenScraper.refusal(430, "")!!)
+    }
+
     @Test fun hollowShapesFillExactly() {
         // An L: two triangles too many would cover its missing corner.
         val l = listOf(P(0f, 0f), P(2f, 0f), P(2f, 1f), P(1f, 1f), P(1f, 2f), P(0f, 2f))

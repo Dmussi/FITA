@@ -420,6 +420,7 @@ class MainActivity : Activity() {
             if (Trophies.player(this) == null) account() else if (!second.on || second.other() == null || !SecondView.trophies()) TrophyWindow(this, game).show()
         }
         if (game != null && saves.folders.isNotEmpty()) menu.row("Saves") { copies(game) }
+        if (game != null && Scraper.ready(this) && Scraper.player(this) != null) menu.row("Get Artwork") { scrape(game) }
         if (game != null) menu.row("Collections") { collections() }
         if (library.isNotEmpty()) menu.row("Search", "Y") { search() }.row("Play Time") { PlayWindow(this, library, plays).show() }
         menu.row("Visit Cappy", "R3") { cappy() }
@@ -452,6 +453,7 @@ class MainActivity : Activity() {
         menu.row("Scan for Games") { if (roms() == null) pick(ROMS) else scan() }
         menu.row("ROM Folder", name(roms())) { pick(ROMS) }
         menu.row("Artwork Folder", name(media())) { pick(MEDIA) }
+        if (Scraper.ready(this)) menu.row("ScreenScraper", Scraper.player(this) ?: "Sign In") { scraper() }
         val bare = Covers.missing(library).size
         menu.row("Get Missing Covers", if (bare == 0) "None missing" else "$bare games") { if (bare > 0) covers() else toast("Every game has its cover.") }
         menu.row("Back") { settings() }
@@ -660,6 +662,70 @@ class MainActivity : Activity() {
         }
     }
 
+    /** ScreenScraper: signing in and out, and getting what the games lack. */
+    private fun scraper() {
+        val who = Scraper.player(this)
+        if (who == null) {
+            GlassMenu(this, "ScreenScraper", "Covers, real cartridges, spines, screenshots and descriptions, with your own free account from screenscraper.fr. Your password is kept locked on this device and goes to ScreenScraper only.", R.drawable.capy_excited)
+                .row("Sign In") {
+                    GlassAsk(this, "ScreenScraper", "Your username on screenscraper.fr.", "Username") { user ->
+                        GlassAsk(this, "Password", "It goes to ScreenScraper only.", "Password", secret = true) { pass ->
+                            busyTitle.text = "Signing in…"; busyLine.text = ""; busy.visibility = View.VISIBLE
+                            kotlin.concurrent.thread(isDaemon = true) {
+                                val r = runCatching { Scraper.enter(this, user.trim(), pass) }
+                                runOnUiThread {
+                                    busy.visibility = View.GONE; if (isDestroyed) return@runOnUiThread
+                                    r.onSuccess { toast("Welcome, ${user.trim()}!"); scraper() }.onFailure { toast((it as? Scraper.Sorry)?.message ?: "ScreenScraper can't be reached. Is there internet?") }
+                                }
+                            }
+                        }.show()
+                    }.show()
+                }
+                .row("Make an Account") { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Scraper.SITE))) } }
+                .row("Not Now") {}.open()
+            return
+        }
+        val want = Scraper.missing(library)
+        val menu = GlassMenu(this, "ScreenScraper", "Signed in as $who. Your own artwork stays as it is, FITA only adds what is missing. A game takes some seconds, and you can stop at any time. For one game alone, use Get Artwork in its menu.")
+        for ((system, games) in want.groupBy { it.system }) menu.row(system.name, "${games.size} to find") { scrape(games) }
+        if (want.map { it.system }.distinct().size > 1) menu.row("All Systems", "${want.size} to find") { scrape(want) }
+        menu.row("Sign Out") { Scraper.leave(this); toast("Signed out. The artwork stays.") }.row("Close") {}.open()
+    }
+
+    private fun scrape(want: List<Game>) {
+        if (want.isEmpty() || busy.visibility == View.VISIBLE) return
+        val mine = ++scans; stopped = false
+        busyTitle.text = "Asking ScreenScraper…"; busyLine.text = "B  Stop"; busy.visibility = View.VISIBLE
+        worker.execute {
+            val new = ArrayList<Game>()
+            val end = runCatching { Scraper.fetch(this, want, { new += it }, { system, done, all, found -> runOnUiThread { if (mine == scans) busyLine.text = "$system  ·  $done of $all, $found found     B  Stop" } }) { stopped || isDestroyed } }
+                .getOrElse { "Something went wrong. What was found is kept." }
+            val list = if (new.isEmpty()) null else Library.with(library, new).also { Library.keep(this, it) }
+            runOnUiThread {
+                if (isDestroyed || mine != scans) return@runOnUiThread
+                busy.visibility = View.GONE; if (list != null) show(list)
+                val n = new.size; val got = if (n == 0) "Nothing new was found." else "$n ${if (n == 1) "game has" else "games have"} new artwork."
+                if (end != null) GlassMenu(this, "ScreenScraper", "$got\n\n$end").row("OK") {}.open() else toast(got)
+            }
+        }
+    }
+
+    /** One game's artwork, FITA's own anew: for a wrong or an ugly one. */
+    private fun scrape(game: Game) {
+        if (busy.visibility == View.VISIBLE) return
+        val mine = ++scans; stopped = false
+        busyTitle.text = "Asking ScreenScraper…"; busyLine.text = game.title; busy.visibility = View.VISIBLE
+        worker.execute {
+            val r = runCatching { Scraper.one(this, game) }
+            val list = r.getOrNull()?.let { new -> Library.with(library, listOf(new)).also { Library.keep(this, it) } }
+            runOnUiThread {
+                if (isDestroyed || mine != scans) return@runOnUiThread
+                busy.visibility = View.GONE; if (list != null) show(list)
+                toast(r.fold({ "${game.title} has its artwork now." }, { (it as? Scraper.Sorry)?.message ?: "ScreenScraper can't be reached. Is there internet?" }))
+            }
+        }
+    }
+
     /** Her own room. Not while a game is on its way in. */
     private fun cappy() {
         if (busy.visibility == View.VISIBLE || waiting != null || playing) return
@@ -708,7 +774,7 @@ class MainActivity : Activity() {
 
     private fun credits() {
         GlassMenu(this, "Credits", "FITA and Cappy the capybara are made by Diego Mussi, with ChatGPT and Claude. FITA is free software under the GNU GPL, version 3.\n\n" +
-            "Cartridge art for Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, PC Engine, Lynx, " +
+            "Cartridge art for Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, Lynx, " +
             "Neo Geo Pocket and WonderSwan: slot. for Android by Baggio94, a port of slot. by Brandon Kowalski, with artwork by Markus. GPL-3.0.\n\n" +
             "Covers FITA fetches come from the libretro project. Achievements come from RetroAchievements.\n\nGet Apps lists the Obtainium Emulation Pack by RJNY and others, public domain. Each app belongs to its makers.\n\nSome console photos: Evan Amos, public domain.\n\nConsole names and designs belong to their makers. FITA isn't connected with them.", R.drawable.capy_wink)
             .row("FITA on GitHub", "Source and licences") { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Dmussi/FITA"))) } }

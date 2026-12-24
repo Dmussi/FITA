@@ -2,6 +2,7 @@ package app.mussi.fita
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageDecoder
@@ -15,9 +16,11 @@ import android.net.Uri
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import app.mussi.fita.core.CartFace
 import app.mussi.fita.core.LabelBox
 import app.mussi.fita.core.LabelCrop
 import app.mussi.fita.core.Picture
+import app.mussi.fita.core.Skins
 import kotlin.math.max
 import kotlin.math.min
 
@@ -47,14 +50,39 @@ object Art {
         val glow = Bitmap.createScaledBitmap(front, 16, 16, true).let { soften(it) }
         val mean = average(glow)
         val shot = load(context, game.art["screenshots"] ?: game.art["titlescreens"], 480)
+        val cart = cartridge(context, game, round)
         val pictures = mapOf(
             Picture.FRONT to front,
             Picture.SPINE to (load(context, game.art["spines"])?.takeIf { it.height > it.width } ?: spine(game.title, depth / h, mean)),
             Picture.BACK to (load(context, game.art["backcovers"]) ?: back(game, w / h, mean, shot)),
             Picture.TOP to top(game, w / depth, mean),
             Picture.INSIDE to booklet(game, w / h, shot ?: front),
-            Picture.LABEL to label(context, game, front, label.first / label.second, round))
+            Picture.LABEL to (cart?.second ?: label(context, game, front, label.first / label.second, round))) + (cart?.let { mapOf(Picture.SHELL to it.first) } ?: emptyMap())
         return GameArt(front, pictures, glow, aspect)
+    }
+
+    private fun scan(context: Context, game: Game) = load(context, game.art["physicalmedia"], 900)?.let { if (it.config == Bitmap.Config.ARGB_8888) it else it.copy(Bitmap.Config.ARGB_8888, false) }
+
+    /**
+     * The front of the cartridge as its scan shows it, over FITA's own where
+     * the scan is clear, and the sticker cut from that. Null when there is no
+     * scan of all of it.
+     */
+    private fun cartridge(context: Context, game: Game, round: Boolean): Pair<Bitmap, Bitmap>? {
+        val skin = Skins[game.system.id] ?: return null
+        if (round || game.system.id == "psp") return null
+        val scan = scan(context, game) ?: return null
+        val px = IntArray(scan.width * scan.height).also { scan.getPixels(it, 0, scan.width, 0, 0, scan.width, scan.height) }
+        val at = CartFace.whole(px, scan.width, scan.height, skin.aspect) ?: return null
+        val own = runCatching { context.assets.open("carts/${game.system.id}.webp").use { BitmapFactory.decodeStream(it) } }.getOrNull() ?: return null
+        val face = canvas(own.width, own.height) { c ->
+            val p = Paint(Paint.FILTER_BITMAP_FLAG)
+            c.drawBitmap(own, 0f, 0f, p)
+            c.drawBitmap(scan, Rect(at[0], at[1], at[2], at[3]), Rect(0, 0, c.width, c.height), p)
+        }
+        val s = CartFace.sticker(skin)
+        val x = (s[0] * face.width).toInt().coerceIn(0, face.width - 2); val y = (s[1] * face.height).toInt().coerceIn(0, face.height - 2)
+        return face to Bitmap.createBitmap(face, x, y, ((s[2] - s[0]) * face.width).toInt().coerceIn(1, face.width - x), ((s[3] - s[1]) * face.height).toInt().coerceIn(1, face.height - y))
     }
 
     /**
@@ -63,7 +91,7 @@ object Art {
      * no scan, the cover stands in.
      */
     private fun label(context: Context, game: Game, front: Bitmap, shape: Float, round: Boolean): Bitmap {
-        val scan = load(context, game.art["physicalmedia"], 900)?.let { if (it.config == Bitmap.Config.ARGB_8888) it else it.copy(Bitmap.Config.ARGB_8888, false) }
+        val scan = scan(context, game)
         if (scan != null && (round || game.system.id == "psp")) return trimmed(scan)
         if (scan != null) {
             val px = IntArray(scan.width * scan.height).also { scan.getPixels(it, 0, scan.width, 0, 0, scan.width, scan.height) }

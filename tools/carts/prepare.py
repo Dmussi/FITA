@@ -15,12 +15,12 @@ OUT = ROOT / "app/src/main/assets/carts"
 # The plastic for a grey picture; None keeps the picture's own colours.
 TINT = {"nds": 0x3A3C42, "3ds": 0xDCDEE3, "n64": 0x8B8E94, "switch": 0x303238, "psp": 0xDADDE2,
         "gb": 0xABADB1, "gbc": 0x3C3F48, "gba": 0x4B4E58, "nes": 0x9C9DA1, "snes": 0xB5B3BA, "megadrive": 0x2A2C31,
-        "mastersystem": 0x2A2C31, "gamegear": 0x2A2C31, "pcengine": 0xECEAE1, "lynx": 0x43464E, "ngp": 0x5A5E68, "wonderswan": 0x50545D}
+        "mastersystem": 0x2A2C31, "gamegear": 0x2A2C31, "lynx": 0x43464E, "ngp": 0x5A5E68, "wonderswan": 0x50545D}
 # The label's place where it is given, not traced: left, top, width, height,
 # in a picture 312 across (or the fifth number).
 WELL = {"atari2600": (207, 157, 847, 932, 1263),
         "gb": (45, 86, 222, 199), "gbc": (45, 110, 222, 198), "gba": (48, 50, 264, 136, 360), "nes": (126, 0, 145, 239), "snes": (63, 0, 185, 84),
-        "megadrive": (48, 0, 216, 179), "mastersystem": (8, 4, 296, 42), "gamegear": (28, 58, 256, 185), "pcengine": (14, 54, 284, 243),
+        "megadrive": (48, 0, 216, 179), "mastersystem": (8, 4, 296, 42), "gamegear": (28, 58, 256, 185), "pcengine": (14.4, 167.8, 283.2, 283.2),
         "lynx": (5, 69, 302, 211), "ngp": (31, 66, 252, 138), "wonderswan": (10, 26, 293, 108)}
 DISCS = {"psx", "dreamcast", "gc", "ps2", "wii"}
 
@@ -67,7 +67,7 @@ for path in sorted(paths.values(), key=lambda p: p.stem):
             well = np.stack([np.cos(t) * r / w, .5 - (.503 * h) / h + np.sin(t) * r / h], 1)
         else:
             box = None
-            if name in WELL and (path.parent.name == "slot" or name == "atari2600"):
+            if name in WELL and (path.parent.name == "slot" or name in ("atari2600", "pcengine")):
                 x, y, ww, hh, *u = WELL[name]; k = full / (u[0] if u else 312)
                 box = np.array([x * k - xs.min(), y * k - ys.min(), (x + ww) * k - xs.min(), (y + hh) * k - ys.min()]).clip(0, [w, h, w, h])
             seed = (int((box[0] + box[2]) / 2), int((box[1] + box[3]) / 2)) if box is not None else (w // 2, h // 2)

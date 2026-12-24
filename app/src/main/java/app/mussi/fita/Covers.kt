@@ -18,9 +18,28 @@ object Covers {
     private fun dir(context: Context, system: String, kind: String) = File(context.filesDir, "art/$system/$kind")
 
     /** What was fetched before, as the library names it. */
-    fun mine(context: Context, system: String): Map<String, Map<String, Uri>> = kinds.associate { (kind, _) ->
-        kind to dir(context, system, kind).listFiles().orEmpty().filter { it.name.endsWith(".png") }.associate { it.name.removeSuffix(".png") to Uri.fromFile(it) }
+    fun mine(context: Context, system: String): Map<String, Map<String, Uri>> = Library.ART.associateWith { kind ->
+        dir(context, system, kind).listFiles().orEmpty().filter { it.name.endsWith(".png") }.associate { it.name.removeSuffix(".png") to Uri.fromFile(it) }
     }.filterValues { it.isNotEmpty() }
+
+    /** A picture of a game from elsewhere, in place of what FITA had. */
+    fun save(context: Context, game: Game, kind: String, bytes: ByteArray): Uri? {
+        if (!Scraper.picture(bytes)) return null
+        val folder = dir(context, game.system.id, kind).apply { mkdirs() }; val to = File(folder, Titles.key(game.file) + ".png"); val next = File(to.path + ".new")
+        next.writeBytes(bytes)
+        return if (next.renameTo(to)) Uri.fromFile(to) else null
+    }
+
+    /** What was read about a system's games elsewhere: its story and its facts, by the game's file. */
+    fun told(context: Context, system: String): Map<String, Pair<String, String>> = synchronized(this) {
+        runCatching { JSONObject(File(context.filesDir, "art/$system/about.json").readText()).let { o -> o.keys().asSequence().associateWith { k -> o.getJSONObject(k).let { it.optString("d") to it.optString("i") } } } }.getOrDefault(emptyMap())
+    }
+    fun tell(context: Context, game: Game, about: String, facts: String) = synchronized(this) {
+        val f = File(context.filesDir, "art/${game.system.id}/about.json").apply { parentFile!!.mkdirs() }
+        val o = runCatching { JSONObject(f.readText()) }.getOrDefault(JSONObject())
+        o.put(Titles.key(game.file), JSONObject().put("d", about).put("i", facts))
+        val next = File(f.path + ".new"); next.writeText(o.toString()); next.renameTo(f)
+    }
 
     /** A cover from elsewhere, for a game that has none. */
     fun put(context: Context, game: Game, bytes: ByteArray) {

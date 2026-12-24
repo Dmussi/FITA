@@ -88,7 +88,7 @@ object Library {
             }
             read(roms, folder)
             listFolders[system.id]?.let { read(media!!, it) }
-            collect(context, roms, folder, system, pictures, facts, games, 0)
+            collect(context, roms, folder, system, pictures, facts, Covers.told(context, system.id), games, 0)
             tell(system.name, games.size)
         }
         return sorted(games)
@@ -131,14 +131,14 @@ object Library {
     }
 
     private fun collect(context: Context, roms: Uri, folder: String, system: GameSystem,
-                        pictures: Map<String, Map<String, Uri>>, facts: Map<String, Gamelist.Entry>, into: MutableList<Game>, depth: Int) {
+                        pictures: Map<String, Map<String, Uri>>, facts: Map<String, Gamelist.Entry>, told: Map<String, Pair<String, String>>, into: MutableList<Game>, depth: Int) {
         for (e in runCatching { list(context, roms, folder) }.getOrDefault(emptyList())) {
-            if (e.folder) { if (depth < 2 && !e.name.startsWith(".")) collect(context, roms, e.id, system, pictures, facts, into, depth + 1); continue }
+            if (e.folder) { if (depth < 2 && !e.name.startsWith(".")) collect(context, roms, e.id, system, pictures, facts, told, into, depth + 1); continue }
             if (!Systems.accepts(system, e.name)) continue
             val key = Titles.key(e.name)
             into += Game(system, e.name, DocumentsContract.buildDocumentUriUsingTree(roms, e.id), pathOf(roms, e.id),
                 pictures.mapNotNull { (kind, all) -> all[key]?.let { kind to it } }.toMap(),
-                facts[e.name.lowercase()]?.about.orEmpty(), facts[e.name.lowercase()]?.facts.orEmpty())
+                facts[e.name.lowercase()]?.about.orEmpty().ifEmpty { told[key]?.first.orEmpty() }, facts[e.name.lowercase()]?.facts.orEmpty().ifEmpty { told[key]?.second.orEmpty() })
         }
     }
 

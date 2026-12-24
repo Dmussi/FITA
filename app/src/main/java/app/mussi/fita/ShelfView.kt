@@ -478,7 +478,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glUniform3f(solid["uColour"], (c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f)
             glUniform1f(solid["uAlpha"], d.alpha); glUniform1f(solid["uLight"], d.light * light)
             glUniform1i(solid["uSurface"], d.part.surface.id); glUniform1i(solid["uHasPicture"], if (picture) 1 else 0)
-            if (picture) glBindTexture(GL_TEXTURE_2D, if (wear != 0) wear else if (d.part.picture == Picture.SHELL) cart(games[d.game].system) else dressed[d.game]?.pictures?.get(d.part.picture) ?: blank)
+            if (picture) glBindTexture(GL_TEXTURE_2D, if (wear != 0) wear else if (d.part.picture == Picture.SHELL) dressed[d.game]?.pictures?.get(Picture.SHELL) ?: cart(games[d.game].system) else dressed[d.game]?.pictures?.get(d.part.picture) ?: blank)
             val b = buffers.getOrPut(d.part.mesh) { upload(d.part.mesh) }
             glBindVertexArray(b.vao)
             glDrawElements(GL_TRIANGLES, b.count, GL_UNSIGNED_SHORT, 0)
