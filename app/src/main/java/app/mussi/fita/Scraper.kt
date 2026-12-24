@@ -126,7 +126,7 @@ object Scraper {
     // ---- Getting -----------------------------------------------------------------
 
     /** Games with something missing that ScreenScraper may have. */
-    fun missing(library: List<Game>) = library.filter { it.system.id in ScreenScraper.systems && (it.art["covers"] == null || it.art["physicalmedia"] == null) }
+    fun missing(library: List<Game>) = library.filter { it.system.id in ScreenScraper.systems && listOf("covers", "physicalmedia", "titlescreens").any { k -> it.art[k] == null } }
 
     /** Those it didn't know, so they are not asked for again and again. */
     private fun unknown(c: Context) = c.getSharedPreferences("screenscraper-unknown", Context.MODE_PRIVATE)
@@ -158,7 +158,7 @@ object Scraper {
             if (stop()) return null
             tell(g.system.name, i, want.size, found)
             if (now - unknown(c).getLong(g.key, 0) < month) continue
-            try { val it = get(c, g, false); bad = 0; if (it.art.size > g.art.size || it.about != g.about) { found++; each(it) } }
+            try { val it = get(c, g, false); bad = 0; if (it.art.size > g.art.size || it.about != g.about) { found++; each(it) } else unknown(c).edit().putLong(g.key, now).apply() }
             catch (e: Sorry) { if (e.end) return e.message; bad = 0; unknown(c).edit().putLong(g.key, now).apply() }
             catch (e: java.io.IOException) { if (++bad >= 3) return "ScreenScraper can't be reached. Is there internet?"; Thread.sleep(1500) }
         }

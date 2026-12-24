@@ -117,7 +117,9 @@ class CoreTest {
         assertEquals("jp", ScreenScraper.pick(all, "covers", ScreenScraper.regions("A (Japan).nes"))!!.region); assertEquals("us", ScreenScraper.pick(all, "covers", ScreenScraper.regions("A.nes"))!!.region)
         // The whole cartridge from elsewhere is better than the label alone.
         assertEquals("support-2D", ScreenScraper.pick(all, "physicalmedia", listOf("us"))!!.type)
-        assertNotNull(ScreenScraper.pick(all, "screenshots", listOf("us"))); assertNull(ScreenScraper.pick(all, "spines", listOf("us")))
+        assertNotNull(ScreenScraper.pick(all, "screenshots", listOf("us"))); assertNull(ScreenScraper.pick(all, "titlescreens", listOf("us")));
+        assertEquals(CartFace.TELEVISION, CartFace.onTelevision(256f / 224f), 0f); assertEquals(16f / 9, CartFace.onTelevision(16f / 9), 0f)
+        assertNull(ScreenScraper.pick(all, "spines", listOf("us")))
         assertEquals("1990  ·  HAL Laboratory  ·  Puzzle  ·  1 player", ScreenScraper.facts("1990-03-01", "HAL Laboratory", "Puzzle", "1"))
         assertNull(ScreenScraper.refusal(404, "Erreur : Rom non trouvée !")); assertTrue("password" in ScreenScraper.refusal(403, "Erreur de login : Vérifier vos identifiants !")!!)
         assertTrue("tomorrow" in ScreenScraper.refusal(430, "")!!)

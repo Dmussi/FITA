@@ -134,7 +134,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
     // ---- Drawing --------------------------------------------------------
 
     private class Buffers(val vao: Int, val vbo: Int, val ibo: Int, val count: Int)
-    private class Dress(val pictures: Map<Picture, Int>, val glow: Int, val colour: FloatArray)
+    private class Dress(val pictures: Map<Picture, Int>, val glow: Int, val colour: FloatArray, val play: Float)
 
     private inner class Program(vertex: String, fragment: String) {
         val id = glCreateProgram()
@@ -333,7 +333,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
                 art.aspect?.let { shapes[i] = it }
                 val mean = Bitmap.createScaledBitmap(art.glow, 1, 1, true).getPixel(0, 0)
                 dressed.put(i, Dress(art.pictures.mapValues { texture(it.value, true) }, texture(art.glow, false),
-                    floatArrayOf(Color.red(mean) / 255f, Color.green(mean) / 255f, Color.blue(mean) / 255f)))?.let(::drop)
+                    floatArrayOf(Color.red(mean) / 255f, Color.green(mean) / 255f, Color.blue(mean) / 255f), art.play))?.let(::drop)
             }
             if (glowOf != at) dressed[at]?.let { d ->
                 oldGlow = newGlow; newGlow = d.glow; glowOf = at; glowMix = 0f; tint = d.colour
@@ -396,9 +396,9 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             val far = see.point(0f, 0f, -1.2f)
 
             glUseProgram(room.id)
-            glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D, dressed[shelf.index]?.pictures?.get(Picture.FRONT) ?: blank)
+            glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D, dressed[shelf.index]?.pictures?.get(Picture.PLAY) ?: blank)
             glUniform1i(room["uGame"], 4); glUniform1f(room["uNear"], f.near); glUniform1f(room["uOn"], f.on)
-            glUniform1f(room["uShape"], if (games.isEmpty()) 1f else box(shelf.index).let { it.width / it.height })
+            glUniform1f(room["uShape"], dressed[shelf.index]?.play ?: 1f)
             glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, softRoom)
             glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, bedroom)
             glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, newGlow)

@@ -25,7 +25,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** A game's pictures, ready for its box. What no scan has, FITA prints itself. */
-class GameArt(val front: Bitmap, val pictures: Map<Picture, Bitmap>, val glow: Bitmap, val aspect: Float?)
+class GameArt(val front: Bitmap, val pictures: Map<Picture, Bitmap>, val glow: Bitmap, val aspect: Float?,
+              /** The shape of what the television shows. */
+              val play: Float)
 
 object Art {
     private const val EDGE = 720
@@ -51,15 +53,24 @@ object Art {
         val mean = average(glow)
         val shot = load(context, game.art["screenshots"] ?: game.art["titlescreens"], 480)
         val cart = cartridge(context, game, round)
+        val title = (load(context, game.art["titlescreens"]) ?: load(context, game.art["screenshots"]))?.let(::crisp)
+        // A DS or 3DS shows both its screens in one picture, one over the other.
+        val twin = title != null && game.system.id in setOf("nds", "3ds") && title.height > title.width * 1.05f
+        val play = if (twin) Bitmap.createBitmap(title!!, 0, 0, title.width, title.height / 2) else title ?: front
+        val low = if (twin) Bitmap.createBitmap(title!!, 0, title.height - title.height / 2, title.width, title.height / 2) else play
         val pictures = mapOf(
             Picture.FRONT to front,
             Picture.SPINE to (load(context, game.art["spines"])?.takeIf { it.height > it.width } ?: spine(game.title, depth / h, mean)),
             Picture.BACK to (load(context, game.art["backcovers"]) ?: back(game, w / h, mean, shot)),
             Picture.TOP to top(game, w / depth, mean),
             Picture.INSIDE to booklet(game, w / h, shot ?: front),
+            Picture.PLAY to play, Picture.PLAY_LOW to low,
             Picture.LABEL to (cart?.second ?: label(context, game, front, label.first / label.second, round))) + (cart?.let { mapOf(Picture.SHELL to it.first) } ?: emptyMap())
-        return GameArt(front, pictures, glow, aspect)
+        return GameArt(front, pictures, glow, aspect, if (title == null) w / h else CartFace.onTelevision(play.width / play.height.toFloat()))
     }
+
+    /** An old game's small picture made bigger with its pixels whole, so it isn't a blur on a big screen. */
+    private fun crisp(b: Bitmap): Bitmap = if (max(b.width, b.height) > 420) b else Bitmap.createScaledBitmap(b, b.width * 3, b.height * 3, false)
 
     private fun scan(context: Context, game: Game) = load(context, game.art["physicalmedia"], 900)?.let { if (it.config == Bitmap.Config.ARGB_8888) it else it.copy(Bitmap.Config.ARGB_8888, false) }
 

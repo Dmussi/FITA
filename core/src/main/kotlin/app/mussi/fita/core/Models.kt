@@ -10,7 +10,9 @@ enum class Picture { NONE, FRONT, SPINE, BACK, TOP, INSIDE, LABEL,
     /** The cartridge's own face, one for all of a system's games. */
     SHELL,
     /** The console's own picture. */
-    CONSOLE }
+    CONSOLE,
+    /** What the television or a handheld's screen shows as the game comes on: its title screen. Below it, on a console with two screens, the other. */
+    PLAY, PLAY_LOW }
 
 /** What a part moves with. */
 enum class Joint { BODY, LID, TONGUE, EAR_LEFT, EAR_RIGHT }

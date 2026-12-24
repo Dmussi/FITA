@@ -48,11 +48,23 @@ def pictures(i, box, media):
 def tex(im):
     t = ctx.texture(im.size, 3, im.transpose(Image.FLIP_TOP_BOTTOM).transpose(Image.FLIP_TOP_BOTTOM).tobytes(), alignment=1); t.build_mipmaps(); t.anisotropy = 8; t.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR); return t
 cache = {}
+def title(i, low=False):
+    """A made-up game's title screen, in its own few pixels."""
+    im = Image.new("RGB", (256, 224), (18, 16, 52)); d = ImageDraw.Draw(im); r = __import__("random").Random(i + 7 * low)
+    for _ in range(70): d.point((r.randrange(256), r.randrange(140)), (200, 210, 255))
+    d.ellipse((150, 26, 206, 82), fill=(250, 226, 150))
+    for k in range(6): d.polygon([(k * 50 - 30, 200), (k * 50 + 10, 120 + r.randrange(30)), (k * 50 + 50, 200)], fill=(50 + 9 * k, 34, 92))
+    d.rectangle((0, 196, 256, 224), fill=(40, 130, 80)); d.rectangle((0, 196, 256, 199), fill=(120, 210, 120))
+    if low: d.rectangle((40, 60, 216, 150), fill=(30, 40, 90), outline=(240, 240, 250)); d.text((86, 100), "TOUCH TO START", fill=(255, 255, 255))
+    else:
+        t = Image.new("L", (64, 12)); ImageDraw.Draw(t).text((2, 0), "CAPY QUEST", fill=255); t = t.resize((224, 42), 0)
+        im.paste((190, 40, 60), (19, 63), t); im.paste((255, 214, 90), (16, 60), t); d.text((84, 160), "PRESS START", fill=(255, 255, 255))
+    return im.resize((768, 672), 0)
 def game(i, sysname):
     if (i, sysname) not in cache:
         box = {"snes": (1.78, 1.27), "n64": (1.84, 1.3), "psx": (1.42, 1.25), "switch": (1.05, 1.7), "gc": (1.35, 1.9), "nds": (1.36, 1.23), "psp": (1.04, 1.77), "nes": (1.27, 1.78), "megadrive": (1.33, 1.83)}.get(sysname, (1.26, 1.26))
         media = {"psx": (480, 480), "gc": (480, 480), "psp": (480, 480), "switch": (330, 400), "nes": (360, 480), "snes": (480, 300), "n64": (480, 300), "gba": (480, 224), "megadrive": (480, 270)}.get(sysname, (440, 380))
-        cache[i, sysname] = {k: tex(v) for k, v in pictures(i, box, media).items()}, tex(cover(i, 64, 64).resize((24, 24)).filter(ImageFilter.GaussianBlur(4)))
+        cache[i, sysname] = {k: tex(v) for k, v in (pictures(i, box, media) | {"PLAY": title(i), "PLAY_LOW": title(i, True)}).items()}, tex(cover(i, 64, 64).resize((24, 24)).filter(ImageFilter.GaussianBlur(4)))
     return cache[i, sysname]
 
 ART = Path(__file__).resolve().parents[2] / "app/src/main/assets"
@@ -75,10 +87,10 @@ for name in names:
     ms = ctx.framebuffer(ctx.renderbuffer((W, H), samples=4), ctx.depth_renderbuffer((W, H), samples=4)); fb = ctx.simple_framebuffer((W, H))
     ms.use(); ms.clear(); ctx.enable(moderngl.DEPTH_TEST | moderngl.BLEND); ctx.blend_func = moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA
     ctx.disable(moderngl.DEPTH_TEST)
-    game(f["front"], f["games"][f["front"]])[0]["FRONT"].use(4)
+    game(f["front"], f["games"][f["front"]])[0]["PLAY"].use(4)
     glow = game(f["front"], f["games"][f["front"]])[1]; glow.use(0); bedroom.use(1); soft.use(2)
     v = f["view"]; floor = (v[9]*-1.2 + v[13]) / (v[11]*-1.2 + v[15])
-    for k, x in dict(uRoom=1, uSoft=2, uBlur=float(f["blur"]) * (1 - min(1, f["near"] * 5) if f["near"] else 1), uOld=0, uNew=0, uMix=1.0, uFloor=floor, uDim=1 - f["dark"], uAspect=f["aspect"], uTime=3.0 + float(f["near"]) * 2 + float(f["on"]), uPainted=1.0, uRain=float(ROOM == "rain"), uGame=4, uNear=float(f["near"]), uOn=float(f["on"]), uShape=SHAPES.get(f["games"][f["front"]], 1.0)).items(): put(room, k, x)
+    for k, x in dict(uRoom=1, uSoft=2, uBlur=float(f["blur"]) * (1 - min(1, f["near"] * 5) if f["near"] else 1), uOld=0, uNew=0, uMix=1.0, uFloor=floor, uDim=1 - f["dark"], uAspect=f["aspect"], uTime=3.0 + float(f["near"]) * 2 + float(f["on"]), uPainted=1.0, uRain=float(ROOM == "rain"), uGame=4, uNear=float(f["near"]), uOn=float(f["on"]), uShape=141 / 107).items(): put(room, k, x)
     room_va.render(moderngl.TRIANGLE_STRIP)
     ctx.enable(moderngl.DEPTH_TEST)
     avg = np.frombuffer(glow.read(), "u1").reshape(-1, 3).mean(0) / 255

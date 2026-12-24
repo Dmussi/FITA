@@ -16,7 +16,7 @@ class Deck(val id: String, val bits: List<Bit>) {
 
     companion object {
         /** The same screen, a hair nearer, with the cover on it: its top is where it is highest or farthest. */
-        private fun lit(v: FloatArray, order: ShortArray, moves: Moves): Part {
+        private fun lit(v: FloatArray, order: ShortArray, moves: Moves, two: Boolean): Part {
             val c = v.copyOf(); val at = c.indices step 8
             fun up(i: Int) = v[i + 1] - v[i + 2]
             val l = at.minOf { v[it] }; val r = at.maxOf { v[it] }; val low = at.minOf(::up); val high = at.maxOf(::up)
@@ -25,7 +25,7 @@ class Deck(val id: String, val bits: List<Bit>) {
                 for (k in 0..2) { c[i + 3 + k] = v[i + 3 + k] * n; c[i + k] += c[i + 3 + k] * .0002f }
                 c[i + 6] = (v[i] - l) / (r - l); c[i + 7] = (high - up(i)) / (high - low)
             }
-            return Part(Mesh(c, order), Surface.SCREEN, 0xFFFFFF, Picture.FRONT)
+            return Part(Mesh(c, order), Surface.SCREEN, 0xFFFFFF, if (moves == Moves.TOP || !two) Picture.PLAY else Picture.PLAY_LOW)
         }
 
         /** Reads what tools/decks/pack.py wrote. */
@@ -45,7 +45,7 @@ class Deck(val id: String, val bits: List<Bit>) {
                 for (i in 0 until count) { v[i * 8 + 6] = (v[i * 8] + v[i * 8 + 1] * .37f) * 8f; v[i * 8 + 7] = (v[i * 8 + 2] + v[i * 8 + 1] * .81f) * 8f }
                 val moves = Moves.entries.first { it.name == name }
                 val order = ShortArray(sides * 3) { b.short }
-                Bit(moves, Part(Mesh(v, order), if (moves == Moves.LIGHT || shiny) Surface.SHINY else Surface.SHELL, colour), pivot, if (moves == Moves.SCREEN || moves == Moves.TOP) lit(v, order, moves) else null)
+                Bit(moves, Part(Mesh(v, order), if (moves == Moves.LIGHT || shiny) Surface.SHINY else Surface.SHELL, colour), pivot, if (moves == Moves.SCREEN || moves == Moves.TOP) lit(v, order, moves, Decks[id]?.opens != 0f) else null)
             })
         }
     }

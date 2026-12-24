@@ -28,6 +28,11 @@ object CartFace {
         return intArrayOf(l, t, r + 1, b + 1)
     }
 
+    /** The television's own shape. */
+    const val TELEVISION = 141f / 107f
+    /** How a picture of [aspect] stands on the television: old games fill it, as they did, wide ones keep their shape. */
+    fun onTelevision(aspect: Float): Float = if (aspect in 1f..1.6f) TELEVISION else aspect
+
     /** A sticker's place on a cartridge's front: left, top, right, bottom, of one. */
     fun sticker(skin: Skin): FloatArray {
         val x = skin.label.filterIndexed { i, _ -> i % 2 == 0 }; val y = skin.label.filterIndexed { i, _ -> i % 2 == 1 }

@@ -8,7 +8,7 @@ object ScreenScraper {
 
     /** FITA's pictures, which are ES-DE's folders too, and what ScreenScraper calls them, best first. */
     val kinds = linkedMapOf("covers" to listOf("box-2D"), "physicalmedia" to listOf("support-2D", "support-texture"), "spines" to listOf("box-2D-side"),
-        "backcovers" to listOf("box-2D-back"), "screenshots" to listOf("ss", "sstitle"))
+        "backcovers" to listOf("box-2D-back"), "screenshots" to listOf("ss"), "titlescreens" to listOf("sstitle"))
 
     class Media(val type: String, val region: String, val url: String)
 
