@@ -84,6 +84,7 @@ object Decks {
         "psx" to Way(Kind.LID, 8.2f, -15f, .12f, -72f, floatArrayOf(0f, .110f, .012f), floatArrayOf(0f, .0425f, -.0012f), floatArrayOf(0f, -.0012f, 0f), .27f, .19f, floatArrayOf(3.15f, 5.55f, .62f)),
         "mastersystem" to Way(Kind.TOP, 6.5f, -15f, .15f, 84f, floatArrayOf(.0515f, .116f, -.0645f), floatArrayOf(.0515f, .072f, -.0645f), floatArrayOf(0f, 0f, -.0012f), .365f, .17f, floatArrayOf(3.0f, 5.6f, .66f), .84f),
         "megadrive" to Way(Kind.TOP, 7.8f, -17f, .10f, 84f, floatArrayOf(.034f, .110f, -.047f), floatArrayOf(.034f, .0675f, -.047f), floatArrayOf(0f, 0f, -.0035f), .28f, .21f, floatArrayOf(3.15f, 5.55f, .66f), .90f),
+        "n64" to Way(Kind.TOP, 7.8f, -17f, .10f, 84f, floatArrayOf(0f, .121f, -.0444f), floatArrayOf(0f, .0655f, -.0444f), floatArrayOf(0f, 0f, -.006f), .26f, .19f, floatArrayOf(3.15f, 5.55f, .74f)),
         "gba" to Way(Kind.HAND, 14f, -9f, .45f, 0f, floatArrayOf(0f, .0095f, -.082f), floatArrayOf(0f, .0095f, -.0235f), floatArrayOf(.004f, 0f, 0f), .145f, .05f, floatArrayOf(2.0f, 5.9f, .78f), leans = 62f),
         "nds" to Way(Kind.HAND, 14f, -9f, .45f, 135f, floatArrayOf(0f, .0069f, -.058f), floatArrayOf(0f, .0069f, .0025f), floatArrayOf(0f, 0f, -.0015f), .133f, .05f, floatArrayOf(2.1f, 5.9f, .72f), leans = 60f, rests = 20f, foot = .0604f),
         "3ds" to Way(Kind.HAND, 14f, -9f, .45f, 135f, floatArrayOf(-.010f, .0058f, -.055f), floatArrayOf(-.010f, .0058f, .0045f), floatArrayOf(0f, -.0006f, 0f), .134f, .05f, floatArrayOf(2.1f, 5.9f, .72f), leans = 60f, rests = 20f, foot = .060f),
