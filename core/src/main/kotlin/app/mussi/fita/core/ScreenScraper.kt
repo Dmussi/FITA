@@ -47,6 +47,14 @@ object ScreenScraper {
 
     /** How many of the words asked for are in one of a game's names. */
     fun fits(names: List<String>, asked: String): Int { val want = words(asked).distinct(); return names.maxOfOrNull { n -> val has = words(n); want.count { w -> has.any { it.startsWith(w) } } } ?: 0 }
+
+    private val little = setOf("the", "a", "an", "of", "and", "s")
+    private val roman = mapOf("ii" to "2", "iii" to "3", "iv" to "4", "v" to "5", "vi" to "6", "vii" to "7", "viii" to "8", "ix" to "9", "x" to "10", "xi" to "11", "xii" to "12")
+    private fun core(s: String) = words(s).map { roman[it] ?: it }.filter { it !in little }.sorted()
+
+    /** The very same title, however it is written: "Legend of Zelda, The" is The Legend of Zelda, and VII is 7. One number more is another game. */
+    fun same(names: List<String>, title: String): Boolean = core(title).let { t -> t.isNotEmpty() && names.any { core(it) == t } }
+
     fun full(asked: String) = words(asked).distinct().size
 
     /** The line under a game's name, as a gamelist gives it. */

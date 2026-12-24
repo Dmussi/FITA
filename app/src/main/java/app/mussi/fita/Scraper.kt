@@ -104,7 +104,12 @@ object Scraper {
     /** All it knows of a game: its pictures, its description, its facts. */
     class Found(val media: List<Media>, val about: String, val facts: String)
 
-    fun look(c: Context, g: Game): Found {
+    /** By its file, or else by its very title: files go by many names. */
+    fun look(c: Context, g: Game): Found = try { byFile(c, g) } catch (e: Sorry) { if (e.end) throw e else named(c, g).firstOrNull()?.found ?: throw e }
+
+    private fun named(c: Context, g: Game) = search(c, g, ScreenScraper.asked(g.title), false).filter { it.same }
+
+    private fun byFile(c: Context, g: Game): Found {
         val with = mutableListOf("systemeid" to "${ScreenScraper.systems.getValue(g.system.id)}", "romtype" to "rom", "romnom" to g.file)
         sum(c, g)?.let { with += "crc" to it.first; with += "romtaille" to "${it.second}" }
         return read(ask(c, "jeuInfos.php", with), g.file)
@@ -127,12 +132,12 @@ object Scraper {
     }
 
     /** A game found by its name. */
-    class Hit(val id: String, val name: String, val system: String, val year: String, val fits: Int, val found: Found)
+    class Hit(val id: String, val name: String, val system: String, val year: String, val fits: Int, val same: Boolean, val found: Found) { val manual get() = found.media.any { it.type == "manuel" } }
 
     /** Games whose name has these words, the nearest first: on this game's system, or on any when it has none. */
-    fun search(c: Context, g: Game, asked: String): List<Hit> {
+    fun search(c: Context, g: Game, asked: String, elsewhere: Boolean = true): List<Hit> {
         val hits = LinkedHashMap<String, Hit>(); val all = ScreenScraper.full(asked); val regions = ScreenScraper.regions(g.file)
-        for (here in listOf(true, false)) {
+        for (here in if (elsewhere) listOf(true, false) else listOf(true)) {
             for (t in ScreenScraper.tries(asked)) {
                 val said = try { ask(c, "jeuRecherche.php", (if (here) listOf("systemeid" to "${ScreenScraper.systems.getValue(g.system.id)}") else emptyList()) + ("recherche" to t)) } catch (e: Sorry) { if (e.end) throw e else continue }
                 val list = JSONObject(said).optJSONObject("response")?.optJSONArray("jeux") ?: continue
@@ -144,7 +149,7 @@ object Scraper {
                     val fits = ScreenScraper.fits(names.values.toList(), asked)
                     if (fits == 0 || name.startsWith("ZZZ", true)) continue
                     val found = read(o, g.file)
-                    hits.getOrPut(id) { Hit(id, name, o.optJSONObject("systeme")?.optString("text").orEmpty(), found.facts.take(4).takeIf { y -> y.length == 4 && y.all(Char::isDigit) }.orEmpty(), fits, found) }
+                    hits.getOrPut(id) { Hit(id, name, o.optJSONObject("systeme")?.optString("text").orEmpty(), found.facts.take(4).takeIf { y -> y.length == 4 && y.all(Char::isDigit) }.orEmpty(), fits, ScreenScraper.same(names.values.toList(), asked), found) }
                 }
                 if (hits.values.any { it.fits == all }) break
             }
@@ -164,10 +169,12 @@ object Scraper {
     }
 
     /** The game's manual, fetched and kept. [tell] hears the bytes so far. */
-    fun manual(c: Context, g: Game, tell: (Long) -> Unit, stop: () -> Boolean): Uri? {
-        val found = Covers.pickedId(c, g)?.let { read(ask(c, "jeuInfos.php", listOf("gameid" to it)), g.file) }
-            ?: try { look(c, g) } catch (e: Sorry) { if (e.end) throw e else throw Sorry("ScreenScraper doesn't know this game by its file. Choose Get Artwork in the menu and search by name, then it knows the manual too.", false) }
-        val m = ScreenScraper.manual(found.media, ScreenScraper.regions(g.file)) ?: throw Sorry("ScreenScraper has no manual for ${g.title}.", false)
+    fun manual(c: Context, g: Game, hit: Hit?, tell: (Long) -> Unit, stop: () -> Boolean): Uri? {
+        val regions = ScreenScraper.regions(g.file)
+        fun of(f: Found?) = f?.let { ScreenScraper.manual(it.media, regions) }
+        val known = if (hit != null) hit.found else Covers.pickedId(c, g)?.let { read(ask(c, "jeuInfos.php", listOf("gameid" to it)), g.file) } ?: try { byFile(c, g) } catch (e: Sorry) { if (e.end) throw e else null }
+        // Another release of the same game may have the booklet this one lacks.
+        val m = of(known) ?: (if (hit == null) named(c, g).firstNotNullOfOrNull { of(it.found) } else null) ?: throw Sorry("ScreenScraper has no manual under the name ${g.title}.", false)
         val to = Covers.manual(c, g); val next = java.io.File(to.path + ".new")
         try {
             open(m.url) { from ->
@@ -199,7 +206,7 @@ object Scraper {
     fun missing(library: List<Game>) = library.filter { it.system.id in ScreenScraper.systems && listOf("covers", "backcovers", "spines", "physicalmedia", "titlescreens").any { k -> it.art[k] == null } }
 
     /** Those it didn't know, so they are not asked for again and again. */
-    private fun unknown(c: Context) = c.getSharedPreferences("screenscraper-unknown", Context.MODE_PRIVATE)
+    private fun unknown(c: Context) = c.getSharedPreferences("screenscraper-unknown-2", Context.MODE_PRIVATE)
 
     /** One game: what it has none of, or with [again] also anew what FITA got before. */
     private fun get(c: Context, g: Game, again: Boolean): Game {

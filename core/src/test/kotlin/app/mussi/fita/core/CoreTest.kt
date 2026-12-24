@@ -216,6 +216,12 @@ class CoreTest {
         }
     }
 
+    @Test fun theSameTitleInOtherWords() {
+        fun same(a: String, b: String) = ScreenScraper.same(listOf("Other", a), b)
+        assertTrue(same("Legend Of Zelda - Ocarina Of Time The", "The Legend of Zelda: Ocarina of Time")); assertTrue(same("Crisis Core - Final Fantasy 7", "Crisis Core - Final Fantasy VII")); assertTrue(same("Pitfall!", "Pitfall"))
+        assertFalse(same("Patapon 2", "Patapon")); assertFalse(same("Tekken 6", "Tekken - Dark Resurrection")); assertFalse(same("Adventure", "Lilly Adventure")); assertFalse(ScreenScraper.same(listOf("Ratchet"), ""))
+    }
+
     @Test fun anOpenBoxTurnsRound() {
         val sys = Systems["psx"]!!; val box = Models.box(sys)
         val shelf = Shelf({ box }, { Models.media(sys) }); fun run(s: Float) = repeat((s * 60).toInt()) { shelf.step(1 / 60f) }

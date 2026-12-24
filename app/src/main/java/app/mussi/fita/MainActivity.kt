@@ -718,21 +718,25 @@ class MainActivity : Activity() {
     private fun manualHere(g: Game) = g.art["manuals"] != null || Scraper.ready(this)
 
     /** The booklet from the box: read at once, or fetched the first time. */
-    private fun manual(game: Game) {
-        game.art["manuals"]?.let { ManualWindow(this, game, it).show(); return }
+    private fun manual(game: Game, hit: Scraper.Hit? = null) {
+        if (hit == null) game.art["manuals"]?.let { ManualWindow(this, game, it).show(); return }
         if (Scraper.player(this) == null) return scraper()
         if (busy.visibility == View.VISIBLE) return
         val mine = ++scans; stopped = false
         busyTitle.text = "Getting the manual…"; busyLine.text = "B  Stop"; busy.visibility = View.VISIBLE
         worker.execute {
             var told = 0L
-            val r = runCatching { Scraper.manual(this, game, { n -> if (n - told > 200_000) { told = n; runOnUiThread { if (mine == scans) busyLine.text = "%.1f MB     B  Stop".format(n / 1e6) } } }) { stopped || isDestroyed } }
+            val r = runCatching { Scraper.manual(this, game, hit, { n -> if (n - told > 200_000) { told = n; runOnUiThread { if (mine == scans) busyLine.text = "%.1f MB     B  Stop".format(n / 1e6) } } }) { stopped || isDestroyed } }
             val new = r.getOrNull()?.let { Game(game.system, game.file, game.rom, game.path, game.art + ("manuals" to it), game.about, game.facts) }
             if (new != null) Library.keep(this, library.map { if (it.id == new.id) new else it })
             runOnUiThread {
                 if (isDestroyed || mine != scans) return@runOnUiThread
                 busy.visibility = View.GONE
-                r.onFailure { toast((it as? Scraper.Sorry)?.message ?: "The manual didn't arrive. Is there internet?") }
+                r.onFailure { e ->
+                    if (e is Scraper.Sorry && !e.end && hit == null) GlassMenu(this, "No Manual Found", "${e.message} It may be there under another name.")
+                        .row("Search by Name") { named(game, ScreenScraper.asked(game.title), true) }.row("Close") {}.open()
+                    else toast((e as? Scraper.Sorry)?.message ?: "The manual didn't arrive. Is there internet?")
+                }
                 if (new == null) return@runOnUiThread
                 library = library.map { if (it.id == new.id) new else it }; games = games.map { if (it.id == new.id) new else it }
                 games.indexOfFirst { it.id == new.id }.let { if (it >= 0) shelf.again(it, new) }
@@ -745,13 +749,15 @@ class MainActivity : Activity() {
     private fun artwork(game: Game) {
         val menu = GlassMenu(this, "Artwork", "For ${game.title}. A hack or a translation is often not known by its file: search for its name, or for the game it was made from.")
             .row("Find by Its File") { scrape(game) { Scraper.one(this, game) } }
-            .row("Search by Name") { artworkNamed(game, ScreenScraper.asked(game.title)) }
+            .row("Search by Name") { named(game, ScreenScraper.asked(game.title), false) }
         if (Covers.isPicked(this, game)) menu.row("Undo My Pick") { Covers.unpickAll(this, game); scan() }
         menu.row("Back") { this@MainActivity.menu() }.open()
     }
 
-    private fun artworkNamed(game: Game, start: String) {
-        GlassAsk(this, "Search Artwork", "The name of the game whose artwork ${game.title} should have.", "Name", start = start) { name ->
+    /** Finds a game by its name, for its artwork or only for its [manual]. */
+    private fun named(game: Game, start: String, manual: Boolean) {
+        val what = if (manual) "manual" else "artwork"
+        GlassAsk(this, if (manual) "Search Manuals" else "Search Artwork", "The name of the game whose $what ${game.title} should have.", "Name", start = start) { name ->
             if (busy.visibility == View.VISIBLE) return@GlassAsk
             val mine = ++scans; stopped = false
             busyTitle.text = "Asking ScreenScraper…"; busyLine.text = name.trim(); busy.visibility = View.VISIBLE
@@ -760,10 +766,11 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (isDestroyed || mine != scans) return@runOnUiThread
                     busy.visibility = View.GONE
-                    val hits = r.getOrElse { toast((it as? Scraper.Sorry)?.message ?: "ScreenScraper can't be reached. Is there internet?"); return@runOnUiThread }
-                    val menu = GlassMenu(this, if (hits.isEmpty()) "Nothing Found" else "Whose Artwork?", if (hits.isEmpty()) "ScreenScraper has no game called “${name.trim()}”. Try fewer words, or the game a hack was made from." else "For ${game.title}. It takes the place of the artwork there now. You can undo it.")
-                    for (h in hits) menu.row(h.name, listOf(h.system, h.year).filter { it.isNotEmpty() }.joinToString("  ·  ")) { scrape(game) { Scraper.pick(this, game, h) } }
-                    menu.row("Search Again") { artworkNamed(game, name.trim()) }.row("Close") {}.open()
+                    val all = r.getOrElse { toast((it as? Scraper.Sorry)?.message ?: "ScreenScraper can't be reached. Is there internet?"); return@runOnUiThread }
+                    val hits = if (manual) all.filter { it.manual } else all
+                    val menu = GlassMenu(this, if (hits.isEmpty()) "Nothing Found" else if (manual) "Whose Manual?" else "Whose Artwork?", if (hits.isEmpty()) "ScreenScraper has no ${if (manual) "manual for" else "game called"} “${name.trim()}”. Try fewer words, or the game a hack was made from." else if (manual) "For ${game.title}. These have one." else "For ${game.title}. It takes the place of the artwork there now. You can undo it.")
+                    for (h in hits) menu.row(h.name, listOf(h.system, h.year).filter { it.isNotEmpty() }.joinToString("  ·  ")) { if (manual) manual(game, h) else scrape(game) { Scraper.pick(this, game, h) } }
+                    menu.row("Search Again") { named(game, name.trim(), manual) }.row("Close") {}.open()
                 }
             }
         }.show()
