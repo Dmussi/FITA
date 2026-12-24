@@ -213,11 +213,13 @@ class CoreTest {
         for (d in decks) {
             assertNotNull(d.id, Decks[d.id])
             val way = Decks[d.id]!!
-            // An Atari has no flap and no light.
-            for (m in listOfNotNull(Deck.Moves.BODY, Deck.Moves.POWER, Deck.Moves.SCREEN.takeIf { way.kind == Decks.Kind.HAND }, Deck.Moves.DOOR.takeIf { way.opens != 0f }, Deck.Moves.LIGHT.takeIf { d.id != "atari2600" })) assertTrue("${d.id} $m", d.bits.any { it.moves == m })
+            // Not every console has a door, or a light.
+            for (m in listOfNotNull(Deck.Moves.BODY, Deck.Moves.POWER, Deck.Moves.SCREEN.takeIf { way.kind == Decks.Kind.HAND }, Deck.Moves.DOOR.takeIf { way.opens != 0f || way.flap != 0f }, Deck.Moves.LIGHT.takeIf { d.id !in setOf("atari2600", "pcengine", "switch", "lynx", "wonderswan") })) assertTrue("${d.id} $m", d.bits.any { it.moves == m })
             val media = Models.media(Systems[d.id]!!)
             for (t in listOf(0f, .5f, .8f, 1f, 1.2f, 2f)) assertTrue(Decks.scene(d, media, 0, floatArrayOf(0f, 1f, 2f, .7f, 0f, 0f, 0f), t).draws.all { w -> w.at.m.all { it.isFinite() } })
         }
+        // Every console FITA knows is a real one.
+        assertEquals(Systems.all.map { it.id }.toSet(), decks.map { it.id }.toSet())
         val deck = decks.first { it.id == "nes" }
         val heard = ArrayList<Shelf.Cue>(); var played = 0
         fun shelf() = Shelf({ Models.box(nes) }, { Models.media(nes) }, deckOf = { deck }).apply { show(2, 0); onCue = { heard += it }; onInserted = { played++ } }

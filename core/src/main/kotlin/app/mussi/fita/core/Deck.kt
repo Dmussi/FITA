@@ -84,6 +84,12 @@ object Decks {
         val stands: Boolean = false,
         /** A slot that is not upright: how far its cartridge leans towards you. */
         val slope: Float = 0f,
+        /** A handheld's little door, open only while the game goes in: how far, and around which line. */
+        val flap: Float = 0f, val hinge: Char = 'x',
+        /** A game that goes in lying on its side, and how thick it is against FITA's own. */
+        val roll: Float = 0f, val thin: Float = 1f,
+        /** How much light still reaches it inside. */
+        val seen: Float? = null,
     )
     private val ways = mapOf(
         "nes" to Way(Kind.FRONT, 8.8f, -17f, .22f, -88f, floatArrayOf(-.025f, .070f, .190f), floatArrayOf(-.025f, .060f, .0215f), floatArrayOf(0f, 0f, -.0022f), .26f, .205f),
@@ -102,6 +108,14 @@ object Decks {
         "3ds" to Way(Kind.HAND, 14f, -9f, .45f, 135f, floatArrayOf(-.010f, .0058f, -.055f), floatArrayOf(-.010f, .0058f, .0045f), floatArrayOf(0f, -.0006f, 0f), .134f, .05f, floatArrayOf(2.1f, 5.9f, .72f), leans = 60f, rests = 20f, foot = .060f),
         "gb" to Way(Kind.HAND, 9.6f, -14f, .35f, 0f, floatArrayOf(0f, .178f, -.0097f), floatArrayOf(0f, .1135f, -.0097f), floatArrayOf(.004f, 0f, 0f), .09f, .05f, floatArrayOf(1.9f, 6.1f, .95f), leans = -10f, foot = 0f, stands = true),
         "gbc" to Way(Kind.HAND, 10.4f, -14f, .35f, 0f, floatArrayOf(0f, .163f, -.0032f), floatArrayOf(0f, .0985f, -.0032f), floatArrayOf(0f, .003f, 0f), .078f, .045f, floatArrayOf(1.9f, 6.1f, .95f), leans = -10f, foot = 0f, stands = true),
+        // Its card lies down in the hollow and slides on, contacts first.
+        "pcengine" to Way(Kind.SLOT, 9.4f, -17f, .12f, 0f, floatArrayOf(0f, .0223f, .158f), floatArrayOf(0f, .0223f, .0130f), floatArrayOf(.0095f, 0f, 0f), .135f, .131f, floatArrayOf(3.35f, 5.45f, .56f), seen = .95f),
+        "gamegear" to Way(Kind.HAND, 10.2f, -11f, .40f, 0f, floatArrayOf(0f, .163f, -.0128f), floatArrayOf(0f, .0705f, -.0128f), floatArrayOf(.004f, 0f, 0f), .21f, .06f, floatArrayOf(2.2f, 5.9f, .74f), leans = 16f, rests = -9f, foot = .020f, stands = true, thin = .98f),
+        "ngp" to Way(Kind.HAND, 14.5f, -11f, .40f, 0f, floatArrayOf(0f, .108f, -.0067f), floatArrayOf(0f, .0570f, -.0067f), floatArrayOf(0f, 0f, -.0007f), .122f, .04f, floatArrayOf(2.2f, 5.9f, .72f), .64f, leans = 16f, rests = -9f, foot = .012f, stands = true),
+        "wonderswan" to Way(Kind.HAND, 14.5f, -11f, .40f, 0f, floatArrayOf(0f, .105f, -.0034f), floatArrayOf(0f, .0460f, -.0034f), floatArrayOf(.004f, 0f, 0f), .121f, .04f, floatArrayOf(2.2f, 5.9f, .72f), leans = 16f, rests = -9f, foot = .012f, stands = true, thin = .6f),
+        "switch" to Way(Kind.HAND, 9.4f, -11f, .40f, 0f, floatArrayOf(.0565f, .131f, -.0021f), floatArrayOf(.0565f, .0818f, -.0021f), floatArrayOf(0f, -.0006f, 0f), .239f, .04f, floatArrayOf(2.2f, 5.9f, .66f), leans = 16f, rests = -9f, foot = .014f, stands = true, flap = 112f, hinge = 'z'),
+        "psp" to Way(Kind.HAND, 12.4f, -11f, .40f, 0f, floatArrayOf(0f, .122f, -.0045f), floatArrayOf(0f, .0385f, -.0045f), floatArrayOf(0f, .003f, 0f), .17f, .04f, floatArrayOf(2.3f, 5.9f, .62f), leans = 26f, rests = -9f, foot = .012f, stands = true, flap = -24f),
+        "lynx" to Way(Kind.HAND, 8.6f, -11f, .40f, 0f, floatArrayOf(-.186f, .054f, -.0085f), floatArrayOf(-.0950f, .054f, -.0085f), floatArrayOf(0f, 0f, -.0007f), .273f, .05f, floatArrayOf(2.1f, 5.9f, .62f), leans = 8f, rests = -9f, foot = .019f, stands = true, flap = -58f, hinge = 'y', roll = 90f),
     )
     operator fun get(id: String): Way? = ways[id]
 
@@ -109,7 +123,7 @@ object Decks {
         Kind.TOP, Kind.SLOT -> listOf(IN - .16f to Shelf.Cue.SLOT)
         Kind.TRAY -> listOf(COMES - .28f to Shelf.Cue.DOOR, .72f to Shelf.Cue.SLOT, SHUTS - .06f to Shelf.Cue.SHUT)
         Kind.LID -> listOf(COMES - .22f to Shelf.Cue.DOOR, IN - .20f to Shelf.Cue.SLOT, SHUTS - .05f to Shelf.Cue.SHUT)
-        Kind.HAND -> listOf(IN - .20f to Shelf.Cue.SLOT) + if (ways.getValue(id).opens != 0f) listOf(HOME + .10f to Shelf.Cue.DOOR) else emptyList()
+        Kind.HAND -> if (ways.getValue(id).flap != 0f) listOf(COMES - .14f to Shelf.Cue.DOOR, IN - .20f to Shelf.Cue.SLOT, SHUTS - .05f to Shelf.Cue.SHUT) else listOf(IN - .20f to Shelf.Cue.SLOT) + if (ways.getValue(id).opens != 0f) listOf(HOME + .10f to Shelf.Cue.DOOR) else emptyList()
         else -> listOf(COMES - .14f to Shelf.Cue.DOOR, IN - .16f to Shelf.Cue.SLOT, SHUTS - .03f to Shelf.Cue.SHUT)
     } + listOf(POWER - .02f to Shelf.Cue.POWER) + if (ways[id]?.kind == Kind.HAND) emptyList() else listOf(LIT to Shelf.Cue.SCREEN)
 
@@ -121,9 +135,9 @@ object Decks {
         val x = .10f + 5.4f * (1 - ease(t, .02f, COMES))
         val hand0 = way.kind == Kind.HAND
         val unfold = if (way.opens == 0f) 1f else ease(t, HOME, POWER)
-        val lean = if (hand0) mix(way.leans, way.rests, if (way.opens == 0f) 0f else unfold) else 0f
+        val lean = if (hand0) mix(way.leans, way.rests, ease(t, HOME, POWER)) else 0f
         // Its lower edge stays on the shelf however far it leans.
-        val foot = if (hand0) way.foot * way.scale * sin(lean * PI.toFloat() / 180f) + .015f else .005f
+        val foot = if (hand0) way.foot * way.scale * abs(sin(lean * PI.toFloat() / 180f)) + .015f else .005f
         val stand = Mat4.move(x, foot, way.z) * Mat4.rotY(way.turn) * Mat4.rotX(lean) * Mat4.scale(way.scale)
         val inside = ease(t, COMES + .04f, IN); val down = ease(t, IN, HOME)
         val door = way.opens * when (way.kind) {
@@ -131,10 +145,11 @@ object Decks {
             // The cartridge's foot pushes it.
             Kind.TOP -> ease(inside, .02f, .50f)
             // Shut until the card is in: its model is open.
-            Kind.HAND -> 1 - unfold
+            Kind.HAND -> if (way.flap != 0f) 0f else 1 - unfold
             Kind.SLOT, Kind.TRAY -> 0f
             Kind.LID -> ease(t, COMES - .24f, COMES + .06f) - ease(t, HOME - .02f, SHUTS)
         }
+        val flap = way.flap * (ease(t, COMES - .20f, COMES + .06f) - ease(t, HOME - .02f, SHUTS))
         val push = ease(t, POWER - .12f, POWER)
         val opening = if (way.kind != Kind.LID) 0f else ease(t, COMES - .34f, COMES - .24f) - ease(t, COMES - .10f, COMES + .05f)
         val on = if (hand0) ease(t, POWER, POWER + .18f) else 0f; var screen: FloatArray? = null
@@ -143,7 +158,8 @@ object Decks {
         val draws = ArrayList<Draw>()
         for (b in deck.bits) {
             val p = b.pivot
-            val at = when (b.moves) {
+            val at = if (b.moves == Deck.Moves.DOOR && way.flap != 0f) stand * Mat4.move(p[0], p[1], p[2]) * when (way.hinge) { 'x' -> Mat4.rotX(flap); 'y' -> Mat4.rotY(flap); else -> Mat4.rotZ(flap) }
+            else when (b.moves) {
                 Deck.Moves.DOOR, Deck.Moves.TOP -> stand * Mat4.move(p[0], p[1], p[2]) * Mat4.rotX(if (way.kind == Kind.TOP) door * b.gives else door)
                 Deck.Moves.POWER -> stand * Mat4.move(p[0] + way.press[0] * push, p[1] + way.press[1] * push, p[2] + way.press[2] * push)
                 Deck.Moves.OPEN -> stand * Mat4.move(p[0], p[1] - .0014f * opening, p[2])
@@ -170,10 +186,10 @@ object Decks {
         }
         val turn = way.turn + if (way.kind == Kind.FRONT) 180f else 0f
         val tip = when (way.kind) { Kind.TOP -> way.slope; Kind.HAND -> if (way.stands) lean else lean - 90f; else -> -90f }
-        val spin = if (media.round) mix(hand[6], 60f, over) + 1500f * max(0f, t - HOME).let { it * it } else hand[6] * (1 - over)
+        val spin = if (media.round) mix(hand[6], 60f, over) + 1500f * max(0f, t - HOME).let { it * it } else mix(hand[6], -way.roll, over)
         val at = Mat4.move(mix(hand[0], there[0], over), mix(hand[1], there[1], over) + (if (way.kind == Kind.FRONT) .35f else .12f) * sin(over * PI.toFloat()), mix(hand[2], there[2], over)) *
-            Mat4.rotY(mix(hand[4], turn, over)) * Mat4.rotX(mix(hand[5], tip, over)) * Mat4.rotZ(-spin) * Mat4.scale(mix(hand[3], way.scale * way.size * .1f, over))
-        val dim = when (way.kind) { Kind.FRONT -> .62f; Kind.TOP -> .94f; Kind.LID -> .86f; Kind.HAND -> .90f; Kind.SLOT -> .75f; Kind.TRAY -> 1f - .3f * ease(t, HOME, SHUTS) }
+            Mat4.rotY(mix(hand[4], turn, over)) * Mat4.rotX(mix(hand[5], tip, over)) * Mat4.rotZ(-spin) * mix(hand[3], way.scale * way.size * .1f, over).let { Mat4.scale(it, it, it * mix(1f, way.thin, over)) }
+        val dim = way.seen ?: when (way.kind) { Kind.FRONT -> .62f; Kind.TOP -> .94f; Kind.LID -> .86f; Kind.HAND -> .90f; Kind.SLOT -> .75f; Kind.TRAY -> 1f - .3f * ease(t, HOME, SHUTS) }
         for (part in media.parts) draws += Draw(part, at, game, 1f, mix(1f, dim, inside))
         return Scene(draws, Shade(x, way.z, way.wide * way.scale, way.deep * way.scale, way.turn, if (hand0) .5f else .75f), screen)
     }
