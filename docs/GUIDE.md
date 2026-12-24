@@ -1,0 +1,235 @@
+<p align="center"><img src="../app/src/main/res/drawable-nodpi/capybara.png" width="150" alt="Cappy the capybara holding a FITA cartridge"></p>
+
+# The FITA guide
+
+Everything FITA does, in the order you'll want it.
+
+- [Get started](#get-started)
+- [Buttons](#buttons)
+- [The shelf](#the-shelf)
+- [Covers and artwork](#covers-and-artwork)
+- [Emulators](#emulators)
+- [The second screen](#the-second-screen)
+- [Game guides](#game-guides)
+- [Favorites, collections and play time](#favorites-collections-and-play-time)
+- [RetroAchievements](#retroachievements)
+- [Your saves](#your-saves)
+- [RomM](#romm)
+- [Get Apps](#get-apps)
+- [Quick Settings](#quick-settings)
+- [Look and Sound](#look-and-sound)
+- [Cappy](#cappy)
+- [When something doesn't work](#when-something-doesnt-work)
+- [What FITA sends, and where](#what-fita-sends-and-where)
+
+## Get started
+
+1. Download **FITA-next.apk** from [the preview release](https://github.com/Dmussi/FITA/releases/tag/next) and open it on your device. Android asks you to allow installing from your browser the first time.
+2. Cappy shows you around. Choose your **ROM folder**: the one with a folder for each system inside.
+3. Choose your covers, look at your emulators, pick a room. You can skip any step.
+
+Want to see it again? **Start > Settings > Set Up FITA Again**.
+
+![Cappy's setup](pictures/setup.jpg)
+
+### Folders FITA knows
+
+One folder per system, by any of these names. Upper and lower case don't matter.
+
+| System | Folder | Files |
+|---|---|---|
+| Game Boy | `gb`, `gameboy` | gb, zip, 7z |
+| Game Boy Color | `gbc`, `gameboycolor` | gbc, zip, 7z |
+| Game Boy Advance | `gba`, `gameboyadvance` | gba, zip, 7z |
+| NES | `nes`, `famicom`, `fc` | nes, fds, unf, zip, 7z |
+| Super Nintendo | `snes`, `sfc`, `superfamicom`, `supernintendo` | sfc, smc, zip, 7z |
+| Nintendo 64 | `n64`, `nintendo64` | n64, z64, v64, zip, 7z |
+| Nintendo DS | `nds`, `ds` | nds, zip, 7z |
+| Nintendo 3DS | `3ds`, `n3ds` | 3ds, cci, cxi, app, 3dsx |
+| GameCube | `gc`, `gamecube`, `ngc` | iso, gcm, rvz, gcz, ciso, wia, tgc, m3u |
+| Wii | `wii` | iso, rvz, gcz, ciso, wia, wbfs, wad, m3u |
+| Nintendo Switch | `switch`, `nsw`, `ns` | nsp, xci, nro, nsz, xcz, nup |
+| Master System | `mastersystem`, `sms` | sms, zip, 7z |
+| Mega Drive / Genesis | `megadrive`, `genesis`, `md` | md, gen, bin, smd, zip, 7z |
+| Game Gear | `gamegear`, `gg` | gg, zip, 7z |
+| Dreamcast | `dreamcast`, `dc` | gdi, cdi, chd, m3u, cue |
+| PlayStation | `psx`, `ps1`, `playstation` | pbp, chd, cue, m3u, iso |
+| PlayStation 2 | `ps2`, `playstation2` | cso, gz, chd, cue, m3u, iso |
+| PSP | `psp` | iso, cso, pbp, chd |
+| PC Engine / TurboGrafx-16 | `pcengine`, `pce`, `tg16`, `turbografx16` | pce, chd, cue, zip, 7z |
+| Atari 2600 | `atari2600`, `2600` | a26, bin, zip, 7z |
+| Atari Lynx | `atarilynx`, `lynx` | lnx, zip, 7z |
+| Neo Geo Pocket | `ngp`, `ngpc`, `neogeopocket` | ngp, ngc, zip, 7z |
+| WonderSwan | `wonderswan`, `ws`, `wonderswancolor`, `wsc` | ws, wsc, zip, 7z |
+
+Games can also be one or two folders deeper, like `psx/Game Name/Game Name.cue`.
+
+## Buttons
+
+| Button | On the consoles | On the shelf | With a box open |
+|---|---|---|---|
+| **Left, Right** | Next console | Next game | |
+| **A** | See its games | Open the box | Play, and again to skip |
+| **B** | | Back to the consoles | Put the game back |
+| **X** | | Favorite | |
+| **Y** | Search | Search | |
+| **L1, R1** | Next console | Next system | |
+| **L2, R2** | | Next letter | |
+| **Select** | Emulator | Emulator | |
+| **Start** | Menu | Menu | Menu |
+| **L3** | Quick Settings | Quick Settings | Quick Settings |
+| **R3** | Visit Cappy | Visit Cappy | |
+
+Everything works by touch too. Swipe to browse, tap to open, tap the name at the top left for the menu.
+
+## The shelf
+
+First you choose a console, then its games come out as boxes. Cardboard boxes fold open and the cartridge rises out. Plastic cases open like a book. Disc cases have a clear lid. Press A once more and the game goes in, and your emulator starts.
+
+On the **NES, Super Nintendo and PlayStation** the real console comes onto the shelf, opens, takes the game and switches on, and the television shows its cover. Press **A** again to skip to the game, or **B** to take it back out before the television comes on. The **Game Boys** have their own cartridge slots.
+
+![A cartridge going in](pictures/play.gif)
+
+![A box, open](pictures/open.jpg)
+
+New games in your folder? **Settings > Games and Artwork > Scan for Games**.
+
+## Covers and artwork
+
+FITA uses artwork from two places, yours first:
+
+- **Your ES-DE artwork.** Choose your ES-DE folder, or the `downloaded_media` folder inside it. Covers, back covers, spines, screenshots, title screens, logos, fan art and pictures of the cartridges all find their place. Descriptions come from `gamelist.xml`.
+- **The internet.** **Settings > Games and Artwork > Get Missing Covers** finds covers and screenshots in the libretro project's collection. It's free and needs no account. It works best when your files have full names, like `Game Title (USA).gba`.
+
+A game without a cover gets a box with its name printed on it.
+
+## Emulators
+
+FITA doesn't play games itself. It opens each one in an emulator you have installed. Press **Select** on a system to choose which one, or **Get More** to install another.
+
+It knows RetroArch, and these on their own:
+
+| System | Emulators |
+|---|---|
+| Game Boy, Game Boy Color | Pizza Boy GB |
+| Game Boy Advance | Pizza Boy GBA |
+| Nintendo 64 | Joey64, M64Plus FZ, Mupen64Plus AE, Gopher64 |
+| Nintendo DS | melonDS, melonDS Nightly, WatermelonDS, DraStic, Pizza Boy DS |
+| Nintendo 3DS | Azahar, Azahar RF, Lime3DS, Borked3DS, Citra MMJ |
+| GameCube, Wii | Dolphin, Dolphin MMJR |
+| Nintendo Switch | Eden, Eden Nightly, Eden Duo, Lemon, Citron, Sudachi, Yuzu, Peanuts Native |
+| Dreamcast | Flycast, Redream |
+| PlayStation | DuckStation, ARMSX1 |
+| PlayStation 2 | NetherSX2 / AetherSX2, NetherSX2 Turnip, ARMSX2, ARMSX2 Nightly |
+| PSP | PPSSPP |
+
+RetroArch cores are all listed, since Android doesn't let FITA see which ones you have. If one doesn't start, download that core inside RetroArch first.
+
+## The second screen
+
+On a dual-screen handheld the second screen opens by itself. It shows the box, screenshots, logo, description, guide and achievements of the game in front. Tap or swipe to turn the page. During a game it keeps showing that game's guide and achievements.
+
+![The second screen](pictures/second.jpg)
+
+Turn it off or on in **Settings > Second Screen**.
+
+## Game guides
+
+Stuck? Choose **Guide** in the menu, or the Guide page on the second screen. Find a walkthrough on the web, open it, and keep it. FITA saves a copy for reading without internet, in a clean page with your text size, and remembers where you left off.
+
+## Favorites, collections and play time
+
+- **X** makes a game a favorite. Cappy approves.
+- **Menu > Collections** puts it in collections of your own. Favorites, collections and Recently Played stand on the first shelf, beside your consoles.
+- **Menu > Play Time** shows how long you played, day by day and game by game. This stays on your device.
+
+![Play time](pictures/time.jpg)
+
+## RetroAchievements
+
+**Settings > Accounts and Saves > RetroAchievements.** Type your username and the Web API Key from [your settings there](https://retroachievements.org/settings). FITA shows each game's achievements and which ones you have. You earn them in the emulator, so sign in there too.
+
+## Your saves
+
+**Settings > Accounts and Saves > Saves.** Add the folders where your emulators keep saves, like RetroArch's `saves` and `states`.
+
+From then on FITA **copies a game's saves before and after you play it**, and keeps the last ones. To go back, open the menu on that game and choose **Saves**.
+
+To carry saves between devices, use **one** of these:
+
+- **Syncthing**, on your devices, with no server. FITA waits for your newest save before a game starts and sends the new one after.
+- **RomM**, if you have a server.
+
+If two devices changed the same save, FITA asks which one to keep, and stores a copy of the other. It never chooses for you.
+
+## RomM
+
+[RomM](https://romm.app) keeps your games on your own server. **Settings > Accounts and Saves > RomM.**
+
+1. Type your server's address, like `192.168.1.20:8080` or `romm.example.com`.
+2. FITA shows a short code. Approve it in RomM on your phone or computer. You never type your password in FITA.
+
+Then **Menu > RomM Games** shows your library. Press **A** to download a game to your ROM folder and your shelf.
+
+This needs RomM 5.0 or newer. On 4.8 and 4.9, RomM shows the code and you type it in FITA. Outside your home network the address must start with `https`.
+
+## Get Apps
+
+Emulators, frontends and tools for handhelds, from the [Obtainium Emulation Pack](https://github.com/RJNY/Obtainium-Emulation-Pack) by RJNY and others. FITA downloads each app from its own makers, checks for updates, and Android asks you before anything is installed. **Select** adds an app of your own by its address.
+
+![Get Apps](pictures/apps.jpg)
+
+## Quick Settings
+
+Press **L3**: brightness, volume, Wi-Fi, Bluetooth, quiet mode, battery and your notifications, without leaving the shelf.
+
+![Quick Settings](pictures/quick.jpg)
+
+## Look and Sound
+
+**Settings > Look and Sound.** The shelf changes as you choose.
+
+- **Room:** morning, day, sunset, night, a rainy evening, or **Follow the Clock**.
+- **Shelf:** walnut, oak, cherry, ebony or white.
+- **Color** of the menus, **Sounds** on or off, and **your own picture** behind the shelf.
+
+| | |
+|---|---|
+| ![Morning](pictures/room-morning.jpg) | ![Day](pictures/room-day.jpg) |
+| ![Night](pictures/room-night.jpg) | ![A rainy evening](pictures/room-rain.jpg) |
+
+## Cappy
+
+Cappy the capybara lives on your shelf. Tap her for a cuddle. Hold her for a moment, or press **R3**, to visit her room.
+
+- **Feed her.** Watermelon is always free.
+- **Play** ball, football or a video game with her, or **Catch Treats** with the D-pad or a finger.
+- **Bathe her, let her sleep, cuddle her.**
+- Playing your games earns coins: one for every five minutes. Caring for her raises her level and unlocks new things to do.
+
+She never gets sick or sad, and she never costs real money. After a long time away she's just a little hungry, and happy to see you.
+
+![Cappy's room](pictures/cappy.jpg)
+
+## When something doesn't work
+
+| What you see | Try this |
+|---|---|
+| No games found | Choose the folder **above** your system folders. Check the names in [the table](#folders-fita-knows). |
+| RetroArch opens and closes again | Download that core inside RetroArch, or choose another one with **Select**. |
+| An emulator opens without the game | Open it once by itself and finish its own setup, then try again. |
+| "Can't reach this folder" | RetroArch needs games on the device or its card, not in a cloud folder. |
+| Get Missing Covers finds nothing | Give your files full names, like `Game Title (USA).gba`. |
+| A RomM game doesn't download | Choose your ROM folder again when FITA asks, so it may write there. |
+| The second screen stays dark | **Settings > Second Screen** off and on again. |
+
+Still stuck? [Open an issue](https://github.com/Dmussi/FITA/issues) with a photo and the version from **Settings > Check for a New FITA**.
+
+## What FITA sends, and where
+
+FITA has no account of its own, no ads and no tracking. Your library, play time and Cappy stay on your device. It goes online only for these, and only when you use them:
+
+- **GitHub**, to look for a new FITA and the list for Get Apps, and the makers' own pages for the apps you install.
+- **The libretro project**, for covers.
+- **RetroAchievements**, your **RomM** server and **Syncthing** on your device, if you connect them.
+- **The websites you open** to find a guide.

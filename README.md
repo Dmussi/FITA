@@ -1,42 +1,85 @@
-<p align="center"><img src="app/src/main/res/drawable-nodpi/capybara.png" width="180" alt="FITA capybara holding a cartridge"></p>
+<p align="center"><img src="docs/pictures/banner.jpg" alt="FITA: open a box, pick a game, play. Cappy the capybara gives a thumbs up and holds a FITA cartridge."></p>
 
-# FITA
+<p align="center">
+  <a href="https://github.com/Dmussi/FITA/releases/download/next/FITA-next.apk"><b>Download the preview</b></a> ·
+  <a href="docs/GUIDE.md"><b>Read the guide</b></a> ·
+  <a href="https://github.com/Dmussi/FITA/issues"><b>Tell us what broke</b></a>
+</p>
 
-**Open a box. Pick a game. Play.**
+In Brazil, a game cartridge is a *fita*.
 
-In Brazil, a game cartridge is a *fita*. FITA is an Android frontend with a 3D shelf of game boxes: cardboard ones whose cartridge rises out, plastic cases that open like a book, disc cases. It plays games in your own emulators.
+**FITA** is a home for your retro games on Android. Your library stands on a wooden shelf in a '90s bedroom, in boxes with real proportions. Cardboard ones fold open and the cartridge rises out. Plastic cases open like a book. Press A once more and the game goes into its console, the old TV comes on, and your own emulator starts.
 
-> This branch is the rebuild: a new app, written from the ground up. Today's FITA is on `main`. The plan is in [docs/REBUILD.md](docs/REBUILD.md).
+<p align="center"><img src="docs/pictures/play.gif" width="86%" alt="A cartridge goes into an NES and a disc into a PlayStation, then the bedroom's television comes on with the game"></p>
+
+<p align="center"><img src="docs/pictures/consoles.jpg" width="49%" alt="Consoles standing on FITA's shelf"> <img src="docs/pictures/shelf.jpg" width="49%" alt="Game boxes on the shelf"></p>
+<p align="center"><img src="docs/pictures/open.jpg" width="49%" alt="A game box, open"> <img src="docs/pictures/open2.jpg" width="49%" alt="Another system's box, open"></p>
+
+## What's inside
+
+- **A real 3D shelf** for 23 systems, from the Game Boy to the Switch, with your own covers, spines and cartridge labels.
+- **Games go into real consoles.** The NES, Super Nintendo and PlayStation open, take the game and switch on. The Game Boys have their own cartridge slots. More consoles are on the way.
+- **Your emulators.** RetroArch and more than 25 others. Choose one per system.
+- **Two screens.** On a dual-screen handheld the lower one shows screenshots, the game's story, achievements, and a guide that stays open while you play.
+- **Guides that work offline.** Find a walkthrough once, keep it, and pick up where you left off.
+- **Saves that are looked after.** Copied before and after every game, and carried between your devices with Syncthing or RomM.
+- **Your RomM server.** Browse it and download games straight to the shelf. No password typed in FITA.
+- **Get Apps.** Emulators and tools for handhelds, installed and updated from their own makers.
+- **Your room.** Morning, day, sunset, night or rain, following the clock if you like. Five woods, six colors, or a picture of your own.
+- **Favorites, collections, search, play time and RetroAchievements.**
+- **Free and private.** No ads, no account, no tracking.
+
+<p align="center"><img src="docs/pictures/second.jpg" width="41.5%" alt="The second screen, with the game's box and details"> <img src="docs/pictures/apps.jpg" width="55.5%" alt="Get Apps, with a list of emulators"></p>
+
+## Meet Cappy
+
+<img src="docs/pictures/cappy.jpg" width="56%" align="right" alt="Cappy in her room, eating watermelon">
+
+Cappy lives on your shelf. She waves when you come back, jumps when a box opens and falls asleep when it's late.
+
+Visit her to feed her watermelon, play ball, run a bath or catch falling treats. Playing your games earns her coins.
+
+She never gets sick or sad. If you're away for a month, she's just happy to see you.
+
+<br clear="right">
+
+## Your room, at any hour
+
+<p align="center"><img src="docs/pictures/room-morning.jpg" width="49%" alt="The room in the morning"> <img src="docs/pictures/room-day.jpg" width="49%" alt="The room by day"></p>
+<p align="center"><img src="docs/pictures/room-night.jpg" width="49%" alt="The room at night, with a moon"> <img src="docs/pictures/room-rain.jpg" width="49%" alt="The room on a rainy evening"></p>
 
 ## Try it
 
-1. Install the preview APK. It is called **FITA Next** and sits beside FITA and D-Slot.
-2. Cappy shows you around: choose your ROMs folder, with a folder per system inside (`gba`, `snes`, `psx`, ES-DE's names). Start > Settings > Set Up FITA Again brings her back.
-3. Choose your ES-DE folder for artwork when FITA asks (or later: Start, then Artwork Folder). `downloaded_media` works too. Covers, back covers, spines, screenshots and disc scans go on the boxes. A game with no cover gets one printed with its title.
+1. Install [**FITA-next.apk**](https://github.com/Dmussi/FITA/releases/download/next/FITA-next.apk). You need Android 9 or newer. It's called **FITA Next** and sits beside any FITA or D-Slot you have.
+2. Cappy shows you around. Choose the folder that has a folder for each system inside, like `gba`, `snes` and `psx`.
+3. Open a box.
+
+FITA tells you when there's a new version. It comes without games: bring your own.
 
 | Button | Does |
 |---|---|
-| Left, Right | Browse consoles, then games |
-| A | Choose a console, open a box, then play |
-| B | Put the game back, then back to the consoles |
-| L1, R1 | Previous or next system |
-| L2, R2 | Previous or next letter |
-| Select | Emulator for this system |
-| Start | Menu |
-| X, Y | Favorite, search |
-| L3, R3 | Quick Settings, visit Cappy |
+| **A** / **B** | Open, then play / go back |
+| **L1 R1** / **L2 R2** | Next system / next letter |
+| **X** / **Y** | Favorite / search |
+| **Select** / **Start** | Emulator / menu |
+| **L3** / **R3** | Quick Settings / visit Cappy |
 
-On a dual-screen handheld the second screen opens by itself: the box, screenshots, logo and description of the game in front. Tap or swipe to turn its pages. Start > Second Screen turns it off.
+Everything else is in [**the guide**](docs/GUIDE.md).
 
-## Art
+> This branch is the new FITA, rebuilt from the ground up and still a preview. Today's stable FITA is on [`main`](https://github.com/Dmussi/FITA/tree/main). How it's built and what comes next is in [docs/REBUILD.md](docs/REBUILD.md).
 
-- The bedroom, the capybara and the pictures of the Game Boy, Game Boy Color, Game Boy Advance, DS, 3DS, NES, Super Nintendo, Nintendo 64, Wii, PlayStation, PlayStation 2 and PSP were made by Diego Mussi with ChatGPT.
+## Credits
+
+FITA and Cappy are made by **Diego Mussi**, with ChatGPT and Claude.
+
+- The bedroom, Cappy, the Atari 2600 cartridge and the pictures of the Game Boy, Game Boy Color, Game Boy Advance, DS, 3DS, NES, Super Nintendo, Nintendo 64, Wii, PlayStation, PlayStation 2 and PSP were made by Diego with ChatGPT.
+- The NES, Super Nintendo and PlayStation that games go into are 3D models Diego made with ChatGPT.
 - The bedroom at other times of day is made from that painting (`tools/rooms`), and every sound is made by `tools/sounds/make.py`.
 - The other consoles are photographs by [Evan Amos](https://commons.wikimedia.org/wiki/User:Evan-Amos), public domain (Neo Geo Pocket and WonderSwan: CC0).
-- The Atari 2600 cartridge was made by Diego with ChatGPT.
 - The DS, 3DS, Nintendo 64, Switch, PSP and disc faces were made by Diego and Claude for D-Slot, the cards and cartridge from Diego's own photos.
-- **The Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, PC Engine, Lynx, Neo Geo Pocket and WonderSwan cartridges are from [slot. for Android](https://github.com/Baggio94/slot-for-android) by Baggio94**, a port of [slot.](https://slot-cfw.fyi/) by Brandon Kowalski, with artwork by [Markus](https://github.com/MarkusMaribu). They are used under the [GPL-3.0](art/carts/slot/LICENSE); see [art/carts/slot](art/carts/slot/README.md).
-- Console names and designs belong to their makers. FITA isn't connected with them.
+- **The Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, PC Engine, Lynx, Neo Geo Pocket and WonderSwan cartridges, and the slots the three Game Boys' cartridges go into, are from [slot. for Android](https://github.com/Baggio94/slot-for-android) by Baggio94**, a port of [slot.](https://slot-cfw.fyi/) by Brandon Kowalski, with artwork by [Markus](https://github.com/MarkusMaribu). They are used under the [GPL-3.0](art/carts/slot/LICENSE); see [art/carts/slot](art/carts/slot/README.md).
+- Get Apps lists the [Obtainium Emulation Pack](https://github.com/RJNY/Obtainium-Emulation-Pack) by RJNY and others, public domain. Covers come from the [libretro project](https://github.com/libretro-thumbnails/libretro-thumbnails).
+- Console and game names, designs and covers belong to their makers. FITA isn't connected with them.
 
 ## Build
 

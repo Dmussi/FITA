@@ -129,7 +129,8 @@ class PlayWindow(private val activity: Activity, library: List<Game>, private va
                 c.drawRoundRect(x - one * .28f, head + room - h, x + one * .28f, head + room, dp(6).toFloat(), dp(6).toFloat(), pen)
                 pen.color = Glass.MUTED; pen.textSize = dp(12).toFloat()
                 c.drawText(LocalDate.ofEpochDay(d).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()), x, height - dp(6).toFloat(), pen)
-                val t = Played.time(s); if (t.isNotEmpty()) { pen.color = Glass.INK; c.drawText(t, x, head + room - h - dp(6), pen) }
+                // Short, and never wider than its day.
+                val t = Played.time(s).replace(" min", "m").replace(" h", "h"); if (t.isNotEmpty()) { pen.measureText(t).let { if (it > one * .96f) pen.textSize *= one * .96f / it }; pen.color = Glass.INK; c.drawText(t, x, head + room - h - dp(6), pen) }
             }
         }
     }
