@@ -72,10 +72,11 @@ jobs:
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 1
-  # Nothing is published that doesn't start: FITA opens every screen on an
-  # emulator first, with a made-up library (tools/device/start.sh).
+  # Only when asked for, by hand or on a check/ branch: FITA opens every screen
+  # on an emulator, with a made-up library (tools/device/start.sh). Slow, so
+  # previews don't wait for it: Diego tries each of them himself.
   starts:
-    if: github.ref == 'refs/heads/rebuild' || startsWith(github.ref, 'refs/heads/check/')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/check/')
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -116,7 +117,7 @@ jobs:
   # updates itself from. One at a time: a new one takes the last one's place.
   preview:
     if: github.ref == 'refs/heads/rebuild'
-    needs: [build, starts]
+    needs: build
     runs-on: ubuntu-latest
     concurrency:
       group: fita-next
