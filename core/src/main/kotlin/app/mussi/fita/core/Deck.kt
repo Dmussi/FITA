@@ -75,6 +75,8 @@ object Decks {
         val size: Float = 1f,
         /** A handheld is held up to you: how far it leans while the game goes in, and after. */
         val leans: Float = 0f, val rests: Float = leans, val foot: Float = .041f,
+        /** Its model stands, screen towards you, instead of lying on its back. */
+        val stands: Boolean = false,
     )
     private val ways = mapOf(
         "nes" to Way(Kind.FRONT, 8.8f, -17f, .22f, -88f, floatArrayOf(-.025f, .070f, .190f), floatArrayOf(-.025f, .060f, .0215f), floatArrayOf(0f, 0f, -.0022f), .26f, .205f),
@@ -84,6 +86,9 @@ object Decks {
         "megadrive" to Way(Kind.TOP, 7.8f, -17f, .10f, 84f, floatArrayOf(.034f, .110f, -.047f), floatArrayOf(.034f, .0675f, -.047f), floatArrayOf(0f, 0f, -.0035f), .28f, .21f, floatArrayOf(3.15f, 5.55f, .66f), .90f),
         "gba" to Way(Kind.HAND, 14f, -9f, .45f, 0f, floatArrayOf(0f, .0095f, -.082f), floatArrayOf(0f, .0095f, -.0235f), floatArrayOf(.004f, 0f, 0f), .145f, .05f, floatArrayOf(2.0f, 5.9f, .78f), leans = 62f),
         "nds" to Way(Kind.HAND, 14f, -9f, .45f, 135f, floatArrayOf(0f, .0069f, -.058f), floatArrayOf(0f, .0069f, .0025f), floatArrayOf(0f, 0f, -.0015f), .133f, .05f, floatArrayOf(2.1f, 5.9f, .72f), leans = 60f, rests = 20f, foot = .0604f),
+        "3ds" to Way(Kind.HAND, 14f, -9f, .45f, 135f, floatArrayOf(-.010f, .0058f, -.055f), floatArrayOf(-.010f, .0058f, .0045f), floatArrayOf(0f, -.0006f, 0f), .134f, .05f, floatArrayOf(2.1f, 5.9f, .72f), leans = 60f, rests = 20f, foot = .060f),
+        "gb" to Way(Kind.HAND, 9.6f, -14f, .35f, 0f, floatArrayOf(0f, .178f, -.0097f), floatArrayOf(0f, .1135f, -.0097f), floatArrayOf(.004f, 0f, 0f), .09f, .05f, floatArrayOf(1.9f, 6.1f, .95f), leans = -10f, foot = 0f, stands = true),
+        "gbc" to Way(Kind.HAND, 10.4f, -14f, .35f, 0f, floatArrayOf(0f, .163f, -.0032f), floatArrayOf(0f, .0985f, -.0032f), floatArrayOf(0f, .003f, 0f), .078f, .045f, floatArrayOf(1.9f, 6.1f, .95f), leans = -10f, foot = 0f, stands = true),
     )
     operator fun get(id: String): Way? = ways[id]
 
@@ -142,7 +147,7 @@ object Decks {
             else -> stand.point(mix(a[0], b[0], inside), mix(a[1], b[1], inside), mix(a[2], b[2], inside))
         }
         val turn = way.turn + if (way.kind == Kind.FRONT) 180f else 0f
-        val tip = when (way.kind) { Kind.TOP -> 0f; Kind.HAND -> lean - 90f; else -> -90f }
+        val tip = when (way.kind) { Kind.TOP -> 0f; Kind.HAND -> if (way.stands) lean else lean - 90f; else -> -90f }
         val spin = if (media.round) mix(hand[6], 60f, over) + 1500f * max(0f, t - HOME).let { it * it } else hand[6] * (1 - over)
         val at = Mat4.move(mix(hand[0], there[0], over), mix(hand[1], there[1], over) + (if (way.kind == Kind.FRONT) .35f else .12f) * sin(over * PI.toFloat()), mix(hand[2], there[2], over)) *
             Mat4.rotY(mix(hand[4], turn, over)) * Mat4.rotX(mix(hand[5], tip, over)) * Mat4.rotZ(-spin) * Mat4.scale(mix(hand[3], way.scale * way.size * .1f, over))

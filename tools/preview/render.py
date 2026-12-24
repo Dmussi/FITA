@@ -67,10 +67,6 @@ SHAPES = {"snes": 1.78 / 1.27, "psx": 1.42 / 1.25, "gba": 1.0}
 def console(n):
     if n not in consoles: consoles[n] = picture(ART / f"consoles/{n}.webp")
     return consoles[n]
-def mouth(n, side):
-    k = f"mouth:{n}:{side}"
-    if k not in consoles: consoles[k] = picture(ART / f"slots/{n}_{side}.webp")
-    return consoles[k]
 def cart(n):
     if "cart:" + n not in consoles: consoles["cart:" + n] = picture(ART / f"carts/{n}.webp")
     return consoles["cart:" + n]
@@ -92,7 +88,6 @@ for name in names:
         for k, x in dict(uAir=AIR, uEye=tuple(f["eye"]), uColour=((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255), uGlow=tuple(avg), uAlpha=d["alpha"],
                          uLight=d["light"] * (1 - f["dark"]), uMirror=mirror, uEdge=f["edge"], uSurface=d["surface"], uHasPicture=d["picture"] != "NONE", uPicture=0).items(): put(solid, k, x)
         if d["game"] == -2: capy.use(0)
-        elif d["picture"].startswith("MOUTH"): mouth(f["games"][d["game"]], d["picture"][6:].lower()).use(0)
         elif d["picture"] == "CONSOLE": console(f["games"][d["game"]]).use(0)
         elif d["surface"] == 7: console(f["games"][d["game"]]).use(0)
         elif d["picture"] == "SHELL": cart(f["games"][d["game"]]).use(0)

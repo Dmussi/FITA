@@ -10,9 +10,7 @@ enum class Picture { NONE, FRONT, SPINE, BACK, TOP, INSIDE, LABEL,
     /** The cartridge's own face, one for all of a system's games. */
     SHELL,
     /** The console's own picture. */
-    CONSOLE,
-    /** A Game Boy's mouth: what is behind the cartridge, and what is before it. */
-    MOUTH_BACK, MOUTH_FRONT }
+    CONSOLE }
 
 /** What a part moves with. */
 enum class Joint { BODY, LID, TONGUE, EAR_LEFT, EAR_RIGHT }

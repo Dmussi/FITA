@@ -30,9 +30,7 @@ class Frame(
  *
  * No Android and no OpenGL here: it only says where everything is.
  */
-class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -> MediaModel, private val systemOf: (Int) -> String = { "" }, private val deckOf: (Int) -> Deck? = { null },
-    /** There is a painted mouth for its cartridges. */
-    private val mouthOf: (Int) -> Boolean = { false }) {
+class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -> MediaModel, private val systemOf: (Int) -> String = { "" }, private val deckOf: (Int) -> Deck? = { null }) {
     enum class Stage { BROWSING, OPENING, OPEN, CLOSING, INSERTING, INSIDE }
 
     var count = 0; private set
@@ -132,7 +130,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
             Stage.INSERTING -> {
                 opened = min(1f, opened + dt / 1.25f)
                 // With no television to look at, it is over sooner.
-                inserted += (if (deck != null && !television && Decks[deck!!.id]?.kind != Decks.Kind.HAND && inserted * Decks.ALL > Decks.POWER + .6f) 9f else 1f) * dt / (if (deck != null) Decks.ALL else if (!mouthOf(index) && Docks[systemOf(index)] != null) Docks.ALL else 1.15f)
+                inserted += (if (deck != null && !television && Decks[deck!!.id]?.kind != Decks.Kind.HAND && inserted * Decks.ALL > Decks.POWER + .6f) 9f else 1f) * dt / (if (deck != null) Decks.ALL else if (Docks[systemOf(index)] != null) Docks.ALL else 1.15f)
                 listen()
                 if (inserted >= 1f) { inserted = 1f; stage = Stage.INSIDE; onInserted(index) }
             }
@@ -143,7 +141,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
     /** [away] is how far the boxes are from coming in: 0 here, 1 off to the right. */
     fun frame(aspect: Float, away: Float = 0f): Frame {
         val deck = if (inserted > 0f && count > 0) deck else null
-        val dock = if (deck == null && inserted > 0f && count > 0 && !mouthOf(index)) Docks[systemOf(index)] else null
+        val dock = if (deck == null && inserted > 0f && count > 0) Docks[systemOf(index)] else null
         val t = inserted * if (deck != null) Decks.ALL else Docks.ALL
         scene = null; onOwnScreen = null
         // The view rises a little, to look down at a real console.
@@ -237,7 +235,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         val out = if (book) ease(opened, .62f, 1f) else ease(opened, .56f, 1f)
         val big = min((if (book || side) 1.12f else .98f) / media.height, 1.45f / media.width) * (if (media.round) 1.06f else 1f) * (if (side) .92f else 1f)
         val deck = if (inserted > 0f) deck else null
-        val dock = if (deck == null && inserted > 0f && !mouthOf(i)) Docks[systemOf(i)] else null
+        val dock = if (deck == null && inserted > 0f) Docks[systemOf(i)] else null
         val t = inserted * if (deck != null) Decks.ALL else Docks.ALL
         val real = deck != null || dock != null
         val gone = if (real) ease(t, 0f, .55f) else ease(inserted, 0f, .55f)
@@ -278,10 +276,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         val drop = if (real) 0f else ease(inserted, .42f, .96f)
         val over = if (real) 0f else ease(inserted, 0f, .46f)
         val inZ = 1.9f
-        // A painted mouth has its width: the cartridge grows to fit it.
-        val mouth = !real && mouthOf(i)
-        val fits = if (mouth) MOUTH / media.width else big
-        val overY = SLOT + media.height * fits * .5f + (if (mouth) .10f else .50f)
+        val overY = SLOT + media.height * big * .5f + .50f
         // Out of a carton it slides along the box's own lean, clear of the
         // flaps, and only then comes up to you. A case hands it over at once.
         val small = if (book) k else if (side) min(k, box.height * k * .86f / media.height) else min(k, box.width * k * .86f / media.width)
@@ -290,9 +285,9 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         val path = clear * (if (side) box.width + media.width * small / k + .08f else box.height + media.height * small / k + .06f) / 2f
         val from = if (book) seat else body.point(if (side) path else 0f, if (side) 0f else path, 0f)
         val px = mix(mix(from[0], heldX, take), 0f, over)
-        val py = mix(mix(mix(from[1], heldY, take), overY, over), SLOT - media.height * fits * (if (mouth) .20f else .56f), drop)
+        val py = mix(mix(mix(from[1], heldY, take), overY, over), SLOT - media.height * big * .56f, drop)
         val pz = mix(mix(from[2], heldZ, take), inZ, over)
-        val size = mix(mix(small, big, take), fits, over)
+        val size = mix(mix(small, big, take), big, over)
         val sway = sin(clock * 1.3f) * 9f * take * (1 - over)
         val spin = if (media.round) out * 24f * sin(clock * .7f) + (if (dock != null) 0f else inserted * inserted * 540f) else 0f
         val hand = Mat4.move(px, py, pz) * Mat4.rotY(mix(turn, sway - (if (book) 10f else 0f), take) * (1 - over)) *
@@ -307,7 +302,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         if (inserted > 0f && !real) {
             val rise = ease(inserted, .05f, .42f)
             val at = Mat4.move(0f, SLOT - .95f * (1 - rise), inZ)
-            for (part in if (mouth) mouthFor(media) else slotFor(media, big)) slot += Draw(part, at, if (mouth) i else -1, 1f, 1f)
+            for (part in slotFor(media, big)) slot += Draw(part, at, -1, 1f, 1f)
         }
     }
 
@@ -329,20 +324,6 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         return slotParts
     }
 
-    private var mouthOfMedia: Pair<MediaModel, List<Part>>? = null
-    /** The painted mouth, as wide as its cartridge asks, on both sides of it. */
-    private fun mouthFor(media: MediaModel): List<Part> {
-        mouthOfMedia?.let { if (it.first === media) return it.second }
-        val wide = MOUTH / .338f; val tall = wide * 174f / 2160f; val d = media.depth * MOUTH / media.width / 2 + .015f
-        // The painting; past its edges it is seen again as in a mirror.
-        fun strip(z: Float, picture: Picture): Part {
-            val across = listOf(-1f, -.46f, .46f, 1f); val shape = Shaper()
-            for (k in 0..2) for ((top, foot) in listOf(0f to -tall, -tall to -2 * tall)) shape.sheet(listOf(P(across[k] * wide, foot), P(across[k + 1] * wide, foot), P(across[k + 1] * wide, top), P(across[k] * wide, top)), z)
-            return Part(shape.mapped { x, y -> P((x / wide + .5f).let { if (it > .96f) 1.92f - it else if (it < .04f) .08f - it else it }, min(-y / tall, .97f)) }.mesh(), Surface.PHOTO, 0xFFFFFF, picture)
-        }
-        return listOf(strip(-d, Picture.MOUTH_BACK), strip(d, Picture.MOUTH_FRONT)).also { mouthOfMedia = media to it }
-    }
-
     /** Boxes keep their true sizes against each other, within reason. */
     private fun fit(box: BoxModel): Float = 1.78f / max(1.42f, max(box.height, box.width * .92f))
 
@@ -354,7 +335,5 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         private const val FIRST = 1.62f
         private const val GAP = .74f
         private const val SLOT = .20f
-        /** How wide a cartridge is in a painted mouth. */
-        private const val MOUTH = 1.30f
     }
 }

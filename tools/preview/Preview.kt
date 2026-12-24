@@ -18,7 +18,7 @@ fun main(args: Array<String>) {
     for ((name, list, index, presses, aspect) in shots) {
         val systems = list.split(',').map { Systems[it]!! }
         val boxes = systems.map { Models.box(it) }
-        val shelf = Shelf({ boxes[it] }, { Models.media(systems[it]) }, { systems[it].id }, { i -> decks.getOrPut(systems[i].id) { File("app/src/main/assets/decks/${systems[i].id}.deck").takeIf { it.exists() }?.let { listOf(Deck.read(systems[i].id, it.readBytes())) } ?: emptyList() }.firstOrNull() }, { File("app/src/main/assets/slots/${systems[it].id}_front.webp").exists() })
+        val shelf = Shelf({ boxes[it] }, { Models.media(systems[it]) }, { systems[it].id }, { i -> decks.getOrPut(systems[i].id) { File("app/src/main/assets/decks/${systems[i].id}.deck").takeIf { it.exists() }?.let { listOf(Deck.read(systems[i].id, it.readBytes())) } ?: emptyList() }.firstOrNull() })
         shelf.show(systems.size, index.toInt())
         // "a1.0a.6" presses A, waits a second, presses A, waits .6.
         Regex("([a-z]?)([0-9.]+)").findAll(presses).forEach { m ->

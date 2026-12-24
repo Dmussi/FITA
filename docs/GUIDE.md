@@ -86,7 +86,7 @@ Everything works by touch too. Swipe to browse, tap to open, tap the name at the
 
 First you choose a console, then its games come out as boxes. Cardboard boxes fold open and the cartridge rises out. Plastic cases open like a book. Disc cases have a clear lid. Press A once more and the game goes in, and your emulator starts.
 
-On the **NES, Super Nintendo, Master System, Mega Drive and PlayStation** the real console comes onto the shelf, takes the game and switches on, and the television shows its cover. The **Game Boy Advance** and **DS** show it on their own screens. Press **A** again to skip to the game, or **B** to take it back out before the screen comes on. The **Game Boy** and **Game Boy Color** have their own cartridge slots.
+On the **NES, Super Nintendo, Master System, Mega Drive and PlayStation** the real console comes onto the shelf, takes the game and switches on, and the television shows its cover. The **Game Boy, Game Boy Color, Game Boy Advance, DS and 3DS** show it on their own screens. Press **A** again to skip to the game, or **B** to take it back out before the screen comes on.
 
 ![A cartridge going in](pictures/play.gif)
 
