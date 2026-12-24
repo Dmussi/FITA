@@ -143,7 +143,9 @@ jobs:
           set -eu
           [[ "$VERSION" == *-preview.* ]]
           gh release delete next --cleanup-tag --yes || true
-          gh release create next FITA-next.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "FITA Next $VERSION" \
+          # FITA reads this to see whether it is behind.
+          echo "$VERSION $(sha256sum FITA-next.apk | cut -d" " -f1)" > version.txt
+          gh release create next FITA-next.apk version.txt --target "$GITHUB_SHA" --prerelease --latest=false --title "FITA Next $VERSION" \
             --notes "A preview of the new FITA, built from the rebuild branch. It installs beside FITA and updates itself. For the finished app, get the [latest release](https://github.com/$GITHUB_REPOSITORY/releases/latest)."
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -178,13 +180,15 @@ jobs:
           "$TOOLS/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias fita --ks-pass env:SIGNING_PASSWORD --key-pass env:SIGNING_PASSWORD --out FITA.apk aligned.apk
           "$TOOLS/apksigner" verify --verbose --print-certs FITA.apk
           sha256sum FITA.apk > FITA.apk.sha256
+          # FITA reads this to see whether it is behind.
+          echo "${GITHUB_REF_NAME#v} $(sha256sum FITA.apk | cut -d" " -f1)" > version.txt
       - name: Publish signed APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           # A release made by hand on GitHub gets its files; a tag alone gets its release.
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" FITA.apk FITA.apk.sha256 --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$GITHUB_REF_NAME" FITA.apk FITA.apk.sha256 version.txt --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" FITA.apk FITA.apk.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --title "FITA $GITHUB_REF_NAME" --generate-notes
+            gh release create "$GITHUB_REF_NAME" FITA.apk FITA.apk.sha256 version.txt --repo "$GITHUB_REPOSITORY" --verify-tag --title "FITA $GITHUB_REF_NAME" --generate-notes
           fi

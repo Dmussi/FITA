@@ -135,6 +135,7 @@ object Store {
 
     private fun find(app: StoreApp): Offer {
         val u = Uri.parse(app.url); val host = u.host.orEmpty().removePrefix("www."); val parts = u.pathSegments
+        if (app.url == Updater.HOME) runCatching { return Updater.own(app, text(Updater.at(app) + "/version.txt")) }
         return when {
             u.path.orEmpty().endsWith(".apk", true) -> Offer(parts.last(), app.url, app.url)
             host == "github.com" -> releases(app, "https://api.github.com/repos/${parts[0]}/${parts[1]}/releases?per_page=20")
@@ -206,13 +207,13 @@ object Store {
     }
 
     /** One app's site, asked once a day unless [now]. [found] hears a newer version, or null. */
-    fun look(context: Context, app: StoreApp, now: Boolean, found: (String?) -> Unit) {
+    fun look(context: Context, app: StoreApp, now: Boolean, failed: (String) -> Unit = {}, found: (String?) -> Unit) {
         val c = context.applicationContext
         if (!now && System.currentTimeMillis() - prefs(c).getLong("looked:${app.id}", 0) < DAY) return
         worker.execute {
-            val offer = runCatching { find(app) }.getOrNull()
-            if (offer != null) { offers[app.key] = offer; prefs(c).edit().putLong("looked:${app.id}", System.currentTimeMillis()).apply() }
-            val newer = if (offer != null && behind(c, app)) offer.version else null
+            val offer = runCatching { find(app) }.getOrElse { e -> val why = if (e is IllegalStateException) e.message else null; main.post { failed(why ?: "Is there internet?") }; return@execute }
+            offers[app.key] = offer; prefs(c).edit().putLong("looked:${app.id}", System.currentTimeMillis()).apply()
+            val newer = if (behind(c, app)) offer.version else null
             main.post { found(newer) }
         }
     }
@@ -336,14 +337,24 @@ object Store {
 
 /** FITA's own newer versions, from its releases on GitHub. */
 object Updater {
+    const val HOME = "https://github.com/Dmussi/FITA"
+    fun at(app: StoreApp) = HOME + if (app.previews) "/releases/download/next" else "/releases/latest/download"
+
+    /** What a release says of itself: its version and its file's checksum. GitHub counts how often its lists are asked for, but not this. */
+    fun own(app: StoreApp, says: String): Offer {
+        val (v, sum) = Regex("""^([0-9][0-9.]*(?:-preview\.[0-9]+)?) ([0-9a-f]{64})\s*$""").find(says)!!.destructured
+        check(app.previews == "-preview." in v)
+        return if (app.previews) Offer(v, at(app) + "/FITA-next.apk", "$HOME/releases/tag/next", sum) else Offer("v$v", "$HOME/releases/download/v$v/FITA.apk", "$HOME/releases/tag/v$v", sum)
+    }
+
     /** FITA as an app of the store: Android's question and all the checks are the same. */
     fun self(context: Context): StoreApp {
         // A preview follows the previews, a release the releases.
         val preview = context.packageName.endsWith(".next")
-        return StoreApp(context.packageName, "FITA", "Dmussi", "https://github.com/Dmussi/FITA", "GitHub", emptyList(), "",
+        return StoreApp(context.packageName, "FITA", "Dmussi", HOME, "GitHub", emptyList(), "",
             apkFilter = if (preview) "^FITA-next\\.apk$" else "^FITA\\.apk$", previews = preview, titleIsVersion = preview, versionPattern = if (preview) """[0-9][0-9.]*-preview\.[0-9]+""" else "")
     }
 
     /** Asks once a day unless [now]. [found] hears the newer version, or null. */
-    fun look(context: Context, now: Boolean, found: (String?) -> Unit) = Store.look(context, self(context), now, found)
+    fun look(context: Context, now: Boolean, failed: (String) -> Unit = {}, found: (String?) -> Unit) = Store.look(context, self(context), now, failed, found)
 }

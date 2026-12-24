@@ -444,7 +444,7 @@ class MainActivity : Activity() {
         if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings() }
         menu.row("Check for a New FITA", packageManager.getPackageInfo(packageName, 0).versionName?.substringAfter("-")) {
             toast("Looking…")
-            Updater.look(this, true) { v -> if (v != null) update(v) else toast("There is no newer FITA to get.") }
+            Updater.look(this, true, { why -> toast("FITA couldn't look for a new version. $why") }) { v -> if (v != null) update(v) else toast("You have the newest FITA.") }
         }
         menu.row("Set Up FITA Again") { setUp(0) }
         menu.row("Credits") { credits() }
