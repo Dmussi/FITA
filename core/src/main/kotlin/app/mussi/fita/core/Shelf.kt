@@ -273,7 +273,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         // Emptied, a case goes back over the shelf; a carton drops away.
         val away = if (book || side) gone * (if (real) .5f else 2.4f) else 0f
         // Its back has small print: nearer to read it.
-        val z = near * come - away + min(.95f, max(0f, 6.3f - (box.width * k * .56f) / (HALF * aspect) - near)) * round
+        val z = near * come - away + min(.95f, max(0f, 6.3f - max(box.width * k * .56f / aspect, box.height * k * .62f) / HALF - near)) * round
         val turn = sin(clock * .9f) * 2.2f * (1 - come) - (if (book) 0f else (if (side) 9f else 16f) * come * (1 - gone)) + 180f * round
         val tip = (if (book) 0f else if (side) 4f * come else 8f * come) * (1 - 2 * round)
         val light = mix(1f, .30f, gone)
