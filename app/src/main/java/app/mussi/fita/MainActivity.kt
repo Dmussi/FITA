@@ -483,6 +483,7 @@ class MainActivity : Activity() {
         if (game != null && Scraper.ready(this) && Scraper.player(this) != null) menu.row("Get Artwork") { artwork(game) }
         if (game != null && manualHere(game)) menu.row("Manual", if (game.art["manuals"] != null) "Kept" else null) { manual(game) }
         if (game != null) menu.row("Collections") { collections() }
+        if (Emulators.retroArch(this) != null) menu.row("Fill the Black Bars", if (bars.on) "On" else "Off") { bars() }
         if (library.isNotEmpty()) menu.row("Search", "Y") { search() }.row("Play Time") { PlayWindow(this, library, plays).show() }
         menu.row("Visit Cappy", "R3") { cappy() }
         if (RommHome.on(this)) menu.row("RomM Games", RommHome.busy.let { if (it == 0) null else "$it on the way" }) { rommGames() }
@@ -499,7 +500,6 @@ class MainActivity : Activity() {
         menu.row("Games and Artwork") { files() }
         menu.row("Accounts and Saves") { accounts() }
         menu.row("Look and Sound", Look.room(this).name) { looks() }
-        if (Emulators.retroArch(this) != null) menu.row("Fill the Black Bars", if (bars.on) "On" else "Off") { bars() }
         if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings() }
         menu.row("Check for a New FITA", packageManager.getPackageInfo(packageName, 0).versionName?.substringAfter("-")) {
             toast("Looking…")
@@ -579,7 +579,7 @@ class MainActivity : Activity() {
     private fun bars(at: Int = 0) {
         if (bars.blind()) {
             GlassMenu(this, "Fill the Black Bars", "The RetroArch from Google Play can't see files FITA makes. The one in Get Apps can. Before you change: removing RetroArch can delete its saves, so copy them first.", R.drawable.capy_thinking)
-                .row("Get Apps") { AppsWindow(this, AppsWindow.EMULATORS).show() }.row("Back") { settings() }.open()
+                .row("Get Apps") { AppsWindow(this, AppsWindow.EMULATORS).show() }.row("Back") { menu() }.open()
             return
         }
         val menu = GlassMenu(this, "Fill the Black Bars", if (!bars.on) "Games that don't fill the screen get their own edges mirrored in the black bars. It works in RetroArch, for handhelds and older consoles. Your RetroArch settings are kept and come back when you turn it off."
@@ -591,7 +591,7 @@ class MainActivity : Activity() {
             menu.row("Dark Line", bars.line.label) { bars.line = next(app.mussi.fita.core.Mirror.Line.entries, bars.line); fill(true, 2) }
             menu.row("Screen Looks", "Dots, LCD, CRT") { screens() }
         }
-        menu.row("Back") { settings() }
+        menu.row("Back") { menu() }
         menu.open(at)
     }
     /** What each system's games are seen on: a look of FITA's own shader, on the game and not on its reflection. */
