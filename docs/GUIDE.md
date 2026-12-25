@@ -194,7 +194,7 @@ Press **L3**: brightness, volume, Wi-Fi, Bluetooth, quiet mode, battery and your
 
 - **Room:** morning, day, sunset, night, a rainy evening, or **Follow the Clock**.
 - **Shelf:** walnut, oak, cherry, ebony or white.
-- **Color** of the menus, **Sounds** on or off, and **your own picture** behind the shelf.
+- **Color** of the menus, **Sounds** on or off, **Cappy's Voice** (on, only in her room, or off), and **your own picture** behind the shelf.
 
 | | |
 |---|---|
@@ -209,6 +209,8 @@ Cappy the capybara lives on your shelf. Tap her for a cuddle. Hold her for a mom
 - **Play** ball, football or a video game with her, or **Catch Treats** with the D-pad or a finger.
 - **Bathe her, let her sleep, cuddle her.**
 - Playing your games earns coins: one for every five minutes. Caring for her raises her level and unlocks new things to do.
+
+She talks too, in a language of her own: a hello each day, a giggle when you tap her, and plenty in her room. She's quiet while a game runs.
 
 She never gets sick or sad, and she never costs real money. After a long time away she's just a little hungry, and happy to see you.
 

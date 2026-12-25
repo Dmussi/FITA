@@ -320,6 +320,7 @@ class MainActivity : Activity() {
         } }
         second.start()
         Store.front = this
+        hello()
         Updater.look(this, false) { v -> if (v != null && Store.front === this && busy.visibility != View.VISIBLE) update(v) }
     }
 
@@ -790,6 +791,14 @@ class MainActivity : Activity() {
                 toast(r.fold({ "${game.title} has its artwork now." }, { (it as? Scraper.Sorry)?.message ?: "ScreenScraper can't be reached. Is there internet?" }))
             }
         }
+    }
+
+    /** Once a day, when FITA first comes up and nothing else is going on. */
+    private fun hello() {
+        val today = java.time.LocalDate.now().toEpochDay()
+        if (prefs.getLong("hello", 0) == today || !prefs.getBoolean("capy", true) || setup != null || prefs.getInt("setup", if (roms() == null) 0 else -1) >= 0) return
+        prefs.edit().putLong("hello", today).apply()
+        foot.postDelayed({ if (!isDestroyed && busy.visibility != View.VISIBLE && Store.front === this) { shelf.hello(); Voice.say(Voice.Line.HELLO) } }, 1200)
     }
 
     /** Her own room. Not while a game is on its way in. */
