@@ -240,13 +240,13 @@ A Game Boy Advance game doesn't fill a wide screen. FITA can fill the rest with 
 
 Only the game gets the look. The reflection stays clean. **Strength** goes from Soft to Strong. Start the game from FITA, so that each system gets its own look.
 
-Want more? At the end of the list, **RetroArch Shaders** has the shaders RetroArch itself comes with, sorted by kind. FITA takes the one you choose from RetroArch, or downloads it if your RetroArch doesn't have it, and puts it before its own, so it's drawn on the game and not on the reflection. They need RetroArch's **vulkan** or **glcore** video driver, and some are too heavy for a small handheld. Shaders that draw a border of their own aren't in the list.
+Want more? At the end of the list, **RetroArch Shaders** has the shaders RetroArch itself comes with, sorted by kind. FITA takes the one you choose from RetroArch, or downloads it if your RetroArch doesn't have it, and puts it before its own, so it's drawn on the game and not on the reflection. FITA starts those games with RetroArch's **vulkan** video driver. If a game stays black, change **Video Driver** in the same menu. Some shaders are too heavy for a small handheld. Shaders that draw a border of their own aren't in the list.
 
 You can combine them. Once a system has a shader, **RetroArch Shaders** shows its list: **Add a Shader on Top**, or open one to move it, change it or take it out. The first is drawn first, so put colors before dots or lines, like *gba color* and then *lcd grid v2*. **FITA's Look on Top** adds one of the simple looks after them. Not every pair works together: if the game fills the whole screen and the reflection is gone, take one out.
 
 A shader you saved for one game or folder in RetroArch still comes first.
 
-If you don't see it, set **Settings > Drivers > Video** in RetroArch to **vulkan** and restart it. The RetroArch from Google Play can't see the files FITA makes. The one in Get Apps can.
+The RetroArch from Google Play can't see the files FITA makes. The one in Get Apps can.
 
 Turn it off and RetroArch is as it was: FITA kept a copy of the settings it changed.
 

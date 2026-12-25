@@ -675,11 +675,13 @@ wide screen and wraps early.
     @Test fun theMirrorLeavesEverythingElseAsItWas() {
         val old = "video_smooth = \"true\"\naspect_ratio_index = \"22\"\ninput_overlay = \"x = y\"\n"
         val on = Mirror.with(old)
-        assertEquals("video_smooth = \"true\"\naspect_ratio_index = \"24\"\ninput_overlay = \"x = y\"\nvideo_scale_integer = \"false\"\n", on)
+        assertEquals("video_smooth = \"true\"\naspect_ratio_index = \"24\"\ninput_overlay = \"x = y\"\nvideo_scale_integer = \"false\"\nvideo_shader_enable = \"true\"\nauto_shaders_enable = \"true\"\n", on)
         assertEquals(on, Mirror.with(on)); assertEquals(old, Mirror.without(on, old))
         // The player's own later change stays.
         assertEquals("video_smooth = \"false\"\naspect_ratio_index = \"3\"\n", Mirror.without("video_smooth = \"false\"\naspect_ratio_index = \"3\"\nvideo_scale_integer = \"false\"\n", old))
         assertEquals(null, Mirror.without(Mirror.with(null), null))
+        val gl = "video_driver = \"gl\"\n"; val vulkan = Mirror.with(gl, Mirror.Driver.VULKAN)
+        assertTrue("video_driver = \"vulkan\"" in vulkan && "\"gl\"" !in vulkan); assertEquals(gl, Mirror.without(vulkan, gl)); assertEquals(null, Mirror.without(Mirror.with(null, Mirror.Driver.GLCORE), null))
         for (c in Mirror.cores.keys) for (k in Mirror.kinds) assertTrue(Mirror.ours(Mirror.preset(c, k, Mirror.Light.MEDIUM, Mirror.Line.THIN, Mirror.Look.DOTS, Mirror.Strength.SOFT)))
         // Every core of the mirror is one a system here can start, and the other way around.
         assertEquals(Mirror.cores.keys, Mirror.systems.flatMap(Mirror::foldersOf).toSet())

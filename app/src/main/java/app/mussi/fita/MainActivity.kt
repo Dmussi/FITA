@@ -583,7 +583,7 @@ class MainActivity : Activity() {
             return
         }
         val menu = GlassMenu(this, "Fill the Black Bars", if (!bars.on) "Games that don't fill the screen get their own edges mirrored in the black bars. It works in RetroArch, for handhelds and older consoles. Your RetroArch settings are kept and come back when you turn it off."
-            else "Changes show the next time you start a game. Not there? In RetroArch, set Settings > Drivers > Video to vulkan.")
+            else "Changes show the next time you start a game.")
         menu.row("Fill the Black Bars", if (bars.on) "On" else "Off") { if (bars.on) fill(false) else if (bars.ready) fill(true) else retroFolder() }
         if (bars.on) {
             fun <T> next(all: List<T>, now: T) = all[(all.indexOf(now) + 1) % all.size]
@@ -642,12 +642,13 @@ class MainActivity : Activity() {
         if (all.size < 6) menu.row("Add a Shader on Top") { kinds(name, ids, at, all, all.size) }
         val looks = app.mussi.fita.core.Mirror.Look.entries; val here = all.size + if (all.size < 6) 1 else 0
         menu.row("FITA's Look on Top", top.label) { wear(ids, bars.look(all, looks[(top.ordinal + 1) % looks.size])) { stack(name, ids, at, here) } }
+        menu.row("Video Driver", bars.driver.label) { val d = app.mussi.fita.core.Mirror.Driver.entries; bars.driver = d[(bars.driver.ordinal + 1) % d.size]; wear(ids, now) { stack(name, ids, at, here + 1) } }
         menu.row("Back") { screens(at) }
         menu.open(lit)
     }
     /** Every shader RetroArch has that goes with the reflection. The chosen one becomes number [to] of those that are [there]. */
     private fun kinds(name: String, ids: List<String>, at: Int, there: List<String>, to: Int) {
-        val menu = GlassMenu(this, "RetroArch Shaders", "For $name. FITA takes the one you choose from RetroArch and puts it on the game only. One your RetroArch doesn't have is downloaded. Some are heavy: if a game gets slow, choose another. They need the vulkan or glcore driver.")
+        val menu = GlassMenu(this, "RetroArch Shaders", "For $name. FITA takes the one you choose from RetroArch and puts it on the game only. One your RetroArch doesn't have is downloaded. Some are heavy: if a game gets slow, choose another. FITA starts these games with the Vulkan driver, and you can change that on the next page.")
         val top = ids.map(bars::look).distinct().singleOrNull()?.takeIf { there.isNotEmpty() }?.let(bars::top) ?: app.mussi.fita.core.Mirror.Look.NONE
         fun choose(path: String) { val next = there.toMutableList(); if (to < next.size) next[to] = path else next.add(path); wear(ids, bars.look(next, top)) { stack(name, ids, at, to) } }
         val now = there.getOrNull(to)

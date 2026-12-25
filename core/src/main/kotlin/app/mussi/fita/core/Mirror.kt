@@ -59,22 +59,26 @@ object Mirror {
     /** One of ours, also after the player changed and saved it in RetroArch. */
     fun ours(preset: String) = "fita-mirror" in preset
 
-    /** The shader fits the game itself, so RetroArch gives it the whole screen. */
-    private val needs = linkedMapOf("aspect_ratio_index" to "24", "video_scale_integer" to "false")
+    /** The shader fits the game itself, so RetroArch gives it the whole screen. A new RetroArch has its shaders switched off. */
+    private val needs = linkedMapOf("aspect_ratio_index" to "24", "video_scale_integer" to "false", "video_shader_enable" to "true", "auto_shaders_enable" to "true")
+    /** What draws the picture. RetroArch's own shaders don't work with "gl", which a new RetroArch starts with. */
+    enum class Driver(val label: String, val value: String?) { VULKAN("Vulkan", "vulkan"), GLCORE("GL Core", "glcore"), OWN("RetroArch's Choice", null) }
+    private const val DRIVER = "video_driver"
+    private fun ours(key: String, value: String) = needs[key] == value || (key == DRIVER && Driver.entries.any { it.value == value })
     private fun key(line: String) = line.substringBefore('=', "").trim()
     private fun value(line: String) = line.substringAfter('=').trim().trim('"')
 
     /** A core's own settings, [old] or none, with ours in them. */
-    fun with(old: String?): String {
-        val left = LinkedHashMap(needs)
+    fun with(old: String?, driver: Driver = Driver.OWN): String {
+        val needs = LinkedHashMap(needs).apply { driver.value?.let { put(DRIVER, it) } }; val left = LinkedHashMap(needs)
         val lines = old.orEmpty().lines().dropLastWhile { it.isBlank() }.mapNotNull { l -> val k = key(l); if (k !in needs) l else left.remove(k)?.let { "$k = \"$it\"" } }
         return (lines + left.map { (k, v) -> "$k = \"$v\"" }).joinToString("\n", postfix = "\n")
     }
     /** The settings as they are [now] without ours: the [old] values are back, and what the player
      *  changed since stays. Null when nothing is left to keep. */
     fun without(now: String, old: String?): String? {
-        val before = old.orEmpty().lines().filter { key(it) in needs }.associateBy(::key)
-        val lines = now.lines().dropLastWhile { it.isBlank() }.mapNotNull { l -> val k = key(l); if (k in needs && value(l) == needs[k]) before[k] else l }
+        val before = old.orEmpty().lines().filter { key(it) in needs || key(it) == DRIVER }.associateBy(::key)
+        val lines = now.lines().dropLastWhile { it.isBlank() }.mapNotNull { l -> val k = key(l); if (ours(k, value(l))) before[k] else l }
         return if (lines.all { it.isBlank() }) null else lines.joinToString("\n", postfix = "\n")
     }
 }

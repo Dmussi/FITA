@@ -36,6 +36,8 @@ class Bars(context: Context) {
     fun label(look: String): String = simple(look)?.label ?: stack(look).let { s -> val more = s.size - 1 + if (top(look) == Mirror.Look.NONE) 0 else 1; Slang.name(s.first()) + if (more > 0) " + $more" else "" }
     /** RetroArch's shaders that were tried with FITA's. */
     val shaders: List<String> by lazy { this.context.assets.open("shaders.txt").use { it.reader().readLines() }.filter { it.isNotEmpty() } }
+    /** The video driver for systems with RetroArch's own shaders. FITA's looks work with any. */
+    var driver: Mirror.Driver get() = prefs.getInt("driver", -1).let { Mirror.Driver.entries.getOrNull(it) } ?: if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL)) Mirror.Driver.VULKAN else Mirror.Driver.GLCORE; set(v) = prefs.edit().putInt("driver", v.ordinal).apply()
     val recent: List<String> get() = prefs.getString("recent", "").orEmpty().split('\n').filter { it in shaders }
     private val tree: Uri? get() = prefs.getString("tree", null)?.let(Uri::parse)
     val ready get() = tree != null
@@ -97,7 +99,9 @@ class Bars(context: Context) {
     fun renew() {
         if (!on || prefs.getInt("made", 0) == version()) return
         val config = prefs.getString("config", null) ?: return
-        shader(config, list(config))
+        val top = list(config); shader(config, top)
+        // The settings the shader needs can be more than before.
+        for (core in Mirror.cores.keys) top[core]?.let { d -> tune(core, prefs.getString("worn.$core", null) ?: Mirror.mainOf(core).id, d.id, list(d.id)) }
         // Looks from before FITA noted who wears what.
         if (prefs.all.keys.any { it.startsWith("look.") } && Mirror.cores.keys.none { prefs.contains("mark.$it") }) turnOn()
     }
@@ -176,7 +180,7 @@ class Bars(context: Context) {
     private val room: Pair<Int, Int> get() { val p = android.graphics.Point()
         @Suppress("DEPRECATION") (context.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealSize(p); return p.x to p.y }
     /** Changes when a core's preset has to be written again. */
-    private fun mark(system: String) = look(system).let { l -> "$light $line $l " + (if (top(l) != Mirror.Look.NONE) "$strength " else "") + if (simple(l) != null) "" else "$room ${Slang.VERSION}" }
+    private fun mark(system: String) = look(system).let { l -> "$light $line $l " + (if (top(l) != Mirror.Look.NONE) "$strength " else "") + if (simple(l) != null) "" else "$room ${Slang.VERSION} $driver" }
     private fun preset(core: String, kind: String, system: String): String {
         val l = look(system)
         // The gl driver can't use these: there only the look is left.
@@ -184,10 +188,16 @@ class Bars(context: Context) {
         val (w, h) = room
         return Mirror.preset(core, light, line, top(l), strength, stack(l).map { p -> val cache = home(p); Triple(p, Slang.flat(p, { File(cache, it).readText() }), if (cache == web) "web" else cache.name) }, Slang.size(w, h, Mirror.shape(system)))
     }
+    /** The core's own settings, from what they were without FITA. */
+    private fun tune(core: String, system: String, dir: String, there: Map<String, Doc>) {
+        val old = book().optJSONObject(core)?.let { if (it.isNull("cfg")) null else it.getString("cfg") }
+        write(dir, "$core.cfg", Mirror.with(there["$core.cfg"]?.let(::read)?.let { Mirror.without(it, old) }, if (simple(look(system)) != null) Mirror.Driver.OWN else driver), there)
+    }
     private fun wear(core: String, system: String, dir: String, there: Map<String, Doc>) {
         val l = look(system); for (p in stack(l)) { fetch(p); place(p) }
         val mark = mark(system); val texts = Mirror.kinds.associateWith { preset(core, it, system) }
         for ((k, t) in texts) write(dir, "$core.$k", t, there)
+        tune(core, system, dir, there)
         prefs.edit().putString("worn.$core", system).putString("mark.$core", mark).apply { for ((k, t) in texts) putString("text.$core.$k", t) }.apply()
     }
     /** Not on the main thread. RetroArch's shaders were chosen: get them, and see that they go together, before anything changes. */
@@ -243,7 +253,6 @@ class Bars(context: Context) {
                 book.put(core, o); keep(book)
             }
             wear(core, prefs.getString("worn.$core", null) ?: Mirror.mainOf(core).id, dir, there)
-            write(dir, "$core.cfg", Mirror.with(cfg), there)
         }
     }
 
