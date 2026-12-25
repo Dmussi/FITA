@@ -22,7 +22,7 @@ In Brazil, a game cartridge is a *fita*.
 - **A real 3D shelf** for 23 systems, from the Game Boy to the Switch, with your own covers, spines and cartridge labels, or those FITA gets from ScreenScraper with your account there.
 - **The box in your hands.** Open it, turn it round to read its back, and read the real manual over the whole screen.
 - **Games go into real consoles, all 23 of them.** The NES, Super Nintendo, Nintendo 64, GameCube, Wii, Master System, Mega Drive, Dreamcast, PlayStation, PlayStation 2, PC Engine and Atari 2600 take the game and switch on, and the old TV shows its title screen. The Game Boy, Game Boy Color, Game Boy Advance, DS, 3DS, Switch, PSP, Game Gear, Lynx, Neo Geo Pocket and WonderSwan light up their own screens.
-- **No more black bars.** One switch, and RetroArch fills the empty sides of the screen with the game's own edges, mirrored behind a thin dark line. Add dots, an LCD or a CRT to the game, per system.
+- **No more black bars.** One switch, and RetroArch fills the empty sides of the screen with the game's own edges, mirrored behind a thin dark line. Add dots, an LCD, a CRT or any of hundreds of RetroArch's shaders to the game, per system.
 - **Your emulators.** RetroArch and more than 25 others. Choose one per system.
 - **Two screens.** On a dual-screen handheld the lower one shows screenshots, the game's story, achievements, and a guide that stays open while you play.
 - **Guides that work offline.** Find a walkthrough once, keep it, and pick up where you left off.
@@ -77,6 +77,7 @@ Everything else is in [**the guide**](docs/GUIDE.md).
 FITA and Cappy are made by **Diego Mussi**, with ChatGPT and Claude.
 
 - The Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, Lynx, Neo Geo Pocket and WonderSwan cartridge art is from [slot. for Android](https://github.com/Baggio94/slot-for-android) by Baggio94, a port of [slot.](https://slot-cfw.fyi/) by Brandon Kowalski, with artwork by [Markus](https://github.com/MarkusMaribu), under the [GPL-3.0](art/carts/slot/LICENSE).
+- The shaders under RetroArch Shaders are from libretro's [slang-shaders](https://github.com/libretro/slang-shaders). Each belongs to its author, under its own license.
 - Covers and game details come from [libretro](https://github.com/libretro-thumbnails/libretro-thumbnails) and [ScreenScraper](https://www.screenscraper.fr).
 
 Console and game names, designs and covers belong to their makers. FITA isn't connected with them.

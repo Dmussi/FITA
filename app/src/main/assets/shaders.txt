@@ -125,7 +125,6 @@ crt/gizmo-slotmask-crt.slangp
 crt/gtu-v050.slangp
 crt/lottesRVM.slangp
 crt/mame_hlsl.slangp
-crt/metacrt.slangp
 crt/monoCRT.slangp
 crt/newpixie-crt.slangp
 crt/newpixie-mini.slangp
@@ -285,16 +284,11 @@ downsample/mixed-res/hooks/mixed-res-4x-prepend.slangp
 edge-smoothing/artcnn/artcnn-c4f16-2x-luma.slangp
 edge-smoothing/artcnn/artcnn-c4f16-dn-2x-luma.slangp
 edge-smoothing/artcnn/artcnn-c4f16-ds-2x-luma.slangp
-edge-smoothing/artcnn/artcnn-c4f32-2x-luma.slangp
-edge-smoothing/artcnn/artcnn-c4f32-dn-2x-luma.slangp
-edge-smoothing/artcnn/artcnn-c4f32-ds-2x-luma.slangp
 edge-smoothing/cleanEdge/cleanEdge-scale.slangp
 edge-smoothing/cunny/CuNNy-3x12-nvl-2x-rgb.slangp
 edge-smoothing/cunny/CuNNy-4x12-nvl-2x-rgb.slangp
 edge-smoothing/cunny/CuNNy-4x16-nvl-2x-rgb.slangp
 edge-smoothing/cunny/CuNNy-4x24-nvl-2x-rgb.slangp
-edge-smoothing/cunny/CuNNy-4x32-nvl-2x-rgb.slangp
-edge-smoothing/cunny/CuNNy-8x32-nvl-2x-rgb.slangp
 edge-smoothing/cunny/CuNNy-fast-nvl-2x-luma.slangp
 edge-smoothing/cunny/CuNNy-faster-nvl-2x-luma.slangp
 edge-smoothing/cunny/CuNNy-veryfast-nvl-2x-luma.slangp
@@ -323,13 +317,7 @@ edge-smoothing/nedi/nedi-hybrid-sharper.slangp
 edge-smoothing/nedi/nedi-hybrid.slangp
 edge-smoothing/nedi/nedi-sharper.slangp
 edge-smoothing/nedi/nedi.slangp
-edge-smoothing/nedi/presets/bilateral-variant.slangp
 edge-smoothing/nedi/presets/bilateral-variant2.slangp
-edge-smoothing/nedi/presets/bilateral-variant3.slangp
-edge-smoothing/nedi/presets/bilateral-variant4.slangp
-edge-smoothing/nedi/presets/bilateral-variant5.slangp
-edge-smoothing/nedi/presets/bilateral-variant6.slangp
-edge-smoothing/nedi/presets/bilateral-variant7.slangp
 edge-smoothing/nis/nis.slangp
 edge-smoothing/nnedi3/nnedi3-nns16-2x-luma.slangp
 edge-smoothing/nnedi3/nnedi3-nns16-2x-rgb.slangp
@@ -523,11 +511,9 @@ misc/color-mangler.slangp
 misc/colorimetry.slangp
 misc/convergence.slangp
 misc/deband.slangp
-misc/edge-detect.slangp
 misc/ega.slangp
 misc/geom-append.slangp
 misc/geom.slangp
-misc/glass.slangp
 misc/grade-no-LUT.slangp
 misc/grade.slangp
 misc/half_res.slangp
@@ -558,11 +544,6 @@ motionblur/motionblur-color.slangp
 motionblur/motionblur-simple.slangp
 motionblur/response-time.slangp
 nearest.slangp
-nes_raw_palette/cgwg-famicom-geom.slangp
-nes_raw_palette/gtu-famicom.slangp
-nes_raw_palette/ntsc-nes.slangp
-nes_raw_palette/pal-r57shell-raw.slangp
-nes_raw_palette/patchy-mesen-raw-palette.slangp
 ntsc/artifact-colors.slangp
 ntsc/blargg.slangp
 ntsc/decoupled-guest-advanced-ntsc 0-Svideo.slangp
@@ -748,7 +729,6 @@ presets/fsr/fsr-aa-lv2-bspline-4taps-ntsc-colors.slangp
 presets/fsr/fsr-aa-lv2-bspline-4taps.slangp
 presets/fsr/fsr-aa-lv2-deblur.slangp
 presets/fsr/fsr-aa-lv2-glass.slangp
-presets/fsr/fsr-aa-lv2-kawase5blur-ntsc-colors-glass.slangp
 presets/fsr/fsr-aa-lv2-kawase5blur-ntsc-colors.slangp
 presets/fsr/fsr-aa-lv2-median3x3-glass.slangp
 presets/fsr/fsr-aa-lv2-median3x3-ntsc-colors-glass.slangp

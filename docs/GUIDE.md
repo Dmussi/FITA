@@ -240,6 +240,8 @@ A Game Boy Advance game doesn't fill a wide screen. FITA can fill the rest with 
 
 Only the game gets the look. The reflection stays clean. **Strength** goes from Soft to Strong. Start the game from FITA, so that each system gets its own look.
 
+Want more? At the end of the list, **RetroArch Shaders** has the shaders RetroArch itself comes with, sorted by kind. FITA downloads the one you choose and puts it before its own, so it's drawn on the game and not on the reflection. They need RetroArch's **vulkan** or **glcore** video driver, and some are too heavy for a small handheld. Shaders that draw a border of their own aren't in the list.
+
 A shader you saved for one game or folder in RetroArch still comes first.
 
 If you don't see it, set **Settings > Drivers > Video** in RetroArch to **vulkan** and restart it. The RetroArch from Google Play can't see the files FITA makes. The one in Get Apps can.
