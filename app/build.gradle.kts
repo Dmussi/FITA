@@ -10,8 +10,8 @@ android {
         applicationId = "app.mussi.fita.launcher"
         minSdk = 28
         targetSdk = 35
-        versionCode = 112
-        versionName = "1.1.2"
+        versionCode = 120
+        versionName = "1.2.0"
         resValue("string", "app_name", "FITA")
         // FITA's name at Google, for saves in Google Drive. An app on a device
         // can't hide it, and Google doesn't count on that. Without it the
