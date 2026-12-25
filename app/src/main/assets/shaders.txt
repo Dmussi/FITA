@@ -729,16 +729,13 @@ presets/fsr/fsr-aa-lv2-bspline-4taps-ntsc-colors.slangp
 presets/fsr/fsr-aa-lv2-bspline-4taps.slangp
 presets/fsr/fsr-aa-lv2-deblur.slangp
 presets/fsr/fsr-aa-lv2-glass.slangp
-presets/fsr/fsr-aa-lv2-kawase5blur-ntsc-colors.slangp
 presets/fsr/fsr-aa-lv2-median3x3-glass.slangp
 presets/fsr/fsr-aa-lv2-median3x3-ntsc-colors-glass.slangp
 presets/fsr/fsr-aa-lv2-median3x3-ntsc-colors.slangp
 presets/fsr/fsr-aa-lv2-median3x3.slangp
 presets/fsr/fsr-aa-lv2-naturalvision-glass.slangp
-presets/fsr/fsr-aa-lv2-naturalvision-vhs.slangp
 presets/fsr/fsr-aa-lv2-naturalvision.slangp
 presets/fsr/fsr-aa-lv2-sabr-hybrid-deposterize.slangp
-presets/fsr/fsr-aa-lv2-vhs.slangp
 presets/fsr/fsr-aa-lv2.slangp
 presets/fsr/fsr-crt-potato-bvm-vhs.slangp
 presets/fsr/fsr-crt-potato-bvm.slangp

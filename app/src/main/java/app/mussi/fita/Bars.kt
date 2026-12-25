@@ -191,7 +191,7 @@ class Bars(context: Context) {
     fun choose(systems: Collection<String>, path: String, say: (String) -> Unit) {
         fetch(path, say)
         prefs.edit().putString("recent", (listOf(path) + recent.filter { it != path }).take(6).joinToString("\n")).apply()
-        look(systems, path); say("Putting it in RetroArch…"); restyle(systems)
+        say("Putting it in RetroArch…"); place(path); look(systems, path); restyle(systems)
     }
     /** Not on the main thread. After the look of [systems] changed. */
     fun restyle(systems: Collection<String>) {
