@@ -112,6 +112,7 @@ class MainActivity : Activity() {
         shelf.onSystem = { i -> if (place == null && i >= 0) { if (i != front) Sounds.play(Sounds.Of.TICK); front = i; label() } }
         shelf.onEnter = { press() }
         shelf.onPlay = ::play
+        shelf.mayPress = { !barred(games.getOrNull(index)) }
         shelf.onCappy = ::cappy
         shelf.capy(prefs.getBoolean("capy", true))
         RommHome.arrived = ::arrived
@@ -180,9 +181,48 @@ class MainActivity : Activity() {
         val out = place != null
         arrange(place?.id ?: prefs.getString("system", null))
         if (out && place != null) enter(place!!) else lobby()
+        reach()
         welcome(if (list.isNotEmpty()) null else if (roms() == null) "Welcome to FITA" to "Press A to choose your ROMs folder."
             else "No games found" to "Press A to choose another folder. FITA looks for system folders inside it, like gba, snes and psx.")
         label()
+    }
+
+    // ---- Games whose card is out ----------------------------------------
+
+    /** The games in folders that can't be reached now, by [Game.id]. */
+    private var away: Set<String> = emptySet()
+    private var reaches = 0
+
+    /** Looks which ROM folders are there. Not on [worker]: a scan can keep that one busy for long. */
+    private fun reach() {
+        val mine = ++reaches; val folders = romFolders(); val all = library
+        kotlin.concurrent.thread(isDaemon = true, name = "fita-reach") {
+            val now = Library.away(this, folders, all)
+            runOnUiThread { if (!isDestroyed && mine == reaches && now != away) { away = now; shelf.away(now); label() } }
+        }
+    }
+
+    /** A card came or went. Its folders can take a moment to follow. */
+    private val cards = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) { reach(); foot.removeCallbacks(again); foot.postDelayed(again, 2000) }
+    }
+    private val again = Runnable { reach() }
+
+    override fun onStart() {
+        super.onStart()
+        val news = android.content.IntentFilter().apply {
+            for (a in listOf(Intent.ACTION_MEDIA_MOUNTED, Intent.ACTION_MEDIA_UNMOUNTED, Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_REMOVED, Intent.ACTION_MEDIA_BAD_REMOVAL)) addAction(a)
+            addDataScheme("file")
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(cards, news, RECEIVER_NOT_EXPORTED) else registerReceiver(cards, news)
+    }
+
+    /** True when [game] can't be opened now. The player hears why. */
+    private fun barred(game: Game?): Boolean {
+        if (game == null || game.id !in away) return false
+        toast("This game's card or folder isn't available right now, so it can't be played.")
+        reach()
+        return true
     }
 
     /** The first shelf, made anew: what was played or kept has changed. [at] stays in front. */
@@ -235,6 +275,7 @@ class MainActivity : Activity() {
     private fun label() {
         val g = games.getOrNull(index)
         val here = places.getOrNull(front)
+        val gone = g != null && g.id in away
         if (place == null) {
             systemText.text = "FITA"
             countText.text = if (library.isEmpty()) "" else "${library.size} games"
@@ -244,7 +285,7 @@ class MainActivity : Activity() {
             systemText.text = place!!.name
             countText.text = "${index + 1} of ${games.size}"
             titleText.text = g?.let { (if (collections.has(Collections.FAVORITES, it)) "♥  " else "") + it.title }.orEmpty()
-            hints.text = if (stage == Shelf.Stage.BROWSING || stage == Shelf.Stage.CLOSING) "A  Open     B  Back     X  Favorite     Y  Search     L1 R1  System     L2 R2  Letter"
+            hints.text = if (stage == Shelf.Stage.BROWSING || stage == Shelf.Stage.CLOSING) (if (gone) "Card or folder not available" else "A  Open") + "     B  Back     X  Favorite     Y  Search     L1 R1  System     L2 R2  Letter"
                 else "A  Play     B  Put back     R1  Turn Round" + if (g != null && manualHere(g)) "     Y  Manual" else ""
         }
         // With a box open its cover says the title, and words over it don't read.
@@ -253,7 +294,7 @@ class MainActivity : Activity() {
         titleText.visibility = if (open) View.GONE else View.VISIBLE
         hints.background = if (open) Glass.panel(this, 16) else null
         hints.setTextColor(if (open) Glass.INK else Glass.MUTED)
-        SecondView.showing = if (g != null) Showing.OneGame(g, plays.words(g)) else here?.let { Showing.Console(it) } ?: Showing.Nothing
+        SecondView.showing = if (g != null) Showing.OneGame(g, if (gone) "Card or folder not available" else plays.words(g)) else here?.let { Showing.Console(it) } ?: Showing.Nothing
         val away = stage == Shelf.Stage.INSERTING || stage == Shelf.Stage.INSIDE
         foot.animate().alpha(if (away) 0f else 1f).setDuration(180).start()
     }
@@ -262,6 +303,7 @@ class MainActivity : Activity() {
 
     private fun play(i: Int) {
         val game = games.getOrNull(i) ?: return shelf.returned()
+        if (barred(game)) return shelf.returned()
         remember()
         if (saves.folders.isEmpty()) return start(game)
         waiting = game; hurry = false
@@ -321,6 +363,7 @@ class MainActivity : Activity() {
         if (playing) { playing = false; shelf.returned() }
         if (plays.finish()) label()
         settle()
+        reach()
         shelf.look()
         played?.let { g -> played = null; if (saves.folders.isNotEmpty()) keeper.execute {
             fun say(s: String?) { if (s != null) runOnUiThread { if (!isDestroyed) toast(s) } }
@@ -339,6 +382,7 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
+        unregisterReceiver(cards); foot.removeCallbacks(again)
         second.stop()
         // Home was pressed: the second screen goes too. In a game it stays.
         if (!playing) second.close()

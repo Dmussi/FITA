@@ -65,6 +65,19 @@ object Library {
     fun lies(game: Game, roms: Uri) = game.rom.authority == roms.authority &&
         runCatching { DocumentsContract.getTreeDocumentId(game.rom) == DocumentsContract.getTreeDocumentId(roms) }.getOrDefault(false)
 
+    /** True when a ROM folder can be reached. Asks for the folder itself, not
+     *  for what is in it: quick on a big card too, but not for the main thread. */
+    fun here(context: Context, roms: Uri): Boolean = runCatching {
+        val folder = DocumentsContract.buildDocumentUriUsingTree(roms, DocumentsContract.getTreeDocumentId(roms))
+        context.contentResolver.query(folder, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { it.moveToFirst() } == true
+    }.getOrDefault(false)
+
+    /** The games in ROM folders that can't be reached now, by [Game.id]. */
+    fun away(context: Context, roms: List<Uri>, games: List<Game>): Set<String> {
+        val lost = roms.filter { !here(context, it) }
+        return if (lost.isEmpty()) emptySet() else games.filter { g -> lost.any { lies(g, it) } }.mapTo(HashSet()) { it.id }
+    }
+
     /** The same for copies of one game in two ROM folders. */
     private fun spot(game: Game): String = if (game.rom.authority != "com.android.externalstorage.documents") game.id
         else Folders.spot(game.system, DocumentsContract.getTreeDocumentId(game.rom), DocumentsContract.getDocumentId(game.rom))

@@ -37,12 +37,16 @@ uniform float uMirror;
 uniform float uEdge;
 uniform int uSurface;
 uniform bool uHasPicture;
+uniform bool uAway;
 uniform sampler2D uPicture;
 in vec3 vPlace;
 in vec3 vNormal;
 in float vShade;
 in vec2 vUv;
 out vec4 outColour;
+
+// A game that isn't here now: its colours gone, and its light.
+vec3 seen(vec3 c) { return uAway ? vec3(dot(c, vec3(0.299, 0.587, 0.114))) * 0.42 : c; }
 
 vec3 linear(vec3 c) { return c * c * (c * 0.305 + 0.695); }
 
@@ -96,7 +100,7 @@ void main() {
             a *= exp(-vPlace.y * 1.5);
         }
         if (t.a < 0.05) discard;
-        outColour = vec4(t.rgb * uLight, t.a) * a;
+        outColour = vec4(seen(t.rgb) * uLight, t.a) * a;
         return;
     }
     if (uSurface == 9) {
@@ -188,7 +192,7 @@ void main() {
         if (uEye.z + t * (vPlace.z - uEye.z) > uEdge) discard;
     }
     c = c / (1.0 + max(c - 0.75, 0.0) * 0.8);
-    outColour = vec4(pow(max(c, 0.0), vec3(1.0 / 2.2)) * alpha, alpha);
+    outColour = vec4(seen(pow(max(c, 0.0), vec3(1.0 / 2.2))) * alpha, alpha);
 }
 """
 

@@ -69,7 +69,11 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
     fun lobby() { inLobby = true; act { painter.leave() } }
     fun move(by: Int) = act { if (painter.lobbyUp) painter.lobby.move(by) else painter.shelf.move(by) }
     fun go(to: Int) = act { if (painter.lobbyUp) painter.lobby.go(to) else painter.shelf.go(to) }
-    fun press() = act { painter.shelf.press() }
+    fun press() { if (mayPress()) act { painter.shelf.press() } }
+    /** Main thread: false when the front game can't be opened now. */
+    var mayPress: () -> Boolean = { true }
+    /** The games that can't be played now, by [Game.id]: they stand there in grey. */
+    fun away(ids: Set<String>) = act { painter.away(ids) }
     /** Main thread's own note of which of the two is up. */
     private var inLobby = true
     /** Main thread: a box is open before you, so a swipe turns it round. */
@@ -130,7 +134,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
                     if (abs(off) < 1f) onEnter() else move(if (off > 0) 1 else -1)
                 } else {
                     val off = (e.x - width / 2f) / (height * .30f)
-                    if (abs(off) < 1f) press() else act { if (!painter.shelf.move(if (off > 0) (off + .4f).toInt().coerceAtLeast(1) else (off - .4f).toInt().coerceAtMost(-1))) painter.shelf.press() }
+                    if (abs(off) < 1f) press() else act { if (!painter.shelf.move(if (off > 0) (off + .4f).toInt().coerceAtLeast(1) else (off - .4f).toInt().coerceAtMost(-1))) post { press() } }
                 }
                 speed?.recycle(); speed = null
             }
@@ -222,6 +226,25 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         private var toldIndex = -1
         private var toldStage: Shelf.Stage? = null
 
+        private var away: Set<String> = emptySet()
+        /** Those of them on this shelf, and the consoles with no other games. */
+        private val greyGames = HashSet<Int>()
+        private val greyPlaces = HashSet<Int>()
+
+        fun away(ids: Set<String>) {
+            val back = away - ids
+            away = ids; grey()
+            // Their pictures may have been away too.
+            if (back.isNotEmpty()) for (i in games.indices) if (games[i].id in back) { asked -= i; bare -= i }
+        }
+
+        private fun grey() {
+            greyGames.clear(); greyPlaces.clear()
+            if (away.isEmpty()) return
+            games.forEachIndexed { i, g -> if (g.id in away) greyGames += i }
+            consoles.forEachIndexed { i, p -> if (p.games.isNotEmpty() && p.games.all { it.id in away }) greyPlaces += i }
+        }
+
         private fun box(i: Int): BoxModel {
             val g = games[i]
             val shape = shapes[i]?.let { (it * 40).roundToInt() / 40f }
@@ -233,7 +256,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             for (d in dressed.values) drop(d)
             dressed.clear(); asked.clear(); ready.clear(); opened.clear(); bare.clear(); shapes.clear()
             glowOf = -1; newGlow = blank; oldGlow = blank
-            games = list
+            games = list; grey()
             shelf.onCue = { c -> post { Sounds.play(when (c) { Shelf.Cue.SLOT -> Sounds.Of.SLOT; Shelf.Cue.POWER -> Sounds.Of.POWER; Shelf.Cue.SCREEN -> Sounds.Of.SCREEN; else -> Sounds.Of.DOOR }) } }
             shelf.onInserted = { i -> post { onPlay(i) } }
             shelf.show(list.size, index.coerceIn(0, maxOf(0, list.size - 1)))
@@ -253,7 +276,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             // Collections change their looks: those no longer seen go.
             val gone = (consoles.map { it.look } - list.map { it.look }.toSet()).mapNotNull { photos.remove(it) }.toIntArray()
             if (gone.isNotEmpty()) glDeleteTextures(gone.size, gone, 0)
-            consoles = list
+            consoles = list; grey()
             lobby.show(list.map { Consoles.shape(context, it) }, index.coerceIn(0, maxOf(0, list.size - 1)))
             toldSystem = -1
         }
@@ -512,16 +535,16 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         /** A console: its picture is loaded the first time it is seen. */
         private fun photo(d: Draw) {
             val place = consoles[d.game]
-            part(d, 1f, photos.getOrPut(place.look) { texture(Consoles.picture(context, place), true) })
+            part(d, 1f, photos.getOrPut(place.look) { texture(Consoles.picture(context, place), true) }, d.game in greyPlaces)
         }
 
-        private fun part(d: Draw, light: Float, wear: Int = 0) {
+        private fun part(d: Draw, light: Float, wear: Int = 0, grey: Boolean = d.game in greyGames) {
             val c = if (d.part.surface == Surface.WOOD) Look.wood else d.part.colour
             val picture = d.part.picture != Picture.NONE
             glUniformMatrix4fv(solid["uAt"], 1, false, d.at.m, 0)
             glUniform3f(solid["uColour"], (c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f)
             glUniform1f(solid["uAlpha"], d.alpha * veil); glUniform1f(solid["uLight"], d.light * light)
-            glUniform1i(solid["uSurface"], d.part.surface.id); glUniform1i(solid["uHasPicture"], if (picture) 1 else 0)
+            glUniform1i(solid["uSurface"], d.part.surface.id); glUniform1i(solid["uHasPicture"], if (picture) 1 else 0); glUniform1i(solid["uAway"], if (grey) 1 else 0)
             if (picture) glBindTexture(GL_TEXTURE_2D, if (wear != 0) wear else if (d.part.picture == Picture.SHELL) dressed[d.game]?.pictures?.get(Picture.SHELL) ?: cart(games[d.game].system) else dressed[d.game]?.pictures?.let { it[d.part.picture] ?: if (d.part.picture == Picture.PLAY_LOW) it[Picture.PLAY] else null } ?: blank)
             val b = buffers.getOrPut(d.part.mesh) { upload(d.part.mesh) }
             glBindVertexArray(b.vao)

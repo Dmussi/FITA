@@ -66,7 +66,7 @@ Games can also be one or two folders deeper, like `psx/Game Name/Game Name.cue`.
 
 ### More than one ROM folder
 
-Games on the device and on a card? **Settings > Games and Artwork > ROM Folders > Add Another Folder**, as many as you like. Their games stand on one shelf, and a game that lies at the same place in two folders is there once. While a card is out its games stay on the shelf, until you put it back or remove its folder.
+Games on the device and on a card? **Settings > Games and Artwork > ROM Folders > Add Another Folder**, as many as you like. Their games stand on one shelf, and a game that lies at the same place in two folders is there once. While a card is out its games stay on the shelf in grey and can't be opened. They get their colors back when the card does.
 
 ## Buttons
 
@@ -227,6 +227,7 @@ She never gets sick or sad, and she never costs real money. After a long time aw
 | An emulator opens without the game | Open it once by itself and finish its own setup, then try again. |
 | "Can't reach this folder" | RetroArch needs games on the device or its card, not in a cloud folder. |
 | Get Missing Covers finds nothing | Give your files full names, like `Game Title (USA).gba`. |
+| Games are grey | Their card or folder isn't there now. Put the card back, or remove the folder in **ROM Folders**. |
 | A RomM game doesn't download | Choose your ROM folder again when FITA asks, so it may write there. |
 | The second screen stays dark | **Settings > Second Screen** off and on again. |
 
