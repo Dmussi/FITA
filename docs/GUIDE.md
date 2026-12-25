@@ -64,6 +64,10 @@ One folder per system, by any of these names. Upper and lower case don't matter.
 
 Games can also be one or two folders deeper, like `psx/Game Name/Game Name.cue`.
 
+### More than one ROM folder
+
+Games on the device and on a card? **Settings > Games and Artwork > ROM Folders > Add Another Folder**, as many as you like. Their games stand on one shelf, and a game that lies at the same place in two folders is there once. While a card is out its games stay on the shelf, until you put it back or remove its folder.
+
 ## Buttons
 
 | Button | On the consoles | On the shelf | With a box open |
@@ -172,7 +176,7 @@ If two devices changed the same save, FITA asks which one to keep, and stores a 
 1. Type your server's address, like `192.168.1.20:8080` or `romm.example.com`.
 2. FITA shows a short code. Approve it in RomM on your phone or computer. You never type your password in FITA.
 
-Then **Menu > RomM Games** shows your library. Press **A** to download a game to your ROM folder and your shelf.
+Then **Menu > RomM Games** shows your library. Press **A** to download a game to your ROM folder, the first one if you have more, and your shelf.
 
 This needs RomM 5.0 or newer. On 4.8 and 4.9, RomM shows the code and you type it in FITA. Outside your home network the address must start with `https`.
 

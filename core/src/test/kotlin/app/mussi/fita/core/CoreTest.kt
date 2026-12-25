@@ -22,6 +22,19 @@ class CoreTest {
         assertEquals("two systems claim one folder", claimed.size, claimed.toSet().size)
     }
 
+    @Test fun aGameInTwoFoldersIsThereOnce() {
+        val gba = Systems["gba"]!!; val psx = Systems["psx"]!!
+        val home = "primary:Roms"; val card = "1A2B-3C4D:Games"
+        // The same place in its system's folder, whatever that folder is called.
+        assertEquals(Folders.spot(gba, home, "$home/gba/Orbit.gba"), Folders.spot(gba, card, "$card/Game Boy Advance/orbit.GBA"))
+        assertEquals(Folders.spot(gba, home, "$home/gba/Orbit.gba"), Folders.spot(gba, "$home/gba", "$home/gba/Orbit.gba"))
+        assertEquals(Folders.spot(gba, "1A2B-3C4D:", "1A2B-3C4D:gba/Orbit.gba"), Folders.spot(gba, "1A2B-3C4D:gba", "1A2B-3C4D:gba/Orbit.gba"))
+        assertNotEquals(Folders.spot(psx, home, "$home/psx/One/disc.cue"), Folders.spot(psx, card, "$card/psx/Two/disc.cue"))
+        // The first folder's copy stays, and one folder keeps all it has.
+        assertEquals(listOf("a1", "a2", "b1"), Folders.once(listOf(listOf("a1", "a2"), listOf("a3", "b1")), { it.take(1) }))
+        assertNull(Folders.own(home)); assertEquals("gba", Folders.own("$home/gba")!!.id); assertEquals("gba", Folders.own("primary:gba")!!.id)
+    }
+
     @Test fun hiddenAndForeignFilesStayOff() {
         val gba = Systems["gba"]!!
         assertTrue(Systems.accepts(gba, "Orbit.GBA"))
