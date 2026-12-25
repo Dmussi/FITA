@@ -81,8 +81,6 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
     fun again(i: Int, game: Game) = act { painter.again(i, game) }
     /** Back from a game; the capybara waves hello. */
     fun returned() = act { painter.shelf.returned(); painter.capy.wave() }
-    /** The first time today. */
-    fun hello() = act { painter.capy.wave() }
     /** The capybara on the shelf: there, or not. */
     fun capy(on: Boolean) = act { painter.capyOn = on }
     /** Another room was chosen, or the hour has changed. */
@@ -126,7 +124,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
                     if (throwBy != 0) move(throwBy)
                 } else if (capyAt?.let { abs(e.x - it[0]) < it[2] * .8f && abs(e.y - it[1]) < it[2] * 1.1f } == true) {
                     // A tap pets her, a longer touch is a visit.
-                    if (e.eventTime - e.downTime > 420) { act { painter.capy.love() }; onCappy() } else { act { painter.capy.poke() }; Voice.say(Voice.Line.GIGGLE, 80) }
+                    if (e.eventTime - e.downTime > 420) { act { painter.capy.love() }; onCappy() } else act { painter.capy.poke() }
                 } else if (inLobby) {
                     val off = (e.x - width / 2f) / (height * .42f)
                     if (abs(off) < 1f) onEnter() else move(if (off > 0) 1 else -1)
@@ -236,7 +234,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             dressed.clear(); asked.clear(); ready.clear(); opened.clear(); bare.clear(); shapes.clear()
             glowOf = -1; newGlow = blank; oldGlow = blank
             games = list
-            shelf.onCue = { c -> post { Sounds.play(when (c) { Shelf.Cue.SLOT -> Sounds.Of.SLOT; Shelf.Cue.POWER -> Sounds.Of.POWER; Shelf.Cue.SCREEN -> Sounds.Of.SCREEN; else -> Sounds.Of.DOOR }); if (c == Shelf.Cue.SLOT) Voice.choof() } }
+            shelf.onCue = { c -> post { Sounds.play(when (c) { Shelf.Cue.SLOT -> Sounds.Of.SLOT; Shelf.Cue.POWER -> Sounds.Of.POWER; Shelf.Cue.SCREEN -> Sounds.Of.SCREEN; else -> Sounds.Of.DOOR }) } }
             shelf.onInserted = { i -> post { onPlay(i) } }
             shelf.show(list.size, index.coerceIn(0, maxOf(0, list.size - 1)))
             toldIndex = -1

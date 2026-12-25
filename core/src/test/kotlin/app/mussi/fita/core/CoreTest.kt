@@ -617,12 +617,4 @@ wide screen and wraps early.
         val assets = generateSequence(java.io.File(".").absoluteFile) { it.parentFile }.map { java.io.File(it, "app/src/main/assets") }.first { it.isDirectory }
         for (r in Looks.rooms) if (r.id !in setOf("clock", "own", "sunset")) for (e in listOf("", "_soft")) assertTrue(r.id + e, java.io.File(assets, "rooms/${r.id}$e.webp").isFile)
     }
-
-    @Test fun cappyNeitherRepeatsNorInterruptsHerself() {
-        val c = Chatter(kotlin.random.Random(5)); var now = 0L; var was = -1; val said = HashSet<Int>()
-        repeat(200) { val n = c.next("hi", 3, now)!!; assertTrue(n != was && n in 0..2); was = n; said += n; assertEquals(null, c.next("giggle", 3, now + 1499)); now += 1500 }
-        assertEquals(3, said.size)
-        assertEquals(0, c.next("ball", 1, now)); assertEquals(0, c.next("ball", 1, now + 1500))
-        val rare = (1..5000).count { c.rarely(10) }; assertTrue("$rare", rare in 400..600)
-    }
 }

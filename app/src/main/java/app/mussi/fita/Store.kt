@@ -307,7 +307,7 @@ object Store {
                                 runCatching { c.unregisterReceiver(this) }; file.delete()
                                 if (status == PackageInstaller.STATUS_SUCCESS) {
                                     prefs(c).edit().putString("from:${app.key}", "${info.longVersionCode}|${offer.version}").putString("is:${app.url}", info.packageName).apply()
-                                    say(app, State("Installed")); main.post { Voice.say(Voice.Line.DONE, 700) }
+                                    say(app, State("Installed"))
                                 } else say(app, State(when (status) {
                                     PackageInstaller.STATUS_FAILURE_ABORTED -> "Not installed."
                                     PackageInstaller.STATUS_FAILURE_STORAGE -> "There isn't enough room."

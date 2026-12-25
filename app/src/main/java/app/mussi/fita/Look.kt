@@ -48,10 +48,10 @@ object Look {
     fun colour(c: Context, i: Int) { prefs(c).edit().putInt("colour", i).apply(); Glass.MINT = Looks.colours[i].second or (0xFF shl 24) }
     fun colourAt(c: Context) = prefs(c).getInt("colour", 0).coerceIn(Looks.colours.indices)
     fun sounds(c: Context) = prefs(c).getBoolean("sounds", true)
-    fun sounds(c: Context, on: Boolean) { prefs(c).edit().putBoolean("sounds", on).apply(); Sounds.on(c, on); Voice.on(c) }
+    fun sounds(c: Context, on: Boolean) { prefs(c).edit().putBoolean("sounds", on).apply(); Sounds.on(c, on) }
 
     /** Before anything is drawn. */
-    fun start(c: Context) { wood = Looks.woods[woodAt(c)].second; Glass.MINT = Looks.colours[colourAt(c)].second or (0xFF shl 24); Sounds.on(c, sounds(c)); Voice.on(c) }
+    fun start(c: Context) { wood = Looks.woods[woodAt(c)].second; Glass.MINT = Looks.colours[colourAt(c)].second or (0xFF shl 24); Sounds.on(c, sounds(c)) }
 
     /** A picture of the player's own, cut to the room's shape. Off the main thread. */
     fun take(c: Context, from: Uri) {
@@ -113,11 +113,6 @@ class LookPanel(private val activity: Activity, private val changed: () -> Unit,
         Row("Shelf", { Looks.woods[Look.woodAt(activity)].first }, { by -> Look.wood(activity, Math.floorMod(Look.woodAt(activity) + by, Looks.woods.size)) }),
         Row("Color", { Looks.colours[Look.colourAt(activity)].first }, { by -> Look.colour(activity, Math.floorMod(Look.colourAt(activity) + by, Looks.colours.size)) }),
         Row("Sounds", { if (Look.sounds(activity)) "On" else "Off" }, { Look.sounds(activity, !Look.sounds(activity)); Sounds.play(Sounds.Of.ENTER, 250) }),
-        Row("Cappy's Voice", { if (Look.sounds(activity)) Voice.mode(activity).label else "Off" }, { by ->
-            // With the sounds off there is no voice to choose: both come on.
-            if (!Look.sounds(activity)) { Look.sounds(activity, true); Voice.mode(activity, Voice.Mode.ON) } else Voice.mode(activity, Voice.Mode.entries[Math.floorMod(Voice.mode(activity).ordinal + by, Voice.Mode.entries.size)])
-            Voice.say(Voice.Line.HELLO, 350, room = true)
-        }),
         Row("Cappy on the Shelf", { if (capy.first()) "On" else "Off" }, { capy.second(!capy.first()) }),
         Row("Use My Own Picture", { if (Look.hasOwn(activity)) "Change" else "Choose" }, {}, { dismiss(); pick() }),
     )

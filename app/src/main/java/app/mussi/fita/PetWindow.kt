@@ -226,7 +226,7 @@ class PetWindow(private val activity: Activity, played: Long) : GlassDialog(acti
         val earned = pet.earn(played); val gift = pet.gift(today())
         PetHome.keep(activity, pet)
         val news = listOfNotNull(if (earned > 0) "+$earned ${if (earned == 1) "coin" else "coins"} for playing" else null, if (gift > 0) "+$gift from today's present" else null).joinToString("  ·  ")
-        if (!pet.asleep) { pose(Pet.Pose.WAVE, 2.4f); talk(Voice.Line.HELLO, 500) }
+        if (!pet.asleep) { pose(Pet.Pose.WAVE, 2.4f) }
         if (news.isNotEmpty()) { say(news, 4.5f); room.post { room.float(if (gift > 0) Pet.Item.GIFT else Pet.Item.COIN, 3); Sounds.play(Sounds.Of.COIN) } } else if (pet.at - before > 20 * 3_600_000L) say("Cappy is so happy to see you!", 3f)
         to(Row.HOME)
     }
@@ -243,7 +243,7 @@ class PetWindow(private val activity: Activity, played: Long) : GlassDialog(acti
             if (room.game == null) {
                 val slept = pet.asleep
                 pet.pass(System.currentTimeMillis()); if (slept) pet.doze(.5f)
-                if (slept && !pet.asleep) { pose(Pet.Pose.HURRAY, 2f); say("Cappy is wide awake!", 2.5f); talk(Voice.Line.AWAKE); to(Row.HOME) }
+                if (slept && !pet.asleep) { pose(Pet.Pose.HURRAY, 2f); say("Cappy is wide awake!", 2.5f); to(Row.HOME) }
                 settle()
             }
             room.postDelayed(this, 500)
@@ -261,8 +261,6 @@ class PetWindow(private val activity: Activity, played: Long) : GlassDialog(acti
     }
 
     private fun say(what: String, seconds: Float) { says.text = what; message = SystemClock.uptimeMillis() + (seconds * 1000).toLong() }
-    /** Aloud, in her own words. */
-    private fun talk(line: Voice.Line, after: Long = 0) = Voice.say(line, after, room = true)
     private fun pose(p: Pet.Pose, seconds: Float) { room.show(p); acting = SystemClock.uptimeMillis() + (seconds * 1000).toLong() }
 
     // ---- What there is to do ------------------------------------------------------
@@ -301,10 +299,6 @@ class PetWindow(private val activity: Activity, played: Long) : GlassDialog(acti
         val food = Pet.Need.FOOD in a.gives
         if (food) { room.feed(a.item); room.show(Pet.Pose.SIT); acting = SystemClock.uptimeMillis() + 10_000; room.postDelayed({ if (isShowing) pose(a.pose, a.seconds) }, 430) } else pose(a.pose, a.seconds)
         when (a) { Pet.Act.CUDDLE, Pet.Act.BALL, Pet.Act.FOOTBALL -> Sounds.play(Sounds.Of.SQUEAK); Pet.Act.BATH -> Sounds.play(Sounds.Of.SPLASH); else -> if (food) Sounds.play(Sounds.Of.MUNCH, 450) }
-        when (a) {
-            Pet.Act.CUDDLE -> talk(Voice.Line.GIGGLE, 200); Pet.Act.BATH -> talk(Voice.Line.BATH, 900); Pet.Act.BALL, Pet.Act.FOOTBALL -> talk(Voice.Line.BALL, 450)
-            Pet.Act.VIDEO -> talk(Voice.Line.OOH, 400); Pet.Act.SUN -> talk(Voice.Line.YAWN, 700); else -> if (food) talk(Voice.Line.EAT, 1150)
-        }
         when (a) { Pet.Act.CUDDLE -> room.float(Pet.Item.HEART, 5); Pet.Act.BATH -> room.float(Pet.Item.SOAP, 6); Pet.Act.SUN -> room.float(Pet.Item.MUSIC, 3); else -> room.postDelayed({ if (isShowing) room.float(Pet.Item.HEART, 2) }, 900) }
         grown(up, a.seconds); settle(); to(row, lit)
     }
@@ -312,14 +306,14 @@ class PetWindow(private val activity: Activity, played: Long) : GlassDialog(acti
     private fun grown(up: Boolean, after: Float) {
         if (!up) return
         val new = Pet.Act.entries.filter { it.level == pet.level }.joinToString { it.label }
-        room.postDelayed({ if (isShowing && room.game == null) { pose(Pet.Pose.HURRAY, 3f); Sounds.play(Sounds.Of.LEVEL); talk(Voice.Line.YAY, 500); room.float(Pet.Item.STAR, 7); say("Level ${pet.level}!" + if (new.isEmpty()) "" else "  New: $new", 4.5f); to(row, lit) } }, (after * 1000).toLong() + 100)
+        room.postDelayed({ if (isShowing && room.game == null) { pose(Pet.Pose.HURRAY, 3f); Sounds.play(Sounds.Of.LEVEL); room.float(Pet.Item.STAR, 7); say("Level ${pet.level}!" + if (new.isEmpty()) "" else "  New: $new", 4.5f); to(row, lit) } }, (after * 1000).toLong() + 100)
     }
 
     private fun sleep() {
         if (SystemClock.uptimeMillis() < acting) return
         if (!pet.asleep && pet.rest > 95f) { say("She isn't tired at all.", 2.5f); return }
         pet.asleep = !pet.asleep; PetHome.keep(activity, pet)
-        if (!pet.asleep) { pose(Pet.Pose.WAVE, 1.8f); talk(Voice.Line.AWAKE, 200) } else talk(Voice.Line.YAWN, 200)
+        if (!pet.asleep) pose(Pet.Pose.WAVE, 1.8f)
         settle(); to(Row.HOME, 3)
     }
 
@@ -346,7 +340,6 @@ class PetWindow(private val activity: Activity, played: Long) : GlassDialog(acti
         if (g.score > 0) {
             val (n, up) = pet.caught(g.score, today()); PetHome.keep(activity, pet)
             pose(Pet.Pose.HURRAY, 2.6f); if (n > 0) { room.float(Pet.Item.COIN, n); Sounds.play(Sounds.Of.COIN) }
-            if (!up) talk(Voice.Line.YAY, 350)
             say("${g.score} points!  " + if (n > 0) "+$n ${if (n == 1) "coin" else "coins"}" else if (g.score >= 5) "No more coins today, but so much fun" else "", 4f); grown(up, 2.6f)
         }
         settle(); to(Row.PLAY)
