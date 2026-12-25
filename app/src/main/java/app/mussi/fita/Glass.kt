@@ -126,12 +126,15 @@ class GlassMenu(private val activity: Activity, title: String, note: String? = n
         }
     }
 
-    fun row(name: String, value: String? = null, act: () -> Unit): GlassMenu {
+    fun row(name: String, value: String? = null, picture: Int = 0, act: () -> Unit): GlassMenu {
         val line = LinearLayout(activity).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(11), dp(12), dp(11))
             isFocusable = false; isClickable = true
             background = Glass.pill(activity, false)
+            if (picture != 0) addView(ImageView(activity).apply { setImageResource(picture); scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true
+                outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) = o.setRoundRect(0, 0, v.width, v.height, dp(8).toFloat()) }
+            }, LinearLayout.LayoutParams(dp(80), dp(48)).apply { rightMargin = dp(12) })
             addView(Glass.text(activity, 16f).apply { text = name }, LinearLayout.LayoutParams(0, -2, 1f))
             if (value != null) addView(Glass.text(activity, 14f, Glass.MUTED).apply { text = value; maxLines = 1; maxWidth = dp(210); ellipsize = android.text.TextUtils.TruncateAt.MIDDLE })
             setOnClickListener { dismiss(); act() }

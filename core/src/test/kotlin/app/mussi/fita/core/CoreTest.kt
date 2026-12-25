@@ -651,7 +651,11 @@ wide screen and wraps early.
         // The player's own later change stays.
         assertEquals("video_smooth = \"false\"\naspect_ratio_index = \"3\"\n", Mirror.without("video_smooth = \"false\"\naspect_ratio_index = \"3\"\nvideo_scale_integer = \"false\"\n", old))
         assertEquals(null, Mirror.without(Mirror.with(null), null))
-        for (c in Mirror.cores.keys) for (k in Mirror.kinds) assertTrue(Mirror.ours(Mirror.preset(c, k, Mirror.Light.MEDIUM, Mirror.Line.THIN, Mirror.Grid.SOFT)))
+        for (c in Mirror.cores.keys) for (k in Mirror.kinds) assertTrue(Mirror.ours(Mirror.preset(c, k, Mirror.Light.MEDIUM, Mirror.Line.THIN, Mirror.Look.DOTS, Mirror.Strength.SOFT)))
+        // Every core of the mirror is one a system here can start, and the other way around.
+        assertEquals(Mirror.cores.keys, Mirror.systems.flatMap(Mirror::foldersOf).toSet())
+        assertEquals("gba", Mirror.mainOf("mGBA").id); assertEquals("gb", Mirror.mainOf("Gambatte").id); assertTrue(Mirror.systems.map { it.id }.containsAll(Mirror.handhelds))
+        assertTrue("FM_GRID = \"0.0\"" in Mirror.preset("mGBA", "slangp", Mirror.Light.DIM, Mirror.Line.NONE, Mirror.Look.NONE, Mirror.Strength.STRONG))
         assertTrue(!Mirror.ours("shaders = 1\nshader0 = crt.slang"))
         val assets = generateSequence(java.io.File(".").absoluteFile) { it.parentFile }.map { java.io.File(it, "app/src/main/assets") }.first { it.isDirectory }
         for (f in Mirror.files) assertTrue(f, java.io.File(assets, "mirror/$f").isFile)

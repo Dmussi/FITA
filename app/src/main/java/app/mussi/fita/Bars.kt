@@ -21,9 +21,12 @@ class Bars(context: Context) {
     private val files get() = context.contentResolver
 
     val on get() = prefs.getBoolean("on", false)
-    var light: Mirror.Light get() = Mirror.Light.entries[prefs.getInt("light", 1).coerceIn(0, 2)]; set(v) = prefs.edit().putInt("light", v.ordinal).apply()
+    var light: Mirror.Light get() = Mirror.Light.entries[prefs.getInt("light", 1).coerceIn(0, 3)]; set(v) = prefs.edit().putInt("light", v.ordinal).apply()
     var line: Mirror.Line get() = Mirror.Line.entries[prefs.getInt("line", 1).coerceIn(0, 2)]; set(v) = prefs.edit().putInt("line", v.ordinal).apply()
-    var grid: Mirror.Grid get() = Mirror.Grid.entries[prefs.getInt("grid", 0).coerceIn(0, 2)]; set(v) = prefs.edit().putInt("grid", v.ordinal).apply()
+    // Before there were looks, "grid" was one switch for every system: 0 off, 1 soft, 2 strong.
+    var strength: Mirror.Strength get() = Mirror.Strength.entries[prefs.getInt("strength", if (prefs.getInt("grid", 0) == 0) 1 else prefs.getInt("grid", 0).coerceIn(1, 2) * 2 - 2)]; set(v) = prefs.edit().putInt("strength", v.ordinal).apply()
+    fun look(system: String): Mirror.Look = prefs.getString("look.$system", null)?.let { n -> Mirror.Look.entries.firstOrNull { it.name == n } } ?: if (prefs.getInt("grid", 0) > 0) Mirror.Look.GRID else Mirror.Look.NONE
+    fun look(systems: Collection<String>, look: Mirror.Look) = prefs.edit().apply { for (s in systems) putString("look.$s", look.name) }.apply()
     private val tree: Uri? get() = prefs.getString("tree", null)?.let(Uri::parse)
     val ready get() = tree != null
     fun uses(folder: Uri) = folder == tree
@@ -89,6 +92,36 @@ class Bars(context: Context) {
         shader(config, list(config))
     }
 
+    private fun preset(core: String, kind: String, system: String) = Mirror.preset(core, kind, light, line, look(system), strength)
+    private fun wear(core: String, system: String, dir: String, there: Map<String, Doc>) {
+        for (k in Mirror.kinds) write(dir, "$core.$k", preset(core, k, system), there)
+        prefs.edit().putString("worn.$core", system).putString("text.$core", preset(core, "slangp", system)).apply()
+    }
+    /** Not on the main thread. After the look of [systems] changed. */
+    fun restyle(systems: Collection<String>) {
+        val config = prefs.getString("config", null) ?: error("Choose RetroArch's folder first.")
+        val top = list(config)
+        for (core in systems.mapNotNull { app.mussi.fita.core.Systems[it] }.flatMap(Mirror::foldersOf).distinct()) {
+            val users = Mirror.systems.filter { core in Mirror.foldersOf(it) }.map { it.id }.filter { it in systems }
+            val worn = prefs.getString("worn.$core", null) ?: Mirror.mainOf(core).id.takeIf { it in users } ?: users.first()
+            val dir = top[core]?.id ?: continue
+            if (worn in users) wear(core, worn, dir, list(dir))
+        }
+    }
+    /** One core can play several systems. True when it already has the look of [system]. */
+    fun worn(core: String, system: String): Boolean {
+        val folder = Mirror.folder(core) ?: return true
+        return !on || prefs.getString("text.$folder", null).let { it == null || it == preset(folder, "slangp", system) }
+    }
+    /** Not on the main thread. Just before a game of [system] starts. A preset the player saved in RetroArch stays. */
+    fun dress(core: String, system: String) {
+        val folder = Mirror.folder(core) ?: return
+        val dir = list(prefs.getString("config", null) ?: return)[folder]?.id ?: return
+        val there = list(dir)
+        if (Mirror.kinds.any { k -> there["$folder.$k"]?.let(::read)?.let { it != prefs.getString("text.$folder", null)?.replace(".slangp", ".$k") } == true }) return
+        wear(folder, system, dir, there)
+    }
+
     /** Not on the main thread. Again after a choice changed. */
     fun turnOn() {
         val config = prefs.getString("config", null) ?: error("Choose RetroArch's folder first.")
@@ -106,7 +139,7 @@ class Bars(context: Context) {
                 for (k in Mirror.kinds) o.put(k, there["$core.$k"]?.let(::read)?.takeIf { !Mirror.ours(it) } ?: JSONObject.NULL)
                 book.put(core, o); keep(book)
             }
-            for (k in Mirror.kinds) write(dir, "$core.$k", Mirror.preset(core, k, light, line, grid), there)
+            wear(core, prefs.getString("worn.$core", null) ?: Mirror.mainOf(core).id, dir, there)
             write(dir, "$core.cfg", Mirror.with(cfg), there)
         }
     }
@@ -127,6 +160,6 @@ class Bars(context: Context) {
             if (was != null) { book.remove(core); keep(book) }
         }
         top[Mirror.HOME]?.let { h -> val inside = list(h.id); for (f in Mirror.files) inside[f]?.let(::drop); if (list(h.id).isEmpty()) drop(h) }
-        prefs.edit().putBoolean("on", false).apply()
+        prefs.edit().apply { putBoolean("on", false); for (core in Mirror.cores.keys) { remove("worn.$core"); remove("text.$core") } }.apply()
     }
 }

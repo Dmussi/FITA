@@ -344,6 +344,11 @@ class MainActivity : Activity() {
     }
 
     private fun start(game: Game) {
+        val core = if (bars.on) Emulators.chosen(this, game.system.id)?.core else null
+        if (core == null || bars.worn(core, game.system.id)) return go(game)
+        kotlin.concurrent.thread(isDaemon = true) { runCatching { bars.dress(core, game.system.id) }; runOnUiThread { if (!isDestroyed) go(game) } }
+    }
+    private fun go(game: Game) {
         // These emulators draw on both screens.
         val both = game.system.id in setOf("nds", "3ds")
         if (!both) second.beside()
@@ -584,23 +589,49 @@ class MainActivity : Activity() {
             fun <T> next(all: List<T>, now: T) = all[(all.indexOf(now) + 1) % all.size]
             menu.row("Reflection", bars.light.label) { bars.light = next(app.mussi.fita.core.Mirror.Light.entries, bars.light); fill(true, 1) }
             menu.row("Dark Line", bars.line.label) { bars.line = next(app.mussi.fita.core.Mirror.Line.entries, bars.line); fill(true, 2) }
-            menu.row("Pixel Grid", bars.grid.label) { bars.grid = next(app.mussi.fita.core.Mirror.Grid.entries, bars.grid); fill(true, 3) }
+            menu.row("Screen Looks", "Dots, LCD, CRT") { screens() }
         }
         menu.row("Back") { settings() }
         menu.open(at)
     }
+    /** What each system's games are seen on: a look of FITA's own shader, on the game and not on its reflection. */
+    private fun screens(at: Int = 0) {
+        val mine = library.map { it.system.id }.toSet().let { ids -> app.mussi.fita.core.Mirror.systems.filter { it.id in ids } }.ifEmpty { app.mussi.fita.core.Mirror.systems }
+        val (small, tv) = mine.partition { it.id in app.mussi.fita.core.Mirror.handhelds }
+        val menu = GlassMenu(this, "Screen Looks", "Make games look like the screen they were made for. The reflection stays clean. You'll see it the next time you start a game.")
+        var n = 0
+        fun line(name: String, ids: List<String>) {
+            val here = n++; val looks = ids.map(bars::look).distinct()
+            menu.row(name, looks.singleOrNull()?.label ?: "Mixed") { look(name, ids, here) }
+        }
+        if (small.size > 1) line("All Handhelds", small.map { it.id })
+        if (tv.size > 1) line("All TV Consoles", tv.map { it.id })
+        for (s in small + tv) line(s.name, listOf(s.id))
+        val last = n
+        menu.row("Strength", bars.strength.label) { val all = app.mussi.fita.core.Mirror.Strength.entries; bars.strength = all[(bars.strength.ordinal + 1) % all.size]; fill(true) { screens(last) } }
+        menu.row("Back") { bars(3) }
+        menu.open(at)
+    }
+    private fun look(name: String, ids: List<String>, at: Int) {
+        val now = ids.map(bars::look).distinct().singleOrNull(); val all = app.mussi.fita.core.Mirror.Look.entries
+        val pictures = intArrayOf(R.drawable.screen_none, R.drawable.screen_grid, R.drawable.screen_dots, R.drawable.screen_lcd, R.drawable.screen_lines, R.drawable.screen_crt)
+        val menu = GlassMenu(this, name)
+        for (l in all) menu.row(if (l == now) "✓  ${l.label}" else l.label, l.about, pictures[l.ordinal]) { bars.look(ids, l); fill(true, work = { bars.restyle(ids) }) { screens(at) } }
+        menu.row("Back") { screens(at) }
+        menu.open(now?.ordinal ?: 0)
+    }
     private fun retroFolder() = GlassMenu(this, "Choose RetroArch's folder", "It's called RetroArch, in the device's own storage. Open it, then choose Use This Folder. Close RetroArch first.", R.drawable.capy_thinking)
         .row("Choose the Folder") { pick(RETRO) }.row("Not Now") { bars() }.open()
 
-    private fun fill(on: Boolean, at: Int = 0) {
+    private fun fill(on: Boolean, at: Int = 0, work: () -> Unit = { if (on) bars.turnOn() else bars.turnOff() }, then: () -> Unit = { bars(at) }) {
         if (busy.visibility == View.VISIBLE) return
         busyTitle.text = if (on) "Setting up RetroArch…" else "Putting RetroArch back…"; busyLine.text = ""; busy.visibility = View.VISIBLE
         worker.execute {
-            val r = runCatching { if (on) bars.turnOn() else bars.turnOff() }
+            val r = runCatching(work)
             runOnUiThread {
                 busy.visibility = View.GONE; if (isDestroyed) return@runOnUiThread
                 r.onFailure { toast(it.message ?: "It didn't work.") }.onSuccess { if (!on) toast("RetroArch is as it was.") }
-                if (r.isFailure && on && !bars.on) retroFolder() else bars(at)
+                if (r.isFailure && on && !bars.on) retroFolder() else then()
             }
         }
     }

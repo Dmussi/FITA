@@ -2,7 +2,8 @@
     FITA Mirror. Copyright (C) 2026 Diego Mussi. GPL-3.0.
 
     Fits the game in the middle of the screen and fills what is left with its
-    own edges: mirrored, softened and dimmed, behind a thin dark line.
+    own edges: mirrored, softened and dimmed, behind a thin dark line. The game
+    itself can look like the screen it was made for: dots, an LCD, a television.
     For the "gl" video driver. One pass; only the bars cost anything.
 */
 
@@ -12,7 +13,8 @@
 #pragma parameter FM_LIGHT "Reflection, brightness" 0.55 0.0 1.0 0.05
 #pragma parameter FM_FADE "Reflection, darker outwards" 0.35 0.0 1.0 0.05
 #pragma parameter FM_BLUR "Reflection, blur" 1.4 0.0 6.0 0.1
-#pragma parameter FM_GRID "Screen grid on the game" 0.0 0.0 1.0 0.05
+#pragma parameter FM_LOOK "Screen (1 grid, 2 dots, 3 LCD, 4 scanlines, 5 CRT)" 1.0 1.0 5.0 1.0
+#pragma parameter FM_GRID "Screen, strength" 0.0 0.0 1.0 0.05
 #pragma parameter FM_WHOLE "Whole pixels only (smaller, sharper game)" 0.0 0.0 1.0 1.0
 #pragma parameter FM_SHAPE "Shape (0 = automatic, 1 = 4:3, 2 = square pixels)" 0.0 0.0 2.0 1.0
 
@@ -48,6 +50,7 @@ uniform float FM_SHADE;
 uniform float FM_LIGHT;
 uniform float FM_FADE;
 uniform float FM_BLUR;
+uniform float FM_LOOK;
 uniform float FM_GRID;
 uniform float FM_WHOLE;
 uniform float FM_SHAPE;
@@ -57,6 +60,7 @@ uniform float FM_SHAPE;
 #define FM_LIGHT 0.55
 #define FM_FADE 0.35
 #define FM_BLUR 1.4
+#define FM_LOOK 1.0
 #define FM_GRID 0.0
 #define FM_WHOLE 0.0
 #define FM_SHAPE 0.0
@@ -128,6 +132,65 @@ vec3 shown(vec2 uv, vec2 each) {
     return sum / 16.0;
 }
 
+const float TURN = 6.2831853;
+// How much of a wave is left when a screen pixel covers this much of it: fine
+// patterns fade away instead of beating with the screen's own pixels.
+float left_(float w) { w = clamp(w, 0.001, 1.0) * 3.1415927; return sin(w) / w; }
+
+// A television draws soft along a line, and lines apart.
+vec3 along(vec2 uv, vec2 each) {
+    if (min(each.x, each.y) < 0.99) return shown(uv, each);
+    vec2 at = uv * InputSize - 0.5;
+    vec2 whole = floor(at);
+    vec2 part = clamp((at - whole - 0.5) * vec2(1.5, max(each.y, 1.0)) + 0.5, 0.0, 1.0);
+    return look((whole + 0.5 + part) / InputSize);
+}
+
+// The kind of screen the game was made for. Only the game gets it, never its reflection.
+vec3 screen(vec2 uv, vec2 at, vec2 each) {
+    vec2 px = firstSize();
+    vec2 cell = vSize / px;
+    vec2 p = fract(uv * px);
+    float k = FM_GRID;
+    if (FM_LOOK < 1.5) {
+        vec3 c = shown(uv, each);
+        vec2 edge = min(p, 1.0 - p) * cell;
+        float gap = 1.0 - smoothstep(0.35, 1.1, min(edge.x, edge.y));
+        // Too few screen pixels for a grid: it would only darken.
+        return c * (1.0 - smoothstep(2.0, 4.0, min(cell.x, cell.y)) * gap * k * 0.6);
+    }
+    vec3 c = FM_LOOK > 4.5 ? along(uv, each) : shown(uv, each);
+    c = pow(c, vec3(2.2));
+    if (FM_LOOK < 2.5) {
+        // Round dots, dark between them.
+        float small = min(cell.x, cell.y);
+        float r = small * mix(0.62, 0.47, k);
+        float dot_ = 1.0 - smoothstep(r - 0.6, r + 0.6, length((p - 0.5) * cell));
+        c *= mix(1.0, mix(1.0 - 0.9 * k, 1.0 + 0.25 * k, dot_), smoothstep(2.0, 4.0, small));
+    } else if (FM_LOOK < 3.5) {
+        // Each pixel is a red, a green and a blue stripe.
+        vec3 stripe = cos(TURN * (p.x - vec3(0.1667, 0.5, 0.8333)));
+        c *= 1.0 + 0.75 * k * left_(1.0 / cell.x) * stripe;
+        c *= (1.0 + 0.3 * k) * (1.0 - 0.6 * k * left_(1.0 / cell.y) * (0.5 + 0.5 * cos(TURN * p.y)));
+    } else {
+        // A picture this tall was drawn in two halves: a television shows half its lines.
+        float lines = px.y > 300.0 ? px.y * 0.5 : px.y;
+        float dark = left_(lines / vSize.y) * (0.5 + 0.5 * cos(TURN * fract(uv.y * lines)));
+        if (FM_LOOK < 4.5) c *= (1.0 + 0.3 * k) * (1.0 - 0.85 * k * dark);
+        else {
+            // Bright lines are thicker.
+            float bright = max(c.r, max(c.g, c.b));
+            c *= 1.0 - k * mix(0.95, 0.55, bright) * dark;
+            float stripe = mod(floor(at.x), 3.0);
+            vec3 glass = stripe < 0.5 ? vec3(2.0, -1.0, -1.0) : stripe < 1.5 ? vec3(-1.0, 2.0, -1.0) : vec3(-1.0, -1.0, 2.0);
+            c *= (1.0 + 0.45 * k) * (1.0 + 0.2 * k * glass);
+            vec2 in_ = uv * (1.0 - uv);
+            c *= pow(clamp(16.0 * in_.x * in_.y, 0.0, 1.0), 0.12 * k);
+        }
+    }
+    return pow(clamp(c, 0.0, 1.0), vec3(0.45455));
+}
+
 // There and back again, for bars wider than the game.
 vec2 fold(vec2 uv) { return 1.0 - abs(1.0 - mod(uv, 2.0)); }
 
@@ -141,16 +204,7 @@ void main() {
     float away = max(off.x, off.y);
 
     if (away <= 0.0) {
-        vec3 c = shown(uv, each);
-        if (FM_GRID > 0.0) {
-            vec2 cellSize = vSize / firstSize();
-            vec2 cell = fract(uv * firstSize());
-            vec2 edge = min(cell, 1.0 - cell) * cellSize;
-            float gap = 1.0 - smoothstep(0.35, 1.1, min(edge.x, edge.y));
-            // Too few screen pixels for a grid: it would only darken.
-            c *= 1.0 - smoothstep(2.0, 4.0, min(cellSize.x, cellSize.y)) * gap * FM_GRID * 0.6;
-        }
-        FITA_OUT = vec4(c, 1.0);
+        FITA_OUT = vec4(FM_GRID > 0.0 ? screen(uv, at, each) : shown(uv, each), 1.0);
         return;
     }
 

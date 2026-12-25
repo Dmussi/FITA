@@ -226,9 +226,21 @@ A Game Boy Advance game doesn't fill a wide screen. FITA can fill the rest with 
 2. Choose RetroArch's folder. It's called **RetroArch**, in the device's own storage.
 3. Start a game.
 
-**Reflection**, **Dark Line** and **Pixel Grid** change how it looks, from the next game you start. A shader you saved for one game or folder in RetroArch still comes first.
+**Reflection** and **Dark Line** change how it looks, from the next game you start.
 
-Using a shader of your own too, like an LCD grid? In RetroArch's **Shaders** menu add it with **Prepend Preset**, not Append. Then it's drawn on the game alone and the reflection stays clean. Save it with **Save Core Preset**.
+**Screen Looks** makes games look like the screen they were made for. Choose one for all handhelds, one for all TV consoles, or one for each system:
+
+| Look | What it does |
+|---|---|
+| **Grid** | Thin lines between the pixels |
+| **Dots** | Round pixels, like an old handheld |
+| **LCD** | Red, green and blue stripes in every pixel |
+| **Scanlines** | Dark lines across the picture |
+| **CRT** | An old television: scanlines, a softer picture and colored glass |
+
+Only the game gets the look. The reflection stays clean. **Strength** goes from Soft to Strong. Start the game from FITA, so that each system gets its own look.
+
+A shader you saved for one game or folder in RetroArch still comes first.
 
 If you don't see it, set **Settings > Drivers > Video** in RetroArch to **vulkan** and restart it. The RetroArch from Google Play can't see the files FITA makes. The one in Get Apps can.
 

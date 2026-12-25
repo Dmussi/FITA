@@ -20,12 +20,32 @@ object Mirror {
     /** For the vulkan and glcore drivers, and for gl. */
     val kinds = listOf("slangp", "glslp")
 
-    enum class Light(val label: String, val value: String) { DIM("Dim", "0.40"), MEDIUM("Medium", "0.55"), BRIGHT("Bright", "0.80") }
+    enum class Light(val label: String, val value: String) { DIM("Dim", "0.40"), MEDIUM("Medium", "0.55"), BRIGHT("Bright", "0.80"), OFF("Off", "0.0") }
     enum class Line(val label: String, val value: String) { NONE("None", "0.0"), THIN("Thin", "4.0"), WIDE("Wide", "8.0") }
-    enum class Grid(val label: String, val value: String) { OFF("Off", "0.0"), SOFT("Soft", "0.50"), STRONG("Strong", "0.90") }
+    enum class Strength(val label: String, val value: String) { SOFT("Soft", "0.40"), MEDIUM("Medium", "0.65"), STRONG("Strong", "0.90") }
+    /** The screen a system's games are seen on. */
+    enum class Look(val label: String, val about: String, val value: Int) {
+        NONE("None", "Clean pixels", 0), GRID("Grid", "Thin lines between pixels", 1), DOTS("Dots", "Round pixels, like an old handheld", 2),
+        LCD("LCD", "Red, green and blue stripes", 3), LINES("Scanlines", "Dark lines across the picture", 4), CRT("CRT", "An old television", 5),
+    }
+    /** Systems with a screen of their own. The others were played on a television. */
+    val handhelds = setOf("gb", "gbc", "gba", "gamegear", "lynx", "ngp", "wonderswan")
+    /** RetroArch's cores, from the names of their files to those of their folders. */
+    private val folders = mapOf(
+        "mgba" to "mGBA", "gpsp" to "gpSP", "vbam" to "VBA-M", "gambatte" to "Gambatte", "sameboy" to "SameBoy", "fceumm" to "FCEUmm", "nestopia" to "Nestopia", "mesen" to "Mesen",
+        "snes9x" to "Snes9x", "bsnes" to "bsnes", "mesen-s" to "Mesen-S", "genesis_plus_gx" to "Genesis Plus GX", "picodrive" to "PicoDrive", "gearsystem" to "Gearsystem",
+        "pcsx_rearmed" to "PCSX-ReARMed", "swanstation" to "SwanStation", "mednafen_psx_hw" to "Beetle PSX HW", "mednafen_pce_fast" to "Beetle PCE Fast", "mednafen_pce" to "Beetle PCE",
+        "stella" to "Stella", "handy" to "Handy", "mednafen_lynx" to "Beetle Lynx", "mednafen_ngp" to "Beetle NeoPop", "mednafen_wswan" to "Beetle WonderSwan",
+    )
+    fun folder(core: String): String? = folders[core]
+    fun foldersOf(system: GameSystem): List<String> = system.cores.mapNotNull(::folder)
+    /** The systems FITA's shader draws. */
+    val systems: List<GameSystem> = Systems.all.filter { foldersOf(it).isNotEmpty() }
+    /** Whose look a core has until a game of another system starts: the one it is the usual core of. */
+    fun mainOf(folder: String): GameSystem = systems.firstOrNull { foldersOf(it).first() == folder } ?: systems.first { folder in foldersOf(it) }
 
-    fun preset(core: String, kind: String, light: Light, line: Line, grid: Grid) =
-        "#reference \"../$HOME/fita-mirror.$kind\"\nFM_LIGHT = \"${light.value}\"\nFM_LINE = \"${line.value}\"\nFM_GRID = \"${grid.value}\"\nFM_SHAPE = \"${cores.getValue(core)}.0\"\n"
+    fun preset(core: String, kind: String, light: Light, line: Line, look: Look, strength: Strength) =
+        "#reference \"../$HOME/fita-mirror.$kind\"\nFM_LIGHT = \"${light.value}\"\nFM_LINE = \"${line.value}\"\nFM_LOOK = \"${maxOf(1, look.value)}.0\"\nFM_GRID = \"${if (look == Look.NONE) "0.0" else strength.value}\"\nFM_SHAPE = \"${cores.getValue(core)}.0\"\n"
     /** One of ours, also after the player changed and saved it in RetroArch. */
     fun ours(preset: String) = "fita-mirror" in preset
 
