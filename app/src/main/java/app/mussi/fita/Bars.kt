@@ -101,9 +101,32 @@ class Bars(context: Context) {
 
     // ---- RetroArch's own shaders ---------------------------------------------------
 
-    private val cache = File(this.context.filesDir, "slang/${Slang.VERSION.take(8)}")
-    /** Gets [path] and all it's made of, unless it's here. Not on the main thread. */
+    private val web = File(this.context.filesDir, "slang/${Slang.VERSION.take(8)}")
+    /** The ones in the RetroArch that is here. */
+    @Suppress("DEPRECATION") private val own get() = File(context.filesDir, "slang/own" + (Emulators.retroArch(context)?.let { runCatching { context.packageManager.getPackageInfo(it, 0).versionCode }.getOrNull() } ?: 0))
+    private fun home(path: String): File = own.let { if (File(it, path).isFile) it else web }
+    /**
+     * RetroArch keeps its shaders where no other app may look, but it unpacked them from its
+     * own app file, which can be read. False when that has no such shader, or not all of it.
+     */
+    private fun unpack(path: String): Boolean {
+        val app = Emulators.retroArch(context) ?: return false
+        return java.util.zip.ZipFile(context.packageManager.getApplicationInfo(app, 0).sourceDir).use { zip ->
+            val at = zip.entries().asSequence().map { it.name }.firstOrNull { "/shaders_slang/" in it }?.let { it.substringBefore("/shaders_slang/") + "/shaders_slang/" } ?: return false
+            val all = LinkedHashMap<String, ByteArray>(); var next = listOf(path)
+            while (next.isNotEmpty()) next = next.filter { it !in all }.flatMap { p ->
+                val b = zip.getInputStream(zip.getEntry(at + p) ?: return false).use { it.readBytes() }; all[p] = b; Slang.needs(p, b)
+            }
+            // The preset last: where it is, all of it is.
+            val to = own
+            for ((p, b) in all.entries.reversed()) { val f = File(to, p); f.parentFile!!.mkdirs(); val part = File.createTempFile("part", null, f.parentFile); part.writeBytes(b); check(part.renameTo(f)) { "FITA has no room for this shader." } }
+            true
+        }
+    }
+    /** Gets [path] and all it's made of, from RetroArch or else from the internet, unless it's here. Not on the main thread. */
     fun fetch(path: String, say: (String) -> Unit = {}) {
+        if (home(path) != web || runCatching { unpack(path) }.getOrDefault(false)) return
+        val cache = web
         val seen = LinkedHashSet<String>(); var next = listOf(path)
         val hands = java.util.concurrent.Executors.newFixedThreadPool(6)
         try {
@@ -126,10 +149,11 @@ class Bars(context: Context) {
     @Synchronized private fun place(path: String) {
         if (path in placed) return
         val config = prefs.getString("config", null) ?: return
+        val cache = home(path); val from = if (cache == web) "web" else cache.name
         class Dir(val id: String, val there: Map<String, Doc>)
         val dirs = HashMap<String, Dir>()
         fun dir(p: String): Dir = dirs.getOrPut(p) {
-            if (p.isEmpty()) folder(config, Mirror.HOME, list(config)).let { h -> folder(h, Mirror.SHADERS, list(h)) }.let { Dir(it, list(it)) }
+            if (p.isEmpty()) folder(config, Mirror.HOME, list(config)).let { h -> folder(h, Mirror.SHADERS, list(h)) }.let { s -> folder(s, from, list(s)) }.let { Dir(it, list(it)) }
             else { val up = dir(p.substringBeforeLast('/', "")); val id = folder(up.id, p.substringAfterLast('/'), up.there); Dir(id, list(id)) }
         }
         val seen = LinkedHashSet<String>(); var next = listOf(path)
@@ -138,7 +162,7 @@ class Bars(context: Context) {
         val done = prefs.getStringSet("placed", null).orEmpty(); val now = HashSet(done)
         for (p in seen) if (!p.endsWith(".slangp")) {
             val d = dir(p.substringBeforeLast('/', "")); val name = p.substringAfterLast('/')
-            val mark = "${Slang.VERSION.take(8)}/$p"
+            val mark = "${cache.name}/$p"
             if (name !in d.there || mark !in done) { write(d.id, name, File(cache, p).readBytes(), d.there); now += mark }
         }
         prefs.edit().putStringSet("placed", now).apply(); placed += path
@@ -154,8 +178,8 @@ class Bars(context: Context) {
         val l = look(system)
         // The gl driver can't use these: there the game stays plain.
         if (simple(l) != null || kind != "slangp") return Mirror.preset(core, kind, light, line, simple(l) ?: Mirror.Look.NONE, strength)
-        val (w, h) = room
-        return Mirror.preset(core, light, line, Slang.flat(l, { File(cache, it).readText() }), Slang.size(w, h, Mirror.shape(system)))
+        val (w, h) = room; val cache = home(l)
+        return Mirror.preset(core, light, line, Slang.flat(l, { File(cache, it).readText() }), Slang.size(w, h, Mirror.shape(system)), if (cache == web) "web" else cache.name)
     }
     private fun wear(core: String, system: String, dir: String, there: Map<String, Doc>) {
         val l = look(system); if (simple(l) == null) { fetch(l); place(l) }

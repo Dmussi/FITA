@@ -624,7 +624,7 @@ class MainActivity : Activity() {
     }
     /** Every shader RetroArch has that goes with the reflection. FITA gets the one that's chosen and puts it before its own. */
     private fun kinds(name: String, ids: List<String>, at: Int) {
-        val menu = GlassMenu(this, "RetroArch Shaders", "For $name. FITA downloads the one you choose and puts it on the game only. Some are heavy: if a game gets slow, choose another. They need the vulkan or glcore driver.")
+        val menu = GlassMenu(this, "RetroArch Shaders", "For $name. FITA takes the one you choose from RetroArch and puts it on the game only. One your RetroArch doesn't have is downloaded. Some are heavy: if a game gets slow, choose another. They need the vulkan or glcore driver.")
         fun choose(path: String) { fill(true, work = { bars.choose(ids, path) { s -> runOnUiThread { busyLine.text = s } } }, says = "Getting the shader…") { screens(at) } }
         val now = ids.map(bars::look).distinct().singleOrNull()
         for (r in bars.recent) menu.row(if (r == now) "✓  ${bars.label(r)}" else bars.label(r), "Recent") { choose(r) }
