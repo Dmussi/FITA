@@ -73,20 +73,24 @@ Everything else is in [**the guide**](docs/GUIDE.md).
 
 FITA and Cappy are made by **Diego Mussi**, with ChatGPT and Claude.
 
-- The bedroom, Cappy, the Atari 2600 cartridge and the pictures of the Game Boy, Game Boy Color, Game Boy Advance, DS, 3DS, NES, Super Nintendo, Nintendo 64, Wii, PlayStation, PlayStation 2 and PSP were made by Diego with ChatGPT.
-- The consoles that games go into are 3D models Diego made with ChatGPT.
-- The bedroom at other times of day is made from that painting (`tools/rooms`), and every sound is made by `tools/sounds/make.py`.
-- The consoles you choose from include photographs by [Evan Amos](https://commons.wikimedia.org/wiki/User:Evan-Amos), public domain (Neo Geo Pocket and WonderSwan: CC0).
-- The DS, 3DS, Nintendo 64, Switch, PSP and disc faces were made by Diego and Claude for D-Slot, the cards and cartridge from Diego's own photos.
-- **The Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, Lynx, Neo Geo Pocket and WonderSwan cartridges are from [slot. for Android](https://github.com/Baggio94/slot-for-android) by Baggio94**, a port of [slot.](https://slot-cfw.fyi/) by Brandon Kowalski, with artwork by [Markus](https://github.com/MarkusMaribu). They are used under the [GPL-3.0](art/carts/slot/LICENSE); see [art/carts/slot](art/carts/slot/README.md).
-- Get Apps lists the [Obtainium Emulation Pack](https://github.com/RJNY/Obtainium-Emulation-Pack) by RJNY and others, public domain. Covers come from the [libretro project](https://github.com/libretro-thumbnails/libretro-thumbnails), and artwork and descriptions from [ScreenScraper](https://www.screenscraper.fr) and its community.
-- Console and game names, designs and covers belong to their makers. FITA isn't connected with them.
+- The Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, Lynx, Neo Geo Pocket and WonderSwan cartridge art is from [slot. for Android](https://github.com/Baggio94/slot-for-android) by Baggio94, a port of [slot.](https://slot-cfw.fyi/) by Brandon Kowalski, with artwork by [Markus](https://github.com/MarkusMaribu), under the [GPL-3.0](art/carts/slot/LICENSE).
+- Covers and game details come from [libretro](https://github.com/libretro-thumbnails/libretro-thumbnails) and [ScreenScraper](https://www.screenscraper.fr).
+
+Console and game names, designs and covers belong to their makers. FITA isn't connected with them.
 
 ## License
 
-FITA is free software: copyright © 2026 Diego Mussi, under the [GNU GPL, version 3](LICENSE). You may use it, study it, change it and share it. If you share a changed FITA, share its code too, under the same license.
+FITA is free software: copyright © 2026 Diego Mussi, under the [GNU GPL, version 3](LICENSE). If you share a changed FITA, share its code too, under the same license.
 
-What others made keeps its own terms, listed in the credits above. Console and game names, designs and covers aren't covered by this license.
+### Forking FITA
+
+You're welcome to fork the code. The name FITA, its icon and Cappy are how people know the official app, and the license doesn't give you the right to use them for yours. If you release a changed version, please:
+
+- give it its own name, icon and mascot
+- use a different Android package name
+- say it's based on FITA, and that it isn't the official one
+
+Got a fix or an idea? [Open an issue](https://github.com/Dmussi/FITA/issues) or a pull request here first. It may end up in FITA for everyone.
 
 ## Build
 
