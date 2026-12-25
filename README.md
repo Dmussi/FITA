@@ -10,6 +10,8 @@ In Brazil, a game cartridge is a *fita*.
 
 **FITA** is a home for your retro games on Android. Your library stands on a wooden shelf in a '90s bedroom, in boxes with real proportions. Cardboard ones fold open and the cartridge rises out. Plastic cases open like a book. Press A once more and the game goes into its console, the screen comes on, and your own emulator starts.
 
+<p align="center"><a href="https://www.youtube.com/watch?v=7jiz4LGNIGg"><img src="docs/pictures/video.jpg" width="70%" alt="Watch the video: Cappy shows you around FITA"></a><br><a href="https://www.youtube.com/watch?v=7jiz4LGNIGg"><b>Watch Cappy show you around</b></a> (2 minutes)</p>
+
 <p align="center"><img src="docs/pictures/play.gif" width="86%" alt="A disc goes into a PlayStation and the television comes on; a Game Boy Advance and a DS take their cartridges and light up"></p>
 
 <p align="center"><img src="docs/pictures/consoles.jpg" width="49%" alt="Consoles standing on FITA's shelf"> <img src="docs/pictures/shelf.jpg" width="49%" alt="Game boxes on the shelf"></p>
