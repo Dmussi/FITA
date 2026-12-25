@@ -617,4 +617,18 @@ wide screen and wraps early.
         val assets = generateSequence(java.io.File(".").absoluteFile) { it.parentFile }.map { java.io.File(it, "app/src/main/assets") }.first { it.isDirectory }
         for (r in Looks.rooms) if (r.id !in setOf("clock", "own", "sunset")) for (e in listOf("", "_soft")) assertTrue(r.id + e, java.io.File(assets, "rooms/${r.id}$e.webp").isFile)
     }
+
+    @Test fun theMirrorLeavesEverythingElseAsItWas() {
+        val old = "video_smooth = \"true\"\naspect_ratio_index = \"22\"\ninput_overlay = \"x = y\"\n"
+        val on = Mirror.with(old)
+        assertEquals("video_smooth = \"true\"\naspect_ratio_index = \"24\"\ninput_overlay = \"x = y\"\nvideo_scale_integer = \"false\"\n", on)
+        assertEquals(on, Mirror.with(on)); assertEquals(old, Mirror.without(on, old))
+        // The player's own later change stays.
+        assertEquals("video_smooth = \"false\"\naspect_ratio_index = \"3\"\n", Mirror.without("video_smooth = \"false\"\naspect_ratio_index = \"3\"\nvideo_scale_integer = \"false\"\n", old))
+        assertEquals(null, Mirror.without(Mirror.with(null), null))
+        for (c in Mirror.cores.keys) for (k in Mirror.kinds) assertTrue(Mirror.ours(Mirror.preset(c, k, Mirror.Light.MEDIUM, Mirror.Line.THIN, Mirror.Grid.SOFT)))
+        assertTrue(!Mirror.ours("shaders = 1\nshader0 = crt.slang"))
+        val assets = generateSequence(java.io.File(".").absoluteFile) { it.parentFile }.map { java.io.File(it, "app/src/main/assets") }.first { it.isDirectory }
+        for (f in Mirror.files) assertTrue(f, java.io.File(assets, "mirror/$f").isFile)
+    }
 }

@@ -1,0 +1,121 @@
+#version 450
+
+/*
+    FITA Mirror. Copyright (C) 2026 Diego Mussi. GPL-3.0.
+
+    Fits the game in the middle of the screen and fills what is left with its
+    own edges: mirrored, softened and dimmed, behind a thin dark line.
+    One pass; only the bars cost anything.
+*/
+
+#pragma parameter FM_TITLE "=== FITA Mirror ===" 0.0 0.0 1.0 1.0
+#pragma parameter FM_LINE "Dark line, width" 4.0 0.0 20.0 1.0
+#pragma parameter FM_SHADE "Shadow beside the line" 0.45 0.0 1.0 0.05
+#pragma parameter FM_LIGHT "Reflection, brightness" 0.55 0.0 1.0 0.05
+#pragma parameter FM_FADE "Reflection, darker outwards" 0.35 0.0 1.0 0.05
+#pragma parameter FM_BLUR "Reflection, blur" 1.4 0.0 6.0 0.1
+#pragma parameter FM_GRID "Screen grid on the game" 0.0 0.0 1.0 0.05
+#pragma parameter FM_WHOLE "Whole pixels only (smaller, sharper game)" 0.0 0.0 1.0 1.0
+#pragma parameter FM_SHAPE "Shape (0 = automatic, 1 = 4:3, 2 = square pixels)" 0.0 0.0 2.0 1.0
+
+layout(push_constant) uniform Push {
+    vec4 SourceSize;
+    vec4 OutputSize;
+    uint Rotation;
+    float FM_LINE;
+    float FM_SHADE;
+    float FM_LIGHT;
+    float FM_FADE;
+    float FM_BLUR;
+    float FM_GRID;
+    float FM_WHOLE;
+    float FM_SHAPE;
+} param;
+
+layout(std140, set = 0, binding = 0) uniform UBO { mat4 MVP; } global;
+
+#pragma stage vertex
+layout(location = 0) in vec4 Position;
+layout(location = 1) in vec2 TexCoord;
+layout(location = 0) out vec2 vTexCoord;
+layout(location = 1) out vec2 vSize;
+
+// Some games are played with the device on its side.
+vec2 roomy() { return (param.Rotation & 1u) == 1u ? param.OutputSize.yx : param.OutputSize.xy; }
+
+void main() {
+    gl_Position = global.MVP * Position;
+    vTexCoord = TexCoord;
+    vec2 px = param.SourceSize.xy;
+    vec2 room = roomy();
+    // Handhelds have square pixels; a console drew for a 4:3 television.
+    float shape = px.x / px.y;
+    bool tv = param.FM_SHAPE > 1.5 ? false : param.FM_SHAPE > 0.5 ? true : px.y > 191.0 && shape > 1.0 && abs(shape - 1.7778) > 0.06;
+    if (tv) shape = 4.0 / 3.0;
+    float tall = min(room.y, room.x / shape);
+    if (param.FM_WHOLE > 0.5) tall = max(1.0, floor(tall / px.y + 0.001)) * px.y;
+    // The game's size on the screen, in the screen's own pixels.
+    vSize = floor(vec2(tall * shape, tall) + 0.5);
+}
+
+#pragma stage fragment
+layout(location = 0) in vec2 vTexCoord;
+layout(location = 1) in vec2 vSize;
+layout(location = 0) out vec4 FragColor;
+layout(set = 0, binding = 2) uniform sampler2D Source;
+
+vec2 roomy() { return (param.Rotation & 1u) == 1u ? param.OutputSize.yx : param.OutputSize.xy; }
+
+// Pixels stay square and sharp at any size: only their edges are blended.
+vec3 crisp(vec2 uv, vec2 each) {
+    vec2 at = uv * param.SourceSize.xy - 0.5;
+    vec2 whole = floor(at);
+    vec2 part = clamp((at - whole - 0.5) * max(each, vec2(1.0)) + 0.5, 0.0, 1.0);
+    return texture(Source, (whole + 0.5 + part) * param.SourceSize.zw).rgb;
+}
+
+// There and back again, for bars wider than the game.
+vec2 fold(vec2 uv) { return 1.0 - abs(1.0 - mod(uv, 2.0)); }
+
+void main() {
+    vec2 room = roomy();
+    vec2 at = vTexCoord * room;
+    vec2 from = floor((room - vSize) * 0.5);
+    vec2 uv = (at - from) / vSize;
+    vec2 each = vSize * param.SourceSize.zw;
+    vec2 off = max(max(from - at, at - (from + vSize)), 0.0);
+    float away = max(off.x, off.y);
+
+    if (away <= 0.0) {
+        vec3 c = crisp(uv, each);
+        if (param.FM_GRID > 0.0) {
+            vec2 cell = fract(uv * param.SourceSize.xy);
+            vec2 edge = min(cell, 1.0 - cell) * each;
+            float gap = 1.0 - smoothstep(0.35, 1.1, min(edge.x, edge.y));
+            // Too few screen pixels for a grid: it would only darken.
+            c *= 1.0 - smoothstep(2.0, 4.0, min(each.x, each.y)) * gap * param.FM_GRID * 0.6;
+        }
+        FragColor = vec4(c, 1.0);
+        return;
+    }
+
+    vec3 sum = vec3(0.0);
+    float weight = 0.0;
+    // It loses its focus as it leaves the edge.
+    float soft = param.FM_BLUR * (0.55 + 0.45 * smoothstep(0.0, 60.0, away));
+    for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+        vec2 step_ = vec2(float(x), float(y));
+        float w = exp(-dot(step_, step_) * 0.35);
+        sum += w * texture(Source, fold(uv + step_ * soft * param.SourceSize.zw * 0.8)).rgb;
+        weight += w;
+    }
+    vec3 c = sum / weight;
+
+    vec2 bar = max((room - vSize) * 0.5, vec2(1.0));
+    float far = clamp(max(off.x / bar.x, off.y / bar.y), 0.0, 1.0);
+    c *= param.FM_LIGHT * (1.0 - param.FM_FADE * far);
+    float past = away - param.FM_LINE;
+    c *= 1.0 - param.FM_SHADE * exp(-max(past, 0.0) / 14.0);
+    if (param.FM_LINE > 0.0) c *= clamp(past, 0.0, 1.0);
+    FragColor = vec4(c, 1.0);
+}

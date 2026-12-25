@@ -214,6 +214,20 @@ She never gets sick or sad, and she never costs real money. After a long time aw
 
 ![Cappy's room](pictures/cappy.jpg)
 
+## Fill the black bars
+
+A Game Boy Advance game doesn't fill a wide screen. FITA can fill the rest with the game's own edges, mirrored and softened, behind a thin dark line. RetroArch draws it, so it works for games you play there: handhelds, 8 and 16-bit consoles, and PlayStation.
+
+1. Close RetroArch. In FITA, open **Settings > Fill the Black Bars** and turn it on.
+2. Choose RetroArch's folder. It's called **RetroArch**, in the device's own storage.
+3. Start a game.
+
+**Reflection**, **Dark Line** and **Pixel Grid** change how it looks, from the next game you start. A shader you saved for one game or folder in RetroArch still comes first.
+
+If you don't see it, set **Settings > Drivers > Video** in RetroArch to **vulkan** and restart it. The RetroArch from Google Play can't see the files FITA makes. The one in Get Apps can.
+
+Turn it off and RetroArch is as it was: FITA kept a copy of the settings it changed.
+
 ## When something doesn't work
 
 | What you see | Try this |

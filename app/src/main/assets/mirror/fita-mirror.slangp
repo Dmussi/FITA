@@ -1,0 +1,9 @@
+# FITA Mirror: the game's own edges, reflected in the black bars.
+# RetroArch: Settings > Video > Scaling: Integer Scale off, Aspect Ratio Full. Vulkan or glcore.
+shaders = 1
+
+shader0 = fita-mirror.slang
+filter_linear0 = true
+scale_type0 = viewport
+scale0 = 1.0
+wrap_mode0 = clamp_to_edge

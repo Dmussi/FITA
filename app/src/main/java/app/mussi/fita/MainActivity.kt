@@ -441,6 +441,7 @@ class MainActivity : Activity() {
         menu.row("Games and Artwork") { files() }
         menu.row("Accounts and Saves") { accounts() }
         menu.row("Look and Sound", Look.room(this).name) { looks() }
+        if (Emulators.retroArch(this) != null) menu.row("Fill the Black Bars", if (bars.on) "On" else "Off") { bars() }
         if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings() }
         menu.row("Check for a New FITA", packageManager.getPackageInfo(packageName, 0).versionName?.substringAfter("-")) {
             toast("Looking…")
@@ -477,6 +478,44 @@ class MainActivity : Activity() {
         LookPanel(this, ::looked, Pair({ prefs.getBoolean("capy", true) }, { on: Boolean -> prefs.edit().putBoolean("capy", on).apply(); shelf.capy(on) })) {
             runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), PICTURE) }.onFailure { toast("This device has no picture picker.") }
         }.show()
+    }
+
+    // ---- The black bars ----------------------------------------------------
+
+    private val bars by lazy { Bars(this) }
+    /** A game's own edges, mirrored where the screen would be black. RetroArch draws it. */
+    private fun bars(at: Int = 0) {
+        if (bars.blind()) {
+            GlassMenu(this, "Fill the Black Bars", "The RetroArch from Google Play can't see files FITA makes. The one in Get Apps can. Before you change: removing RetroArch can delete its saves, so copy them first.", R.drawable.capy_thinking)
+                .row("Get Apps") { AppsWindow(this, AppsWindow.EMULATORS).show() }.row("Back") { settings() }.open()
+            return
+        }
+        val menu = GlassMenu(this, "Fill the Black Bars", if (!bars.on) "Games that don't fill the screen get their own edges mirrored in the black bars. It works in RetroArch, for handhelds and older consoles. Your RetroArch settings are kept and come back when you turn it off."
+            else "Changes show the next time you start a game. Not there? In RetroArch, set Settings > Drivers > Video to vulkan.")
+        menu.row("Fill the Black Bars", if (bars.on) "On" else "Off") { if (bars.on) fill(false) else if (bars.ready) fill(true) else retroFolder() }
+        if (bars.on) {
+            fun <T> next(all: List<T>, now: T) = all[(all.indexOf(now) + 1) % all.size]
+            menu.row("Reflection", bars.light.label) { bars.light = next(app.mussi.fita.core.Mirror.Light.entries, bars.light); fill(true, 1) }
+            menu.row("Dark Line", bars.line.label) { bars.line = next(app.mussi.fita.core.Mirror.Line.entries, bars.line); fill(true, 2) }
+            menu.row("Pixel Grid", bars.grid.label) { bars.grid = next(app.mussi.fita.core.Mirror.Grid.entries, bars.grid); fill(true, 3) }
+        }
+        menu.row("Back") { settings() }
+        menu.open(at)
+    }
+    private fun retroFolder() = GlassMenu(this, "Choose RetroArch's folder", "It's called RetroArch, in the device's own storage. Open it, then choose Use This Folder. Close RetroArch first.", R.drawable.capy_thinking)
+        .row("Choose the Folder") { pick(RETRO) }.row("Not Now") { bars() }.open()
+
+    private fun fill(on: Boolean, at: Int = 0) {
+        if (busy.visibility == View.VISIBLE) return
+        busyTitle.text = if (on) "Setting up RetroArch…" else "Putting RetroArch back…"; busyLine.text = ""; busy.visibility = View.VISIBLE
+        worker.execute {
+            val r = runCatching { if (on) bars.turnOn() else bars.turnOff() }
+            runOnUiThread {
+                busy.visibility = View.GONE; if (isDestroyed) return@runOnUiThread
+                r.onFailure { toast(it.message ?: "It didn't work.") }.onSuccess { if (!on) toast("RetroArch is as it was.") }
+                if (r.isFailure && on && !bars.on) retroFolder() else bars(at)
+            }
+        }
     }
 
     // ---- Saves ----------------------------------------------------------
@@ -867,7 +906,9 @@ class MainActivity : Activity() {
 
     private fun pick(what: Int) {
         runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or if (what != MEDIA) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0), what) }
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or if (what != MEDIA) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0).apply {
+            if (what == RETRO) putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:RetroArch"))
+        }, what) }
             .onFailure { toast("This device has no folder picker.") }
     }
 
@@ -880,6 +921,11 @@ class MainActivity : Activity() {
                 val r = runCatching { Look.take(this, tree) }
                 runOnUiThread { if (!isDestroyed) r.onSuccess { Look.room(this, app.mussi.fita.core.Looks.room("own")!!); looked(); looks() }.onFailure { toast("That picture can't be read. Try another one.") } }
             }
+            return
+        }
+        if (what == RETRO) {
+            if (runCatching { contentResolver.takePersistableUriPermission(tree, Saves.RIGHTS) }.isFailure) return toast("Android didn't let FITA have that folder.")
+            worker.execute { val why = bars.choose(tree); runOnUiThread { if (!isDestroyed) { if (why != null) { toast(why); bars() } else fill(true) } } }
             return
         }
         if (what == SAVES) {
@@ -931,5 +977,5 @@ class MainActivity : Activity() {
         }
     }
 
-    private companion object { const val ROMS = 1; const val MEDIA = 2; const val SAVES = 3; const val PICTURE = 4 }
+    private companion object { const val ROMS = 1; const val MEDIA = 2; const val SAVES = 3; const val PICTURE = 4; const val RETRO = 5 }
 }

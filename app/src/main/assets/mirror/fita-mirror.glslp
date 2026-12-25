@@ -1,0 +1,7 @@
+# FITA Mirror, for RetroArch's "gl" video driver. (vulkan and glcore: fita-mirror.slangp)
+# Settings > Video > Scaling: Integer Scale off, Aspect Ratio Full.
+shaders = 1
+
+shader0 = fita-mirror.glsl
+filter_linear0 = true
+wrap_mode0 = clamp_to_edge

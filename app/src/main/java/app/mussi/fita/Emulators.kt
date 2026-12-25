@@ -73,6 +73,9 @@ object Emulators {
         runCatching { context.packageManager.getApplicationInfo(it, 0).enabled }.getOrDefault(false)
     }
 
+    /** The RetroArch that is here, if one is. */
+    fun retroArch(context: Context): String? = here(context, RETROARCH)
+
     /** RetroArch's cores by the names their makers gave them. */
     private val coreNames = mapOf(
         "gambatte" to "Gambatte", "mgba" to "mGBA", "sameboy" to "SameBoy", "gpsp" to "gpSP", "vbam" to "VBA-M",
