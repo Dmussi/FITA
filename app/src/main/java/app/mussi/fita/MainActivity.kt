@@ -120,6 +120,7 @@ class MainActivity : Activity() {
         plays.finish()
         show(Library.kept(this))
         if (library.isEmpty() && roms() != null) scan()
+        worker.execute { runCatching { bars.renew() } }
         // The first time, or a setup Android closed halfway.
         val at = prefs.getInt("setup", if (roms() == null) 0 else -1)
         if (at >= 0) foot.post { if (!isDestroyed) setUp(at) }

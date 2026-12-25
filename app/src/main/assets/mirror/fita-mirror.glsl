@@ -39,6 +39,8 @@ precision mediump float;
 uniform vec2 OutputSize;
 uniform vec2 TextureSize;
 uniform vec2 InputSize;
+uniform vec2 OrigTextureSize;
+uniform vec2 OrigInputSize;
 
 #ifdef PARAMETER_UNIFORM
 uniform float FM_LINE;
@@ -71,7 +73,7 @@ uniform mat4 MVPMatrix;
 void main() {
     gl_Position = MVPMatrix * VertexCoord;
     vTexCoord = TexCoord.xy * TextureSize / InputSize;
-    vec2 px = InputSize;
+    vec2 px = OrigInputSize.x > 0.5 ? OrigInputSize : InputSize;
     vec2 room = OutputSize;
     // Handhelds have square pixels; a console drew for a 4:3 television.
     float shape = px.x / px.y;
@@ -94,11 +96,19 @@ out vec4 FITA_OUT;
 IN_F vec2 vTexCoord;
 IN_F vec2 vSize;
 uniform sampler2D Texture;
+// The game's picture before any other shader: a reflection shows no grid or scanlines.
+uniform sampler2D OrigTexture;
 
 // The game may fill only a corner of its texture: never look past it.
+vec2 firstSize() { return OrigInputSize.x > 0.5 ? OrigInputSize : InputSize; }
+
 vec3 look(vec2 uv) {
     vec2 at = clamp(uv * InputSize, vec2(0.5), InputSize - 0.5);
     return SAMPLE(Texture, at / TextureSize).rgb;
+}
+vec3 bare(vec2 uv) {
+    vec2 at = clamp(uv * firstSize(), vec2(0.5), firstSize() - 0.5);
+    return OrigInputSize.x > 0.5 ? SAMPLE(OrigTexture, at / OrigTextureSize).rgb : SAMPLE(Texture, at / TextureSize).rgb;
 }
 
 // Pixels stay square and sharp at any size: only their edges are blended.
@@ -107,6 +117,15 @@ vec3 crisp(vec2 uv, vec2 each) {
     vec2 whole = floor(at);
     vec2 part = clamp((at - whole - 0.5) * max(each, vec2(1.0)) + 0.5, 0.0, 1.0);
     return look( (whole + 0.5 + part) / InputSize);
+}
+
+// Another shader may have drawn the game finer than it is shown here, with a grid or
+// scanlines of its own: averaged over each screen pixel, those stay even.
+vec3 shown(vec2 uv, vec2 each) {
+    if (min(each.x, each.y) > 0.99) return crisp(uv, each);
+    vec3 sum = vec3(0.0);
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) sum += look(uv + (vec2(float(x), float(y)) - 1.5) * 0.25 / vSize);
+    return sum / 16.0;
 }
 
 // There and back again, for bars wider than the game.
@@ -122,13 +141,14 @@ void main() {
     float away = max(off.x, off.y);
 
     if (away <= 0.0) {
-        vec3 c = crisp(uv, each);
+        vec3 c = shown(uv, each);
         if (FM_GRID > 0.0) {
-            vec2 cell = fract(uv * InputSize);
-            vec2 edge = min(cell, 1.0 - cell) * each;
+            vec2 cellSize = vSize / firstSize();
+            vec2 cell = fract(uv * firstSize());
+            vec2 edge = min(cell, 1.0 - cell) * cellSize;
             float gap = 1.0 - smoothstep(0.35, 1.1, min(edge.x, edge.y));
             // Too few screen pixels for a grid: it would only darken.
-            c *= 1.0 - smoothstep(2.0, 4.0, min(each.x, each.y)) * gap * FM_GRID * 0.6;
+            c *= 1.0 - smoothstep(2.0, 4.0, min(cellSize.x, cellSize.y)) * gap * FM_GRID * 0.6;
         }
         FITA_OUT = vec4(c, 1.0);
         return;
@@ -141,7 +161,7 @@ void main() {
     for (int y = 0; y < 5; y++) for (int x = 0; x < 5; x++) {
         vec2 step_ = vec2(float(x), float(y)) - 2.0;
         float w = exp(-dot(step_, step_) * 0.35);
-        sum += w * look( fold(uv + step_ * soft * (1.0 / InputSize) * 0.8));
+        sum += w * bare(fold(uv + step_ * soft / firstSize() * 0.8));
         weight += w;
     }
     vec3 c = sum / weight;

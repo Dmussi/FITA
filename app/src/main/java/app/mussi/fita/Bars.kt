@@ -76,12 +76,24 @@ class Bars(context: Context) {
     private fun book() = runCatching { JSONObject(kept.readText()) }.getOrDefault(JSONObject())
     private fun keep(o: JSONObject) { val next = File(kept.path + ".new"); next.writeText(o.toString()); check(next.renameTo(kept)) { "FITA has no room to keep your settings." } }
 
+    @Suppress("DEPRECATION") private fun version() = context.packageManager.getPackageInfo(context.packageName, 0).versionCode
+    private fun shader(config: String, top: Map<String, Doc>) {
+        val home = folder(config, Mirror.HOME, top); val inside = list(home)
+        for (f in Mirror.files) write(home, f, context.assets.open("mirror/$f").use { it.readBytes().toString(Charsets.UTF_8) }, inside)
+        prefs.edit().putInt("made", version()).apply()
+    }
+    /** Not on the main thread. A newer FITA can have a better shader. The cores' presets stay as they are. */
+    fun renew() {
+        if (!on || prefs.getInt("made", 0) == version()) return
+        val config = prefs.getString("config", null) ?: return
+        shader(config, list(config))
+    }
+
     /** Not on the main thread. Again after a choice changed. */
     fun turnOn() {
         val config = prefs.getString("config", null) ?: error("Choose RetroArch's folder first.")
         val top = list(config); val book = book()
-        val home = folder(config, Mirror.HOME, top); val inside = list(home)
-        for (f in Mirror.files) write(home, f, context.assets.open("mirror/$f").use { it.readBytes().toString(Charsets.UTF_8) }, inside)
+        shader(config, top)
         // From here on it has to be undone, also if it stops halfway.
         prefs.edit().putBoolean("on", true).apply()
         for (core in Mirror.cores.keys) {

@@ -20,6 +20,7 @@
 
 layout(push_constant) uniform Push {
     vec4 SourceSize;
+    vec4 OriginalSize;
     vec4 OutputSize;
     uint Rotation;
     float FM_LINE;
@@ -46,7 +47,7 @@ vec2 roomy() { return (param.Rotation & 1u) == 1u ? param.OutputSize.yx : param.
 void main() {
     gl_Position = global.MVP * Position;
     vTexCoord = TexCoord;
-    vec2 px = param.SourceSize.xy;
+    vec2 px = param.OriginalSize.xy;
     vec2 room = roomy();
     // Handhelds have square pixels; a console drew for a 4:3 television.
     float shape = px.x / px.y;
@@ -63,6 +64,8 @@ layout(location = 0) in vec2 vTexCoord;
 layout(location = 1) in vec2 vSize;
 layout(location = 0) out vec4 FragColor;
 layout(set = 0, binding = 2) uniform sampler2D Source;
+// The game's picture before any other shader: a reflection shows no grid or scanlines.
+layout(set = 0, binding = 3) uniform sampler2D Original;
 
 vec2 roomy() { return (param.Rotation & 1u) == 1u ? param.OutputSize.yx : param.OutputSize.xy; }
 
@@ -72,6 +75,15 @@ vec3 crisp(vec2 uv, vec2 each) {
     vec2 whole = floor(at);
     vec2 part = clamp((at - whole - 0.5) * max(each, vec2(1.0)) + 0.5, 0.0, 1.0);
     return texture(Source, (whole + 0.5 + part) * param.SourceSize.zw).rgb;
+}
+
+// Another shader may have drawn the game finer than it is shown here, with a grid or
+// scanlines of its own: averaged over each screen pixel, those stay even.
+vec3 shown(vec2 uv, vec2 each) {
+    if (min(each.x, each.y) > 0.99) return crisp(uv, each);
+    vec3 sum = vec3(0.0);
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) sum += texture(Source, uv + (vec2(float(x), float(y)) - 1.5) * 0.25 / vSize).rgb;
+    return sum / 16.0;
 }
 
 // There and back again, for bars wider than the game.
@@ -87,13 +99,14 @@ void main() {
     float away = max(off.x, off.y);
 
     if (away <= 0.0) {
-        vec3 c = crisp(uv, each);
+        vec3 c = shown(uv, each);
         if (param.FM_GRID > 0.0) {
-            vec2 cell = fract(uv * param.SourceSize.xy);
-            vec2 edge = min(cell, 1.0 - cell) * each;
+            vec2 cellSize = vSize * param.OriginalSize.zw;
+            vec2 cell = fract(uv * param.OriginalSize.xy);
+            vec2 edge = min(cell, 1.0 - cell) * cellSize;
             float gap = 1.0 - smoothstep(0.35, 1.1, min(edge.x, edge.y));
             // Too few screen pixels for a grid: it would only darken.
-            c *= 1.0 - smoothstep(2.0, 4.0, min(each.x, each.y)) * gap * param.FM_GRID * 0.6;
+            c *= 1.0 - smoothstep(2.0, 4.0, min(cellSize.x, cellSize.y)) * gap * param.FM_GRID * 0.6;
         }
         FragColor = vec4(c, 1.0);
         return;
@@ -106,7 +119,7 @@ void main() {
     for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
         vec2 step_ = vec2(float(x), float(y));
         float w = exp(-dot(step_, step_) * 0.35);
-        sum += w * texture(Source, fold(uv + step_ * soft * param.SourceSize.zw * 0.8)).rgb;
+        sum += w * texture(Original, fold(uv + step_ * soft * param.OriginalSize.zw * 0.8)).rgb;
         weight += w;
     }
     vec3 c = sum / weight;
