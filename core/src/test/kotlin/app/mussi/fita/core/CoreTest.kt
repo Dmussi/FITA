@@ -643,6 +643,24 @@ wide screen and wraps early.
         for (r in Looks.rooms) if (r.id !in setOf("clock", "own", "sunset")) for (e in listOf("", "_soft")) assertTrue(r.id + e, java.io.File(assets, "rooms/${r.id}$e.webp").isFile)
     }
 
+    @Test fun aShaderOfRetroArchGoesBeforeTheMirror() {
+        val files = mapOf(
+            "crt/b.slangp" to "#reference \"../crt/a.slangp\"\nSHARP = 0.5 // softer\n",
+            "crt/a.slangp" to "shaders = 2\nshader0 = \"../blurs/x.slang\" # first\nscale_type0 = source\nscale0 = 2.0\nalias0 = One\nshader1 = shaders/y.slang\nfilter_linear1 = true\ntextures = \"MASK;T2\"\nMASK = shaders/mask.png\nMASK_linear = true\nT2 = ../t.png\nSHARP = 1.0\nfeedback_pass = 0\n",
+            "crt/c.slangp" to "shaders = \"1\"\nshader0 = \"y.slang\"\nscale_type_x0 = \"viewport\"\nscale_x0 = \"0.5\"\nscale_type_y0 = \"absolute\"\nscale_y0 = \"300\"\n")
+        val out = Mirror.preset("mGBA", Mirror.Light.MEDIUM, Mirror.Line.THIN, Slang.flat("crt/b.slangp", files::getValue), Slang.size(1920, 1080, Mirror.shape("gba"))).lines()
+        for (l in listOf("shaders = \"3\"", "shader0 = \"../fita/slang/blurs/x.slang\"", "alias0 = \"One\"", "scale_type_x0 = \"source\"", "scale_y0 = \"2.0\"", "shader1 = \"../fita/slang/crt/shaders/y.slang\"",
+            "scale_type_x1 = \"absolute\"", "scale_x1 = \"1620\"", "scale_y1 = \"1080\"", "shader2 = \"../fita/fita-mirror.slang\"", "scale_type2 = \"viewport\"", "MASK = \"../fita/slang/crt/shaders/mask.png\"", "T2 = \"../fita/slang/t.png\"",
+            "MASK_linear = \"true\"", "SHARP = \"0.5\"", "FM_LIGHT = \"0.55\"")) assertTrue(l, l in out)
+        assertTrue(Mirror.ours(out.joinToString("\n"))); assertTrue(out.none { "feedback" in it })
+        val c = Slang.before(Slang.flat("crt/c.slangp", files::getValue), 1440 to 1080, "", "m", emptyList())
+        assertTrue("scale_x0 = \"720\"" in c && "scale_y0 = \"300\"" in c)
+        assertEquals(listOf("blurs/x.slang", "crt/shaders/y.slang", "crt/shaders/mask.png", "t.png"), Slang.needs("crt/a.slangp", files.getValue("crt/a.slangp").toByteArray()))
+        assertEquals(listOf("inc/a.inc"), Slang.needs("crt/y.slang", "  #include \"../inc/a.inc\"\n// x".toByteArray()))
+        assertTrue(runCatching { Slang.beside("a.slangp", "../../x") }.isFailure)
+        assertEquals("guest / fast 2", Slang.name("crt/guest/fast-2.slangp")); assertEquals("CRT", Slang.kind("crt/a.slangp"))
+    }
+
     @Test fun theMirrorLeavesEverythingElseAsItWas() {
         val old = "video_smooth = \"true\"\naspect_ratio_index = \"22\"\ninput_overlay = \"x = y\"\n"
         val on = Mirror.with(old)

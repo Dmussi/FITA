@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import app.mussi.fita.core.Mirror
+import app.mussi.fita.core.Slang
 import org.json.JSONObject
 import java.io.File
 
@@ -25,8 +26,14 @@ class Bars(context: Context) {
     var line: Mirror.Line get() = Mirror.Line.entries[prefs.getInt("line", 1).coerceIn(0, 2)]; set(v) = prefs.edit().putInt("line", v.ordinal).apply()
     // Before there were looks, "grid" was one switch for every system: 0 off, 1 soft, 2 strong.
     var strength: Mirror.Strength get() = Mirror.Strength.entries[prefs.getInt("strength", if (prefs.getInt("grid", 0) == 0) 1 else prefs.getInt("grid", 0).coerceIn(1, 2) * 2 - 2)]; set(v) = prefs.edit().putInt("strength", v.ordinal).apply()
-    fun look(system: String): Mirror.Look = prefs.getString("look.$system", null)?.let { n -> Mirror.Look.entries.firstOrNull { it.name == n } } ?: if (prefs.getInt("grid", 0) > 0) Mirror.Look.GRID else Mirror.Look.NONE
-    fun look(systems: Collection<String>, look: Mirror.Look) = prefs.edit().apply { for (s in systems) putString("look.$s", look.name) }.apply()
+    /** The name of one of FITA's looks, or the path of one of RetroArch's shaders. */
+    fun look(system: String): String = prefs.getString("look.$system", null) ?: if (prefs.getInt("grid", 0) > 0) Mirror.Look.GRID.name else Mirror.Look.NONE.name
+    fun look(systems: Collection<String>, look: String) = prefs.edit().apply { for (s in systems) putString("look.$s", look) }.apply()
+    private fun simple(look: String) = Mirror.Look.entries.firstOrNull { it.name == look }
+    fun label(look: String) = simple(look)?.label ?: Slang.name(look)
+    /** RetroArch's shaders that were tried with FITA's. */
+    val shaders: List<String> by lazy { this.context.assets.open("shaders.txt").use { it.reader().readLines() }.filter { it.isNotEmpty() } }
+    val recent: List<String> get() = prefs.getString("recent", "").orEmpty().split('\n').filter { it in shaders }
     private val tree: Uri? get() = prefs.getString("tree", null)?.let(Uri::parse)
     val ready get() = tree != null
     fun uses(folder: Uri) = folder == tree
@@ -53,11 +60,9 @@ class Bars(context: Context) {
         DocumentsContract.getDocumentId(DocumentsContract.createDocument(files, uri(dir), type, name) ?: error("$name couldn't be made."))
     private fun folder(dir: String, name: String, there: Map<String, Doc>) = there[name]?.also { check(it.folder) { "$name isn't a folder." } }?.id ?: make(dir, Document.MIME_TYPE_DIR, name)
     private fun read(d: Doc) = (files.openInputStream(uri(d.id)) ?: error("A file can't be read.")).use { it.readBytes().toString(Charsets.UTF_8) }
-    private fun write(dir: String, name: String, text: String, there: Map<String, Doc>) {
-        val d = there[name]
-        if (d != null && read(d) == text) return
-        (files.openOutputStream(uri(d?.id ?: make(dir, "application/octet-stream", name)), "wt") ?: error("$name can't be written.")).use { it.write(text.toByteArray()) }
-    }
+    private fun write(dir: String, name: String, text: String, there: Map<String, Doc>) { if (there[name]?.let(::read) != text) write(dir, name, text.toByteArray(), there) }
+    private fun write(dir: String, name: String, bytes: ByteArray, there: Map<String, Doc>) =
+        (files.openOutputStream(uri(there[name]?.id ?: make(dir, "application/octet-stream", name)), "wt") ?: error("$name can't be written.")).use { it.write(bytes) }
     private fun drop(d: Doc) { DocumentsContract.deleteDocument(files, uri(d.id)) }
 
     /** The player's choice: RetroArch's folder, or the config folder in it. Else why not. */
@@ -90,12 +95,79 @@ class Bars(context: Context) {
         if (!on || prefs.getInt("made", 0) == version()) return
         val config = prefs.getString("config", null) ?: return
         shader(config, list(config))
+        // Looks from before FITA noted who wears what.
+        if (prefs.all.keys.any { it.startsWith("look.") } && Mirror.cores.keys.none { prefs.contains("mark.$it") }) turnOn()
     }
 
-    private fun preset(core: String, kind: String, system: String) = Mirror.preset(core, kind, light, line, look(system), strength)
+    // ---- RetroArch's own shaders ---------------------------------------------------
+
+    private val cache = File(this.context.filesDir, "slang/${Slang.VERSION.take(8)}")
+    /** Gets [path] and all it's made of, unless it's here. Not on the main thread. */
+    fun fetch(path: String, say: (String) -> Unit = {}) {
+        val seen = LinkedHashSet<String>(); var next = listOf(path)
+        val hands = java.util.concurrent.Executors.newFixedThreadPool(6)
+        try {
+            while (next.isNotEmpty()) {
+                val got = next.filter(seen::add).map { p -> hands.submit(java.util.concurrent.Callable {
+                    val f = File(cache, p)
+                    if (!f.isFile) {
+                        val b = Store.bytes(Slang.address(p), 48 shl 20); f.parentFile!!.mkdirs()
+                        val part = File.createTempFile("part", null, f.parentFile); part.writeBytes(b); check(part.renameTo(f)) { "FITA has no room for this shader." }
+                    }
+                    Slang.needs(p, f.readBytes())
+                }) }
+                next = got.flatMap { try { it.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e } }.distinct().filter { it !in seen }
+                if (next.isNotEmpty()) say("${seen.size} files, ${next.size} more")
+            }
+        } finally { hands.shutdownNow() }
+    }
+    private val placed = HashSet<String>()
+    /** Puts a shader that was fetched in RetroArch's folder, once while FITA runs. */
+    @Synchronized private fun place(path: String) {
+        if (path in placed) return
+        val config = prefs.getString("config", null) ?: return
+        class Dir(val id: String, val there: Map<String, Doc>)
+        val dirs = HashMap<String, Dir>()
+        fun dir(p: String): Dir = dirs.getOrPut(p) {
+            if (p.isEmpty()) folder(config, Mirror.HOME, list(config)).let { h -> folder(h, Mirror.SHADERS, list(h)) }.let { Dir(it, list(it)) }
+            else { val up = dir(p.substringBeforeLast('/', "")); val id = folder(up.id, p.substringAfterLast('/'), up.there); Dir(id, list(id)) }
+        }
+        val seen = LinkedHashSet<String>(); var next = listOf(path)
+        while (next.isNotEmpty()) next = next.filter(seen::add).flatMap { Slang.needs(it, File(cache, it).readBytes()) }.filter { it !in seen }
+        // Presets are only read by FITA.
+        val done = prefs.getStringSet("placed", null).orEmpty(); val now = HashSet(done)
+        for (p in seen) if (!p.endsWith(".slangp")) {
+            val d = dir(p.substringBeforeLast('/', "")); val name = p.substringAfterLast('/')
+            val mark = "${Slang.VERSION.take(8)}/$p"
+            if (name !in d.there || mark !in done) { write(d.id, name, File(cache, p).readBytes(), d.there); now += mark }
+        }
+        prefs.edit().putStringSet("placed", now).apply(); placed += path
+    }
+
+    // ---- Who looks how -----------------------------------------------------------
+
+    private val room: Pair<Int, Int> get() { val p = android.graphics.Point()
+        @Suppress("DEPRECATION") (context.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealSize(p); return p.x to p.y }
+    /** Changes when a core's preset has to be written again. */
+    private fun mark(system: String) = look(system).let { l -> "$light $line $l " + if (simple(l) != null) "$strength" else "$room ${Slang.VERSION}" }
+    private fun preset(core: String, kind: String, system: String): String {
+        val l = look(system)
+        // The gl driver can't use these: there the game stays plain.
+        if (simple(l) != null || kind != "slangp") return Mirror.preset(core, kind, light, line, simple(l) ?: Mirror.Look.NONE, strength)
+        val (w, h) = room
+        return Mirror.preset(core, light, line, Slang.flat(l, { File(cache, it).readText() }), Slang.size(w, h, Mirror.shape(system)))
+    }
     private fun wear(core: String, system: String, dir: String, there: Map<String, Doc>) {
-        for (k in Mirror.kinds) write(dir, "$core.$k", preset(core, k, system), there)
-        prefs.edit().putString("worn.$core", system).putString("text.$core", preset(core, "slangp", system)).apply()
+        val l = look(system); if (simple(l) == null) { fetch(l); place(l) }
+        val mark = mark(system); val texts = Mirror.kinds.associateWith { preset(core, it, system) }
+        for ((k, t) in texts) write(dir, "$core.$k", t, there)
+        prefs.edit().putString("worn.$core", system).putString("mark.$core", mark).apply { for ((k, t) in texts) putString("text.$core.$k", t) }.apply()
+    }
+    /** Not on the main thread. One of RetroArch's shaders was chosen: get it before anything changes. */
+    fun choose(systems: Collection<String>, path: String, say: (String) -> Unit) {
+        fetch(path, say)
+        prefs.edit().putString("recent", (listOf(path) + recent.filter { it != path }).take(6).joinToString("\n")).apply()
+        look(systems, path); say("Putting it in RetroArch…"); restyle(systems)
     }
     /** Not on the main thread. After the look of [systems] changed. */
     fun restyle(systems: Collection<String>) {
@@ -111,14 +183,14 @@ class Bars(context: Context) {
     /** One core can play several systems. True when it already has the look of [system]. */
     fun worn(core: String, system: String): Boolean {
         val folder = Mirror.folder(core) ?: return true
-        return !on || prefs.getString("text.$folder", null).let { it == null || it == preset(folder, "slangp", system) }
+        return !on || prefs.getString("mark.$folder", null).let { it == null || it == mark(system) }
     }
     /** Not on the main thread. Just before a game of [system] starts. A preset the player saved in RetroArch stays. */
     fun dress(core: String, system: String) {
         val folder = Mirror.folder(core) ?: return
         val dir = list(prefs.getString("config", null) ?: return)[folder]?.id ?: return
         val there = list(dir)
-        if (Mirror.kinds.any { k -> there["$folder.$k"]?.let(::read)?.let { it != prefs.getString("text.$folder", null)?.replace(".slangp", ".$k") } == true }) return
+        if (Mirror.kinds.any { k -> there["$folder.$k"]?.let(::read)?.let { it != prefs.getString("text.$folder.$k", null) } == true }) return
         wear(folder, system, dir, there)
     }
 
@@ -159,7 +231,8 @@ class Bars(context: Context) {
             }
             if (was != null) { book.remove(core); keep(book) }
         }
-        top[Mirror.HOME]?.let { h -> val inside = list(h.id); for (f in Mirror.files) inside[f]?.let(::drop); if (list(h.id).isEmpty()) drop(h) }
-        prefs.edit().apply { putBoolean("on", false); for (core in Mirror.cores.keys) { remove("worn.$core"); remove("text.$core") } }.apply()
+        top[Mirror.HOME]?.let { h -> val inside = list(h.id); for (f in Mirror.files + Mirror.SHADERS) inside[f]?.let(::drop); if (list(h.id).isEmpty()) drop(h) }
+        placed.clear()
+        prefs.edit().apply { putBoolean("on", false); for (core in Mirror.cores.keys) { remove("worn.$core"); remove("mark.$core"); for (k in Mirror.kinds) remove("text.$core.$k") }; remove("placed") }.apply()
     }
 }

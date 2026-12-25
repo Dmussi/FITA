@@ -157,6 +157,8 @@ class GlassMenu(private val activity: Activity, title: String, note: String? = n
         when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> if (down) light(lit - 1)
             KeyEvent.KEYCODE_DPAD_DOWN -> if (down) light(lit + 1)
+            KeyEvent.KEYCODE_BUTTON_L1 -> if (down) light(lit - 8)
+            KeyEvent.KEYCODE_BUTTON_R1 -> if (down) light(lit + 8)
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (!down) rows.getChildAt(lit)?.performClick()
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BACK -> if (!down) dismiss()
             else -> return false

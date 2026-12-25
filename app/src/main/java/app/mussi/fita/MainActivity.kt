@@ -602,7 +602,7 @@ class MainActivity : Activity() {
         var n = 0
         fun line(name: String, ids: List<String>) {
             val here = n++; val looks = ids.map(bars::look).distinct()
-            menu.row(name, looks.singleOrNull()?.label ?: "Mixed") { look(name, ids, here) }
+            menu.row(name, looks.singleOrNull()?.let(bars::label) ?: "Mixed") { look(name, ids, here) }
         }
         if (small.size > 1) line("All Handhelds", small.map { it.id })
         if (tv.size > 1) line("All TV Consoles", tv.map { it.id })
@@ -616,16 +616,37 @@ class MainActivity : Activity() {
         val now = ids.map(bars::look).distinct().singleOrNull(); val all = app.mussi.fita.core.Mirror.Look.entries
         val pictures = intArrayOf(R.drawable.screen_none, R.drawable.screen_grid, R.drawable.screen_dots, R.drawable.screen_lcd, R.drawable.screen_lines, R.drawable.screen_crt)
         val menu = GlassMenu(this, name)
-        for (l in all) menu.row(if (l == now) "✓  ${l.label}" else l.label, l.about, pictures[l.ordinal]) { bars.look(ids, l); fill(true, work = { bars.restyle(ids) }) { screens(at) } }
+        for (l in all) menu.row(if (l.name == now) "✓  ${l.label}" else l.label, l.about, pictures[l.ordinal]) { bars.look(ids, l.name); fill(true, work = { bars.restyle(ids) }) { screens(at) } }
+        val own = now?.takeIf { n -> all.none { it.name == n } }
+        menu.row(if (own != null) "✓  RetroArch Shaders" else "RetroArch Shaders", own?.let(bars::label) ?: "All of them, for experts") { kinds(name, ids, at) }
         menu.row("Back") { screens(at) }
-        menu.open(now?.ordinal ?: 0)
+        menu.open(all.indexOfFirst { it.name == now }.let { if (it >= 0) it else if (own != null) all.size else 0 })
+    }
+    /** Every shader RetroArch has that goes with the reflection. FITA gets the one that's chosen and puts it before its own. */
+    private fun kinds(name: String, ids: List<String>, at: Int) {
+        val menu = GlassMenu(this, "RetroArch Shaders", "For $name. FITA downloads the one you choose and puts it on the game only. Some are heavy: if a game gets slow, choose another. They need the vulkan or glcore driver.")
+        fun choose(path: String) { fill(true, work = { bars.choose(ids, path) { s -> runOnUiThread { busyLine.text = s } } }, says = "Getting the shader…") { screens(at) } }
+        val now = ids.map(bars::look).distinct().singleOrNull()
+        for (r in bars.recent) menu.row(if (r == now) "✓  ${bars.label(r)}" else bars.label(r), "Recent") { choose(r) }
+        val first = listOf("handheld", "crt", "scanlines")
+        for ((_, all) in bars.shaders.groupBy { it.substringBefore('/') }.toList().sortedBy { (k, _) -> first.indexOf(k).let { if (it < 0) 9 else it } }) {
+            val kind = app.mussi.fita.core.Slang.kind(all.first())
+            menu.row(kind, "${all.size}") {
+                val list = GlassMenu(this, kind, "L1 and R1 jump through the list.")
+                for (p in all) list.row(if (p == now) "✓  ${bars.label(p)}" else bars.label(p)) { choose(p) }
+                list.row("Back") { kinds(name, ids, at) }
+                list.open(all.indexOf(now).coerceAtLeast(0))
+            }
+        }
+        menu.row("Back") { look(name, ids, at) }
+        menu.open()
     }
     private fun retroFolder() = GlassMenu(this, "Choose RetroArch's folder", "It's called RetroArch, in the device's own storage. Open it, then choose Use This Folder. Close RetroArch first.", R.drawable.capy_thinking)
         .row("Choose the Folder") { pick(RETRO) }.row("Not Now") { bars() }.open()
 
-    private fun fill(on: Boolean, at: Int = 0, work: () -> Unit = { if (on) bars.turnOn() else bars.turnOff() }, then: () -> Unit = { bars(at) }) {
+    private fun fill(on: Boolean, at: Int = 0, work: () -> Unit = { if (on) bars.turnOn() else bars.turnOff() }, says: String = if (on) "Setting up RetroArch…" else "Putting RetroArch back…", then: () -> Unit = { bars(at) }) {
         if (busy.visibility == View.VISIBLE) return
-        busyTitle.text = if (on) "Setting up RetroArch…" else "Putting RetroArch back…"; busyLine.text = ""; busy.visibility = View.VISIBLE
+        busyTitle.text = says; busyLine.text = ""; busy.visibility = View.VISIBLE
         worker.execute {
             val r = runCatching(work)
             runOnUiThread {
