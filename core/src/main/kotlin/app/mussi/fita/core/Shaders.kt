@@ -37,7 +37,7 @@ uniform float uMirror;
 uniform float uEdge;
 uniform int uSurface;
 uniform bool uHasPicture;
-uniform bool uAway;
+uniform float uAway;
 uniform sampler2D uPicture;
 in vec3 vPlace;
 in vec3 vNormal;
@@ -46,7 +46,7 @@ in vec2 vUv;
 out vec4 outColour;
 
 // A game that isn't here now: its colours gone, and its light.
-vec3 seen(vec3 c) { return uAway ? vec3(dot(c, vec3(0.299, 0.587, 0.114))) * 0.42 : c; }
+vec3 seen(vec3 c) { return mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))) * 0.42, uAway); }
 
 vec3 linear(vec3 c) { return c * c * (c * 0.305 + 0.695); }
 

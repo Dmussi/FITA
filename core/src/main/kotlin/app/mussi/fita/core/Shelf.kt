@@ -37,9 +37,14 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
     var stage = Stage.BROWSING; private set
     /** The game's media is all the way in: start the game. */
     var onInserted: (Int) -> Unit = {}
+    /** False for a game that can't be played now: its box opens, but it doesn't go in. */
+    var mayPlay: (Int) -> Boolean = { true }
+    /** A was pressed on an open box whose game can't be played. */
+    var onBarred: (Int) -> Unit = {}
 
     private val place = Spring(0f, 13f)
-    private var opened = 0f
+    /** How far the front box is open: 0 to 1. */
+    var opened = 0f; private set
     /** The open box is shut again and turned round, to read its back: 0 to 1. */
     private val flip = Spring(0f, 7f)
     /** A was pressed while its back was up: it goes in once it has turned round. */
@@ -94,7 +99,7 @@ class Shelf(private val modelOf: (Int) -> BoxModel, private val mediaOf: (Int) -
         if (count == 0) return false
         when (stage) {
             Stage.BROWSING, Stage.CLOSING -> stage = Stage.OPENING
-            Stage.OPENING, Stage.OPEN -> if (flip.value > .03f) { flip.target = 0f; wanted = true } else { front(); opened = max(opened, .72f); deck = deckOf(index); heard = 0f; stage = Stage.INSERTING }
+            Stage.OPENING, Stage.OPEN -> if (!mayPlay(index)) { onBarred(index); return false } else if (flip.value > .03f) { flip.target = 0f; wanted = true } else { front(); opened = max(opened, .72f); deck = deckOf(index); heard = 0f; stage = Stage.INSERTING }
             // Seen it before: straight to the game.
             Stage.INSERTING -> if (deck != null && inserted * Decks.ALL > .35f) { inserted = 1f; stage = Stage.INSIDE; onInserted(index) } else return false
             else -> return false

@@ -66,7 +66,7 @@ Games can also be one or two folders deeper, like `psx/Game Name/Game Name.cue`.
 
 ### More than one ROM folder
 
-Games on the device and on a card? **Settings > Games and Artwork > ROM Folders > Add Another Folder**, as many as you like. Their games stand on one shelf, and a game that lies at the same place in two folders is there once. While a card is out its games stay on the shelf in grey and can't be opened. They get their colors back when the card does.
+Games on the device and on a card? **Settings > Games and Artwork > ROM Folders > Add Another Folder**, as many as you like. Their games stand on one shelf, and a game that lies at the same place in two folders is there once. While a card is out its games stay on the shelf in grey. You can still open a box and look inside, but the game can't be played. They get their colors back when the card does.
 
 ## Buttons
 

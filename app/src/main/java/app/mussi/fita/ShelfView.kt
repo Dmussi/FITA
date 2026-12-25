@@ -69,10 +69,11 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
     fun lobby() { inLobby = true; act { painter.leave() } }
     fun move(by: Int) = act { if (painter.lobbyUp) painter.lobby.move(by) else painter.shelf.move(by) }
     fun go(to: Int) = act { if (painter.lobbyUp) painter.lobby.go(to) else painter.shelf.go(to) }
-    fun press() { if (mayPress()) act { painter.shelf.press() } }
-    /** Main thread: false when the front game can't be opened now. */
-    var mayPress: () -> Boolean = { true }
-    /** The games that can't be played now, by [Game.id]: they stand there in grey. */
+    fun press() = act { painter.shelf.press() }
+    /** Main thread: a game that can't be played now was asked for. */
+    var onBarred: (Int) -> Unit = {}
+    /** The games that can't be played now, by [Game.id]: they stand there in grey,
+     *  and show their colours while their box is open. */
     fun away(ids: Set<String>) = act { painter.away(ids) }
     /** Main thread's own note of which of the two is up. */
     private var inLobby = true
@@ -134,7 +135,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
                     if (abs(off) < 1f) onEnter() else move(if (off > 0) 1 else -1)
                 } else {
                     val off = (e.x - width / 2f) / (height * .30f)
-                    if (abs(off) < 1f) press() else act { if (!painter.shelf.move(if (off > 0) (off + .4f).toInt().coerceAtLeast(1) else (off - .4f).toInt().coerceAtMost(-1))) post { press() } }
+                    if (abs(off) < 1f) press() else act { if (!painter.shelf.move(if (off > 0) (off + .4f).toInt().coerceAtLeast(1) else (off - .4f).toInt().coerceAtMost(-1))) painter.shelf.press() }
                 }
                 speed?.recycle(); speed = null
             }
@@ -259,6 +260,8 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             games = list; grey()
             shelf.onCue = { c -> post { Sounds.play(when (c) { Shelf.Cue.SLOT -> Sounds.Of.SLOT; Shelf.Cue.POWER -> Sounds.Of.POWER; Shelf.Cue.SCREEN -> Sounds.Of.SCREEN; else -> Sounds.Of.DOOR }) } }
             shelf.onInserted = { i -> post { onPlay(i) } }
+            shelf.mayPlay = { it !in greyGames }
+            shelf.onBarred = { i -> post { onBarred(i) } }
             shelf.show(list.size, index.coerceIn(0, maxOf(0, list.size - 1)))
             toldIndex = -1
             if (lobbyUp) capy.jump() else capy.cross()
@@ -535,16 +538,18 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         /** A console: its picture is loaded the first time it is seen. */
         private fun photo(d: Draw) {
             val place = consoles[d.game]
-            part(d, 1f, photos.getOrPut(place.look) { texture(Consoles.picture(context, place), true) }, d.game in greyPlaces)
+            part(d, 1f, photos.getOrPut(place.look) { texture(Consoles.picture(context, place), true) }, if (d.game in greyPlaces) 1f else 0f)
         }
 
-        private fun part(d: Draw, light: Float, wear: Int = 0, grey: Boolean = d.game in greyGames) {
+        private fun greyness(game: Int) = if (game !in greyGames) 0f else if (game == shelf.index) 1f - ease(shelf.opened) else 1f
+
+        private fun part(d: Draw, light: Float, wear: Int = 0, grey: Float = greyness(d.game)) {
             val c = if (d.part.surface == Surface.WOOD) Look.wood else d.part.colour
             val picture = d.part.picture != Picture.NONE
             glUniformMatrix4fv(solid["uAt"], 1, false, d.at.m, 0)
             glUniform3f(solid["uColour"], (c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f)
             glUniform1f(solid["uAlpha"], d.alpha * veil); glUniform1f(solid["uLight"], d.light * light)
-            glUniform1i(solid["uSurface"], d.part.surface.id); glUniform1i(solid["uHasPicture"], if (picture) 1 else 0); glUniform1i(solid["uAway"], if (grey) 1 else 0)
+            glUniform1i(solid["uSurface"], d.part.surface.id); glUniform1i(solid["uHasPicture"], if (picture) 1 else 0); glUniform1f(solid["uAway"], grey)
             if (picture) glBindTexture(GL_TEXTURE_2D, if (wear != 0) wear else if (d.part.picture == Picture.SHELL) dressed[d.game]?.pictures?.get(Picture.SHELL) ?: cart(games[d.game].system) else dressed[d.game]?.pictures?.let { it[d.part.picture] ?: if (d.part.picture == Picture.PLAY_LOW) it[Picture.PLAY] else null } ?: blank)
             val b = buffers.getOrPut(d.part.mesh) { upload(d.part.mesh) }
             glBindVertexArray(b.vao)

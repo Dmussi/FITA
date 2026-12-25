@@ -112,7 +112,7 @@ class MainActivity : Activity() {
         shelf.onSystem = { i -> if (place == null && i >= 0) { if (i != front) Sounds.play(Sounds.Of.TICK); front = i; label() } }
         shelf.onEnter = { press() }
         shelf.onPlay = ::play
-        shelf.mayPress = { !barred(games.getOrNull(index)) }
+        shelf.onBarred = { i -> barred(games.getOrNull(i)) }
         shelf.onCappy = ::cappy
         shelf.capy(prefs.getBoolean("capy", true))
         RommHome.arrived = ::arrived
@@ -217,7 +217,7 @@ class MainActivity : Activity() {
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(cards, news, RECEIVER_NOT_EXPORTED) else registerReceiver(cards, news)
     }
 
-    /** True when [game] can't be opened now. The player hears why. */
+    /** True when [game] can't be played now. The player hears why. */
     private fun barred(game: Game?): Boolean {
         if (game == null || game.id !in away) return false
         toast("This game's card or folder isn't available right now, so it can't be played.")
@@ -286,7 +286,7 @@ class MainActivity : Activity() {
             countText.text = "${index + 1} of ${games.size}"
             titleText.text = g?.let { (if (collections.has(Collections.FAVORITES, it)) "♥  " else "") + it.title }.orEmpty()
             hints.text = if (stage == Shelf.Stage.BROWSING || stage == Shelf.Stage.CLOSING) (if (gone) "Card or folder not available" else "A  Open") + "     B  Back     X  Favorite     Y  Search     L1 R1  System     L2 R2  Letter"
-                else "A  Play     B  Put back     R1  Turn Round" + if (g != null && manualHere(g)) "     Y  Manual" else ""
+                else (if (gone) "Card or folder not available" else "A  Play") + "     B  Put back     R1  Turn Round" + if (g != null && manualHere(g)) "     Y  Manual" else ""
         }
         // With a box open its cover says the title, and words over it don't read.
         val open = place != null && stage != Shelf.Stage.BROWSING
