@@ -618,15 +618,39 @@ class MainActivity : Activity() {
         val menu = GlassMenu(this, name)
         for (l in all) menu.row(if (l.name == now) "✓  ${l.label}" else l.label, l.about, pictures[l.ordinal]) { bars.look(ids, l.name); fill(true, work = { bars.restyle(ids) }) { screens(at) } }
         val own = now?.takeIf { n -> all.none { it.name == n } }
-        menu.row(if (own != null) "✓  RetroArch Shaders" else "RetroArch Shaders", own?.let(bars::label) ?: "All of them, for experts") { kinds(name, ids, at) }
+        menu.row(if (own != null) "✓  RetroArch Shaders" else "RetroArch Shaders", own?.let(bars::label) ?: "All of them, also combined") { stack(name, ids, at) }
         menu.row("Back") { screens(at) }
         menu.open(all.indexOfFirst { it.name == now }.let { if (it >= 0) it else if (own != null) all.size else 0 })
     }
-    /** Every shader RetroArch has that goes with the reflection. FITA gets the one that's chosen and puts it before its own. */
-    private fun kinds(name: String, ids: List<String>, at: Int) {
+    private fun wear(ids: List<String>, look: String, then: () -> Unit) = fill(true, work = { bars.choose(ids, look) { s -> runOnUiThread { busyLine.text = s } } }, says = "Getting the shader…", then = then)
+
+    /** The shaders on a system's games, one on top of the other. */
+    private fun stack(name: String, ids: List<String>, at: Int, lit: Int = 0) {
+        val now = ids.map(bars::look).distinct().singleOrNull().orEmpty(); val all = bars.stack(now); val top = bars.top(now)
+        if (all.isEmpty()) return kinds(name, ids, at, emptyList(), 0)
+        val menu = GlassMenu(this, "Shaders for $name", "The first one is drawn first, and each next one on top of it. Colors go before dots or lines. The reflection stays clean. If a game fills the whole screen, that mix doesn't work: take one out.")
+        for ((i, p) in all.withIndex()) menu.row("${i + 1}.  ${bars.label(p)}", app.mussi.fita.core.Slang.kind(p)) {
+            fun set(next: List<String>, where: Int) = wear(ids, bars.look(next, top)) { stack(name, ids, at, where) }
+            val one = GlassMenu(this, bars.label(p))
+            if (i > 0) one.row("Move Up", "Draw it earlier") { set(all.toMutableList().apply { add(i - 1, removeAt(i)) }, i - 1) }
+            if (i < all.size - 1) one.row("Move Down", "Draw it later") { set(all.toMutableList().apply { add(i + 1, removeAt(i)) }, i + 1) }
+            one.row("Change It") { kinds(name, ids, at, all, i) }
+            one.row("Take It Out") { val next = all.toMutableList().apply { removeAt(i) }; if (next.isEmpty()) wear(ids, top.name) { screens(at) } else set(next, 0) }
+            one.row("Back") { stack(name, ids, at, i) }
+            one.open()
+        }
+        if (all.size < 6) menu.row("Add a Shader on Top") { kinds(name, ids, at, all, all.size) }
+        val looks = app.mussi.fita.core.Mirror.Look.entries; val here = all.size + if (all.size < 6) 1 else 0
+        menu.row("FITA's Look on Top", top.label) { wear(ids, bars.look(all, looks[(top.ordinal + 1) % looks.size])) { stack(name, ids, at, here) } }
+        menu.row("Back") { screens(at) }
+        menu.open(lit)
+    }
+    /** Every shader RetroArch has that goes with the reflection. The chosen one becomes number [to] of those that are [there]. */
+    private fun kinds(name: String, ids: List<String>, at: Int, there: List<String>, to: Int) {
         val menu = GlassMenu(this, "RetroArch Shaders", "For $name. FITA takes the one you choose from RetroArch and puts it on the game only. One your RetroArch doesn't have is downloaded. Some are heavy: if a game gets slow, choose another. They need the vulkan or glcore driver.")
-        fun choose(path: String) { fill(true, work = { bars.choose(ids, path) { s -> runOnUiThread { busyLine.text = s } } }, says = "Getting the shader…") { screens(at) } }
-        val now = ids.map(bars::look).distinct().singleOrNull()
+        val top = ids.map(bars::look).distinct().singleOrNull()?.takeIf { there.isNotEmpty() }?.let(bars::top) ?: app.mussi.fita.core.Mirror.Look.NONE
+        fun choose(path: String) { val next = there.toMutableList(); if (to < next.size) next[to] = path else next.add(path); wear(ids, bars.look(next, top)) { stack(name, ids, at, to) } }
+        val now = there.getOrNull(to)
         for (r in bars.recent) menu.row(if (r == now) "✓  ${bars.label(r)}" else bars.label(r), "Recent") { choose(r) }
         val first = listOf("handheld", "crt", "scanlines")
         for ((_, all) in bars.shaders.groupBy { it.substringBefore('/') }.toList().sortedBy { (k, _) -> first.indexOf(k).let { if (it < 0) 9 else it } }) {
@@ -634,11 +658,11 @@ class MainActivity : Activity() {
             menu.row(kind, "${all.size}") {
                 val list = GlassMenu(this, kind, "L1 and R1 jump through the list.")
                 for (p in all) list.row(if (p == now) "✓  ${bars.label(p)}" else bars.label(p)) { choose(p) }
-                list.row("Back") { kinds(name, ids, at) }
+                list.row("Back") { kinds(name, ids, at, there, to) }
                 list.open(all.indexOf(now).coerceAtLeast(0))
             }
         }
-        menu.row("Back") { look(name, ids, at) }
+        menu.row("Back") { if (there.isEmpty()) look(name, ids, at) else stack(name, ids, at) }
         menu.open()
     }
     private fun retroFolder() = GlassMenu(this, "Choose RetroArch's folder", "It's called RetroArch, in the device's own storage. Open it, then choose Use This Folder. Close RetroArch first.", R.drawable.capy_thinking)

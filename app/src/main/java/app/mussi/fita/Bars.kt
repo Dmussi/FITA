@@ -26,11 +26,14 @@ class Bars(context: Context) {
     var line: Mirror.Line get() = Mirror.Line.entries[prefs.getInt("line", 1).coerceIn(0, 2)]; set(v) = prefs.edit().putInt("line", v.ordinal).apply()
     // Before there were looks, "grid" was one switch for every system: 0 off, 1 soft, 2 strong.
     var strength: Mirror.Strength get() = Mirror.Strength.entries[prefs.getInt("strength", if (prefs.getInt("grid", 0) == 0) 1 else prefs.getInt("grid", 0).coerceIn(1, 2) * 2 - 2)]; set(v) = prefs.edit().putInt("strength", v.ordinal).apply()
-    /** The name of one of FITA's looks, or the path of one of RetroArch's shaders. */
+    /** The name of one of FITA's looks, or the paths of RetroArch's shaders in their order with | between them, and at the end a look on top if there is one. */
     fun look(system: String): String = prefs.getString("look.$system", null) ?: if (prefs.getInt("grid", 0) > 0) Mirror.Look.GRID.name else Mirror.Look.NONE.name
     fun look(systems: Collection<String>, look: String) = prefs.edit().apply { for (s in systems) putString("look.$s", look) }.apply()
     private fun simple(look: String) = Mirror.Look.entries.firstOrNull { it.name == look }
-    fun label(look: String) = simple(look)?.label ?: Slang.name(look)
+    fun stack(look: String): List<String> = look.split('|').filter { it.endsWith(".slangp") }
+    fun top(look: String): Mirror.Look = simple(look.substringAfterLast('|')) ?: Mirror.Look.NONE
+    fun look(shaders: List<String>, top: Mirror.Look): String = if (shaders.isEmpty()) top.name else (shaders + listOfNotNull(top.name.takeIf { top != Mirror.Look.NONE })).joinToString("|")
+    fun label(look: String): String = simple(look)?.label ?: stack(look).let { s -> val more = s.size - 1 + if (top(look) == Mirror.Look.NONE) 0 else 1; Slang.name(s.first()) + if (more > 0) " + $more" else "" }
     /** RetroArch's shaders that were tried with FITA's. */
     val shaders: List<String> by lazy { this.context.assets.open("shaders.txt").use { it.reader().readLines() }.filter { it.isNotEmpty() } }
     val recent: List<String> get() = prefs.getString("recent", "").orEmpty().split('\n').filter { it in shaders }
@@ -173,25 +176,29 @@ class Bars(context: Context) {
     private val room: Pair<Int, Int> get() { val p = android.graphics.Point()
         @Suppress("DEPRECATION") (context.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealSize(p); return p.x to p.y }
     /** Changes when a core's preset has to be written again. */
-    private fun mark(system: String) = look(system).let { l -> "$light $line $l " + if (simple(l) != null) "$strength" else "$room ${Slang.VERSION}" }
+    private fun mark(system: String) = look(system).let { l -> "$light $line $l " + (if (top(l) != Mirror.Look.NONE) "$strength " else "") + if (simple(l) != null) "" else "$room ${Slang.VERSION}" }
     private fun preset(core: String, kind: String, system: String): String {
         val l = look(system)
-        // The gl driver can't use these: there the game stays plain.
-        if (simple(l) != null || kind != "slangp") return Mirror.preset(core, kind, light, line, simple(l) ?: Mirror.Look.NONE, strength)
-        val (w, h) = room; val cache = home(l)
-        return Mirror.preset(core, light, line, Slang.flat(l, { File(cache, it).readText() }), Slang.size(w, h, Mirror.shape(system)), if (cache == web) "web" else cache.name)
+        // The gl driver can't use these: there only the look is left.
+        if (simple(l) != null || kind != "slangp") return Mirror.preset(core, kind, light, line, top(l), strength)
+        val (w, h) = room
+        return Mirror.preset(core, light, line, top(l), strength, stack(l).map { p -> val cache = home(p); Triple(p, Slang.flat(p, { File(cache, it).readText() }), if (cache == web) "web" else cache.name) }, Slang.size(w, h, Mirror.shape(system)))
     }
     private fun wear(core: String, system: String, dir: String, there: Map<String, Doc>) {
-        val l = look(system); if (simple(l) == null) { fetch(l); place(l) }
+        val l = look(system); for (p in stack(l)) { fetch(p); place(p) }
         val mark = mark(system); val texts = Mirror.kinds.associateWith { preset(core, it, system) }
         for ((k, t) in texts) write(dir, "$core.$k", t, there)
         prefs.edit().putString("worn.$core", system).putString("mark.$core", mark).apply { for ((k, t) in texts) putString("text.$core.$k", t) }.apply()
     }
-    /** Not on the main thread. One of RetroArch's shaders was chosen: get it before anything changes. */
-    fun choose(systems: Collection<String>, path: String, say: (String) -> Unit) {
-        fetch(path, say)
-        prefs.edit().putString("recent", (listOf(path) + recent.filter { it != path }).take(6).joinToString("\n")).apply()
-        say("Putting it in RetroArch…"); place(path); look(systems, path); restyle(systems)
+    /** Not on the main thread. RetroArch's shaders were chosen: get them, and see that they go together, before anything changes. */
+    fun choose(systems: Collection<String>, look: String, say: (String) -> Unit) {
+        val paths = stack(look)
+        for (p in paths) fetch(p, say)
+        Slang.clash(paths) { p, f -> File(home(p), f).readBytes() }?.let { error(it) }
+        Slang.before(paths.map { p -> val cache = home(p); Slang.Part(p, Slang.flat(p, { File(cache, it).readText() }), "") }, 640 to 480, "", emptyList())
+        paths.lastOrNull { it !in recent }?.let { p -> prefs.edit().putString("recent", (listOf(p) + recent).take(6).joinToString("\n")).apply() }
+        say("Putting it in RetroArch…"); for (p in paths) place(p)
+        look(systems, look); restyle(systems)
     }
     /** Not on the main thread. After the look of [systems] changed. */
     fun restyle(systems: Collection<String>) {

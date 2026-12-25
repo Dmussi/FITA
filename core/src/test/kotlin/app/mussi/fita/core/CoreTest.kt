@@ -648,13 +648,24 @@ wide screen and wraps early.
             "crt/b.slangp" to "#reference \"../crt/a.slangp\"\nSHARP = 0.5 // softer\n",
             "crt/a.slangp" to "shaders = 2\nshader0 = \"../blurs/x.slang\" # first\nscale_type0 = source\nscale0 = 2.0\nalias0 = One\nshader1 = shaders/y.slang\nfilter_linear1 = true\ntextures = \"MASK;T2\"\nMASK = shaders/mask.png\nMASK_linear = true\nT2 = ../t.png\nSHARP = 1.0\nfeedback_pass = 0\n",
             "crt/c.slangp" to "shaders = \"1\"\nshader0 = \"y.slang\"\nscale_type_x0 = \"viewport\"\nscale_x0 = \"0.5\"\nscale_type_y0 = \"absolute\"\nscale_y0 = \"300\"\n")
-        val out = Mirror.preset("mGBA", Mirror.Light.MEDIUM, Mirror.Line.THIN, Slang.flat("crt/b.slangp", files::getValue), Slang.size(1920, 1080, Mirror.shape("gba")), "web").lines()
+        val out = Mirror.preset("mGBA", Mirror.Light.MEDIUM, Mirror.Line.THIN, Mirror.Look.NONE, Mirror.Strength.SOFT, listOf(Triple("crt/b.slangp", Slang.flat("crt/b.slangp", files::getValue), "web")), Slang.size(1920, 1080, Mirror.shape("gba"))).lines()
         for (l in listOf("shaders = \"3\"", "shader0 = \"../fita/slang/web/blurs/x.slang\"", "alias0 = \"One\"", "scale_type_x0 = \"source\"", "scale_y0 = \"2.0\"", "shader1 = \"../fita/slang/web/crt/shaders/y.slang\"",
             "scale_type_x1 = \"absolute\"", "scale_x1 = \"1620\"", "scale_y1 = \"1080\"", "shader2 = \"../fita/fita-mirror.slang\"", "scale_type2 = \"viewport\"", "MASK = \"../fita/slang/web/crt/shaders/mask.png\"", "T2 = \"../fita/slang/web/t.png\"",
             "MASK_linear = \"true\"", "SHARP = \"0.5\"", "FM_LIGHT = \"0.55\"")) assertTrue(l, l in out)
         assertTrue(Mirror.ours(out.joinToString("\n"))); assertTrue(out.none { "feedback" in it })
-        val c = Slang.before(Slang.flat("crt/c.slangp", files::getValue), 1440 to 1080, "", "m", emptyList())
+        val c = Slang.before(listOf(Slang.Part("crt/c.slangp", Slang.flat("crt/c.slangp", files::getValue), "")), 1440 to 1080, "m", emptyList())
         assertTrue("scale_x0 = \"720\"" in c && "scale_y0 = \"300\"" in c)
+        // One on top of the other: a color shader stays as small as the game, a television gets its size.
+        val color = Slang.Part("misc/d.slangp", mapOf("shaders" to "1", "shader0" to "misc/d.slang", "MASK" to "misc/m.png", "MASK_linear" to "false", "textures" to "MASK", "SHARP" to "3"), "w/")
+        val b = Slang.Part("crt/b.slangp", Slang.flat("crt/b.slangp", files::getValue), "w/")
+        val two = Slang.before(listOf(color, b), 1620 to 1080, "m", emptyList()).lines(); val turned = Slang.before(listOf(b, color), 1620 to 1080, "m", emptyList()).lines()
+        for (l in listOf("shaders = \"4\"", "shader0 = \"w/misc/d.slang\"", "shader1 = \"w/blurs/x.slang\"", "alias1 = \"One\"", "scale_x2 = \"1620\"", "shader3 = \"m\"", "textures = \"MASK;T2\"", "MASK = \"w/misc/m.png\"", "MASK_linear = \"false\"", "SHARP = \"0.5\"")) assertTrue(l, l in two)
+        assertTrue(two.none { it.startsWith("scale_type_x0") || it.startsWith("scale_type0") }); assertTrue("scale_x1 = \"1620\"" in turned && "scale_x2 = \"1620\"" in turned && "MASK_linear = \"true\"" in turned)
+        assertTrue(runCatching { Slang.before(listOf(b, b), 1620 to 1080, "m", emptyList()) }.exceptionOrNull()!!.message!!.contains("twice"))
+        val code = mapOf("m/a.slangp" to "shaders = 1\nshader0 = a.slang", "m/a.slang" to "#pragma parameter G \"Gamma\" 2.4 0.0 5.0 0.1\n", "m/b.slangp" to "shaders = 1\nshader0 = b.slang", "m/b.slang" to "#pragma parameter G  \"Gamma\" 2.2 0.0 5.0 0.1 // x\n",
+            "m/c.slangp" to "shaders = 1\nshader0 = c.slang", "m/c.slang" to "#pragma parameter G \"Gamma\" 2.40 0 5.0 0.10\nPassOutput0")
+        fun clash(vararg p: String) = Slang.clash(p.toList()) { _, f -> code.getValue(f).toByteArray() }
+        assertEquals("a and b can't be combined.", clash("m/a.slangp", "m/b.slangp")); assertEquals(null, clash("m/c.slangp", "m/a.slangp")); assertEquals("c only works as the first shader.", clash("m/a.slangp", "m/c.slangp"))
         assertEquals(listOf("blurs/x.slang", "crt/shaders/y.slang", "crt/shaders/mask.png", "t.png"), Slang.needs("crt/a.slangp", files.getValue("crt/a.slangp").toByteArray()))
         assertEquals(listOf("inc/a.inc"), Slang.needs("crt/y.slang", "  #include \"../inc/a.inc\"\n// x".toByteArray()))
         assertTrue(runCatching { Slang.beside("a.slangp", "../../x") }.isFailure)

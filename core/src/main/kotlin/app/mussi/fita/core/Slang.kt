@@ -64,34 +64,76 @@ object Slang {
         else -> emptyList()
     }
 
+    private val number = Regex("Pass(Output|Feedback)\\d")
+    private val setting = Regex("^\\s*#pragma\\s+parameter\\s+(\\w+)\\s+(\"[^\"]*\")\\s+(.*)$", RegexOption.MULTILINE)
+    /** Why RetroArch couldn't draw these [shaders] one after the other, or null. [read] gets a shader and a file of it. */
+    fun clash(shaders: List<String>, read: (String, String) -> ByteArray): String? {
+        val known = HashMap<String, Pair<String, Set<String>>>()
+        for ((i, p) in shaders.withIndex()) {
+            val own = HashMap<String, HashSet<String>>(); val seen = LinkedHashSet<String>(); var next = listOf(p)
+            while (next.isNotEmpty()) next = next.filter(seen::add).flatMap { f ->
+                val b = read(p, f)
+                if (f.substringAfterLast('.').lowercase() in setOf("slang", "inc", "h")) {
+                    val text = b.toString(Charsets.UTF_8)
+                    // Passes get other numbers when a shader goes before them.
+                    if (i > 0 && number.containsMatchIn(text)) return "${name(p)} only works as the first shader."
+                    for (m in setting.findAll(text)) own.getOrPut(m.groupValues[1]) { HashSet() } += m.groupValues[2] + m.groupValues[3].substringBefore("//").trim().split(Regex("\\s+")).map { it.toFloatOrNull() ?: it }
+                }
+                needs(f, b)
+            }.filter { it !in seen }
+            for ((id, how) in own) known.put(id, p to how)?.let { (other, was) -> if (was.none { it in how }) return "${name(other)} and ${name(p)} can't be combined." }
+        }
+        return null
+    }
+
     /** How large FITA's shader draws a game of this [shape] on a screen of [wide] by [tall]. The same sum as in the shader. */
     fun size(wide: Int, tall: Int, shape: Float): Pair<Int, Int> { val h = min(tall.toFloat(), wide / shape); return floor(h * shape + .5f).toInt() to floor(h + .5f).toInt() }
 
+    /** One of the chosen shaders: its preset (flat), and the folder its files are in. */
+    class Part(val path: String, val flat: Map<String, String>, val home: String)
+    /** Shaders that draw a screen's own lines or dots, and so want the size the game has on the screen. */
+    private fun drawsScreen(path: String) = path.substringBefore('/').let { it == "crt" || it == "scanlines" || it == "handheld" && !path.startsWith("handheld/color-mod/") }
+
     /**
-     * The chosen preset's passes, then FITA's as the last one. What the chosen one would
+     * The chosen presets' passes in their order, then FITA's as the last one. What they would
      * draw as large as the screen gets the size the game has there, or its lines wouldn't fit.
      */
-    fun before(flat: Map<String, String>, size: Pair<Int, Int>, home: String, mirror: String, ours: List<String>): String {
-        val n = flat["shaders"]?.toIntOrNull() ?: error("This shader has no passes.")
-        check(n in 1..63) { "This shader has too many passes." }
-        val out = StringBuilder("shaders = \"${n + 1}\"\n")
+    fun before(parts: List<Part>, size: Pair<Int, Int>, mirror: String, ours: List<String>): String {
+        val out = StringBuilder(); val aliases = HashMap<String, String>()
         fun put(k: String, v: String) { out.append("$k = \"$v\"\n") }
-        for (i in 0 until n) {
-            put("shader$i", home + (flat["shader$i"] ?: error("This shader misses a pass.")))
-            for (k in PASS) if (k != "shader" && !k.startsWith("scale")) flat["$k$i"]?.let { put("$k$i", it) }
-            val both = flat["scale_type$i"]
-            var x = both ?: flat["scale_type_x$i"]; var y = both ?: flat["scale_type_y$i"]
-            if (x == null && y == null) { if (i < n - 1) continue; x = "viewport"; y = "viewport" }
-            for ((d, type, whole) in listOf(Triple("x", x ?: "source", size.first), Triple("y", y ?: "source", size.second))) {
-                val by = flat["scale$i"] ?: flat["scale_$d$i"]
-                if (type == "viewport") { put("scale_type_$d$i", "absolute"); put("scale_$d$i", ((by?.toFloatOrNull() ?: 1f) * whole).roundToInt().coerceAtLeast(1).toString()) }
-                else { put("scale_type_$d$i", type); put("scale_$d$i", by ?: "1.0") }
+        var at = 0; val pictures = LinkedHashMap<String, String>(); val rest = LinkedHashMap<String, String>()
+        for ((order, part) in parts.withIndex()) {
+            val flat = part.flat; val n = flat["shaders"]?.toIntOrNull() ?: error("${name(part.path)} has no passes.")
+            check(n > 0 && at + n <= 63) { "That's too many passes. Take a shader out." }
+            for (i in 0 until n) {
+                val to = at + i
+                put("shader$to", part.home + (flat["shader$i"] ?: error("${name(part.path)} misses a pass.")))
+                flat["alias$i"]?.takeIf { it.isNotEmpty() }?.let { a -> aliases.put(a, part.path)?.let { other -> error(if (other == part.path) "${name(part.path)} can't be used twice." else "${name(other)} and ${name(part.path)} can't be combined.") } }
+                for (k in PASS) if (k != "shader" && !k.startsWith("scale")) flat["$k$i"]?.let { put("$k$to", it) }
+                val both = flat["scale_type$i"]
+                var x = both ?: flat["scale_type_x$i"]; var y = both ?: flat["scale_type_y$i"]
+                if (x == null && y == null) {
+                    // Without a size the last one of all fills the screen, and any other stays as small as what it gets.
+                    if (i < n - 1 || (order < parts.size - 1 && !drawsScreen(part.path))) continue
+                    x = "viewport"; y = "viewport"
+                }
+                for ((d, type, whole) in listOf(Triple("x", x ?: "source", size.first), Triple("y", y ?: "source", size.second))) {
+                    val by = flat["scale$i"] ?: flat["scale_$d$i"]
+                    if (type == "viewport") { put("scale_type_$d$to", "absolute"); put("scale_$d$to", ((by?.toFloatOrNull() ?: 1f) * whole).roundToInt().coerceAtLeast(1).toString()) }
+                    else { put("scale_type_$d$to", type); put("scale_$d$to", by ?: "1.0") }
+                }
             }
+            at += n
+            // Two shaders with one name for a picture share the first one's, as in RetroArch. Of a setting the last one counts.
+            val mine = textures(flat).filter { it !in pictures }
+            for (t in mine) pictures[t] = part.home + flat.getValue(t)
+            val taken = textures(flat).filter { it !in mine }
+            for ((k, v) in flat) if (k != "shaders" && k != "feedback_pass" && k != "textures" && !numbered.matches(k) && k !in pictures && taken.none { k == "${it}_linear" || k == "${it}_mipmap" || k == "${it}_wrap_mode" }) rest[k] = v
         }
-        put("shader$n", mirror); put("filter_linear$n", "true"); put("wrap_mode$n", "clamp_to_edge"); put("scale_type$n", "viewport"); put("scale$n", "1.0")
-        val pictures = textures(flat)
-        for ((k, v) in flat) if (k != "shaders" && k != "feedback_pass" && !numbered.matches(k)) put(k, if (k in pictures) home + v else v)
+        put("shader$at", mirror); put("filter_linear$at", "true"); put("wrap_mode$at", "clamp_to_edge"); put("scale_type$at", "viewport"); put("scale$at", "1.0")
+        if (pictures.isNotEmpty()) put("textures", pictures.keys.joinToString(";"))
+        for ((k, v) in pictures + rest) put(k, v)
         for (l in ours) out.append(l).append('\n')
-        return out.toString()
+        return "shaders = \"${at + 1}\"\n$out"
     }
 }

@@ -52,10 +52,10 @@ object Mirror {
         "FM_LOOK = \"${maxOf(1, look.value)}.0\"", "FM_GRID = \"${if (look == Look.NONE) "0.0" else strength.value}\"", "FM_SHAPE = \"${cores.getValue(core)}.0\"")
     /** Where RetroArch's own shaders go, in FITA's folder. */
     const val SHADERS = "slang"
-    /** The same with one of RetroArch's own shaders on the game. [flat] is its preset (Slang.flat), and [from] the folder
-     *  its files are in: RetroArch's own and downloaded ones aren't mixed. */
-    fun preset(core: String, light: Light, line: Line, flat: Map<String, String>, size: Pair<Int, Int>, from: String) =
-        Slang.before(flat, size, "../$HOME/$SHADERS/$from/", "../$HOME/fita-mirror.slang", settings(core, light, line, Look.NONE, Strength.SOFT))
+    /** The same with RetroArch's own shaders on the game, and [look] on top of them. Each comes with its preset
+     *  (Slang.flat) and the folder its files are in: RetroArch's own and downloaded ones aren't mixed. */
+    fun preset(core: String, light: Light, line: Line, look: Look, strength: Strength, shaders: List<Triple<String, Map<String, String>, String>>, size: Pair<Int, Int>) =
+        Slang.before(shaders.map { (path, flat, from) -> Slang.Part(path, flat, "../$HOME/$SHADERS/$from/") }, size, "../$HOME/fita-mirror.slang", settings(core, light, line, look, strength))
     /** One of ours, also after the player changed and saved it in RetroArch. */
     fun ours(preset: String) = "fita-mirror" in preset
 
