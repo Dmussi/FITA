@@ -21,6 +21,7 @@ import app.mussi.fita.core.Shelf
 import app.mussi.fita.core.Systems
 import app.mussi.fita.core.Titles
 import java.util.concurrent.Executors
+import org.json.JSONArray
 
 class MainActivity : Activity() {
     private lateinit var shelf: ShelfView
@@ -111,6 +112,7 @@ class MainActivity : Activity() {
         shelf.onSystem = { i -> if (place == null && i >= 0) { if (i != front) Sounds.play(Sounds.Of.TICK); front = i; label() } }
         shelf.onEnter = { press() }
         shelf.onPlay = ::play
+        shelf.onBarred = { i -> barred(games.getOrNull(i)) }
         shelf.onCappy = ::cappy
         shelf.capy(prefs.getBoolean("capy", true))
         RommHome.arrived = ::arrived
@@ -141,7 +143,7 @@ class MainActivity : Activity() {
     private fun setUp(at: Int) {
         setup = SetupWindow(this, object : SetupWindow.Host {
             override val library get() = this@MainActivity.library
-            override val roms get() = this@MainActivity.roms()?.let(::name)
+            override val roms get() = this@MainActivity.roms()?.let { romsSay() }
             override val art get() = media()?.let(::name)
             override fun games() = pick(ROMS)
             override fun artwork() = pick(MEDIA)
@@ -162,7 +164,14 @@ class MainActivity : Activity() {
         else when (s) { Shelf.Stage.OPENING -> Sounds.play(Sounds.Of.OPEN, 180); Shelf.Stage.CLOSING -> Sounds.play(Sounds.Of.SHUT, 250); else -> {} }
     }
 
+    /** The first ROM folder: games that are downloaded go there. */
     private fun roms(): Uri? = prefs.getString("roms", null)?.let(Uri::parse)
+    /** All of them. The first keeps the name it had when there was only one. */
+    private fun romFolders(): List<Uri> = listOfNotNull(roms()) + runCatching { JSONArray(prefs.getString("roms_more", "[]")).let { a -> List(a.length()) { Uri.parse(a.getString(it)) } } }.getOrDefault(emptyList())
+    private fun romFolders(all: List<Uri>) = all.distinct().let { l ->
+        prefs.edit().putString("roms", l.firstOrNull()?.toString()).putString("roms_more", JSONArray(l.drop(1).map { it.toString() }).toString()).apply()
+    }
+    private fun romsSay() = romFolders().let { if (it.size > 1) "${it.size} folders" else name(it.firstOrNull()) }
     private fun media(): Uri? = prefs.getString("media", null)?.let(Uri::parse)
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 
@@ -172,9 +181,48 @@ class MainActivity : Activity() {
         val out = place != null
         arrange(place?.id ?: prefs.getString("system", null))
         if (out && place != null) enter(place!!) else lobby()
+        reach()
         welcome(if (list.isNotEmpty()) null else if (roms() == null) "Welcome to FITA" to "Press A to choose your ROMs folder."
             else "No games found" to "Press A to choose another folder. FITA looks for system folders inside it, like gba, snes and psx.")
         label()
+    }
+
+    // ---- Games whose card is out ----------------------------------------
+
+    /** The games in folders that can't be reached now, by [Game.id]. */
+    private var away: Set<String> = emptySet()
+    private var reaches = 0
+
+    /** Looks which ROM folders are there. Not on [worker]: a scan can keep that one busy for long. */
+    private fun reach() {
+        val mine = ++reaches; val folders = romFolders(); val all = library
+        kotlin.concurrent.thread(isDaemon = true, name = "fita-reach") {
+            val now = Library.away(this, folders, all)
+            runOnUiThread { if (!isDestroyed && mine == reaches && now != away) { away = now; shelf.away(now); label() } }
+        }
+    }
+
+    /** A card came or went. Its folders can take a moment to follow. */
+    private val cards = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) { reach(); foot.removeCallbacks(again); foot.postDelayed(again, 2000) }
+    }
+    private val again = Runnable { reach() }
+
+    override fun onStart() {
+        super.onStart()
+        val news = android.content.IntentFilter().apply {
+            for (a in listOf(Intent.ACTION_MEDIA_MOUNTED, Intent.ACTION_MEDIA_UNMOUNTED, Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_REMOVED, Intent.ACTION_MEDIA_BAD_REMOVAL)) addAction(a)
+            addDataScheme("file")
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(cards, news, RECEIVER_NOT_EXPORTED) else registerReceiver(cards, news)
+    }
+
+    /** True when [game] can't be played now. The player hears why. */
+    private fun barred(game: Game?): Boolean {
+        if (game == null || game.id !in away) return false
+        toast("This game's card or folder isn't available right now, so it can't be played.")
+        reach()
+        return true
     }
 
     /** The first shelf, made anew: what was played or kept has changed. [at] stays in front. */
@@ -227,6 +275,7 @@ class MainActivity : Activity() {
     private fun label() {
         val g = games.getOrNull(index)
         val here = places.getOrNull(front)
+        val gone = g != null && g.id in away
         if (place == null) {
             systemText.text = "FITA"
             countText.text = if (library.isEmpty()) "" else "${library.size} games"
@@ -236,8 +285,8 @@ class MainActivity : Activity() {
             systemText.text = place!!.name
             countText.text = "${index + 1} of ${games.size}"
             titleText.text = g?.let { (if (collections.has(Collections.FAVORITES, it)) "♥  " else "") + it.title }.orEmpty()
-            hints.text = if (stage == Shelf.Stage.BROWSING || stage == Shelf.Stage.CLOSING) "A  Open     B  Back     X  Favorite     Y  Search     L1 R1  System     L2 R2  Letter"
-                else "A  Play     B  Put back     R1  Turn Round" + if (g != null && manualHere(g)) "     Y  Manual" else ""
+            hints.text = if (stage == Shelf.Stage.BROWSING || stage == Shelf.Stage.CLOSING) (if (gone) "Card or folder not available" else "A  Open") + "     B  Back     X  Favorite     Y  Search     L1 R1  System     L2 R2  Letter"
+                else (if (gone) "Card or folder not available" else "A  Play") + "     B  Put back     R1  Turn Round" + if (g != null && manualHere(g)) "     Y  Manual" else ""
         }
         // With a box open its cover says the title, and words over it don't read.
         val open = place != null && stage != Shelf.Stage.BROWSING
@@ -245,7 +294,7 @@ class MainActivity : Activity() {
         titleText.visibility = if (open) View.GONE else View.VISIBLE
         hints.background = if (open) Glass.panel(this, 16) else null
         hints.setTextColor(if (open) Glass.INK else Glass.MUTED)
-        SecondView.showing = if (g != null) Showing.OneGame(g, plays.words(g)) else here?.let { Showing.Console(it) } ?: Showing.Nothing
+        SecondView.showing = if (g != null) Showing.OneGame(g, if (gone) "Card or folder not available" else plays.words(g)) else here?.let { Showing.Console(it) } ?: Showing.Nothing
         val away = stage == Shelf.Stage.INSERTING || stage == Shelf.Stage.INSIDE
         foot.animate().alpha(if (away) 0f else 1f).setDuration(180).start()
     }
@@ -254,6 +303,7 @@ class MainActivity : Activity() {
 
     private fun play(i: Int) {
         val game = games.getOrNull(i) ?: return shelf.returned()
+        if (barred(game)) return shelf.returned()
         remember()
         if (saves.folders.isEmpty()) return start(game)
         waiting = game; hurry = false
@@ -313,6 +363,7 @@ class MainActivity : Activity() {
         if (playing) { playing = false; shelf.returned() }
         if (plays.finish()) label()
         settle()
+        reach()
         shelf.look()
         played?.let { g -> played = null; if (saves.folders.isNotEmpty()) keeper.execute {
             fun say(s: String?) { if (s != null) runOnUiThread { if (!isDestroyed) toast(s) } }
@@ -331,6 +382,7 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
+        unregisterReceiver(cards); foot.removeCallbacks(again)
         second.stop()
         // Home was pressed: the second screen goes too. In a game it stays.
         if (!playing) second.close()
@@ -452,10 +504,44 @@ class MainActivity : Activity() {
         menu.open()
     }
 
+    private fun romSettings() {
+        val all = romFolders()
+        val menu = GlassMenu(this, "ROM Folders", "The games in all of them stand on one shelf." + if (all.size > 1 && RommHome.on(this)) " Downloaded games go into the first." else "")
+        for (tree in all) menu.row(name(tree), storage(tree)) { romFolder(tree) }
+        menu.row("Add Another Folder") { pick(MORE) }
+        menu.row("Back") { files() }
+        menu.open()
+    }
+
+    private fun romFolder(tree: Uri) {
+        val all = romFolders()
+        val menu = GlassMenu(this, name(tree), if (all.size > 1) "Removing it takes its games off the shelf. The files stay where they are." else null)
+        if (tree == all.first()) menu.row("Choose a Different Folder") { pick(ROMS) }
+        if (all.size > 1) menu.row("Remove") { dropRoms(tree) }
+        menu.row("Back") { romSettings() }
+        menu.open()
+    }
+
+    private fun dropRoms(tree: Uri) {
+        romFolders(romFolders() - tree)
+        // Android's leave is one for the whole app: another use of the folder still needs it.
+        if (tree != media() && tree !in saves.folders && !bars.uses(tree)) for (right in listOf(Intent.FLAG_GRANT_READ_URI_PERMISSION, Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
+            runCatching { contentResolver.releasePersistableUriPermission(tree, right) }
+        // Off the shelf even when the folders that are left can't be read now.
+        val left = library.filter { !Library.lies(it, tree) }
+        worker.execute { Library.keep(this, left) }
+        show(left); scan()
+    }
+
+    /** Two folders can have one name, on the device and on its card. */
+    private fun storage(tree: Uri) = runCatching { DocumentsContract.getTreeDocumentId(tree).substringBefore(':', "") }.getOrDefault("").let {
+        if (tree.authority != "com.android.externalstorage.documents" || it.isEmpty()) null else if (it == "primary" || it == "home") "This device" else "Card $it"
+    }
+
     private fun files() {
         val menu = GlassMenu(this, "Games and Artwork")
         menu.row("Scan for Games") { if (roms() == null) pick(ROMS) else scan() }
-        menu.row("ROM Folder", name(roms())) { pick(ROMS) }
+        if (roms() == null) menu.row("ROM Folder", name(null)) { pick(ROMS) } else menu.row("ROM Folders", romsSay()) { romSettings() }
         menu.row("Artwork Folder", name(media())) { pick(MEDIA) }
         if (Scraper.ready(this)) menu.row("ScreenScraper", Scraper.player(this) ?: "Sign In") { scraper() }
         val bare = Covers.missing(library).size
@@ -935,7 +1021,11 @@ class MainActivity : Activity() {
         // Writing is only for games the player downloads. A folder that can't be written still plays.
         if (what == MEDIA || runCatching { contentResolver.takePersistableUriPermission(tree, Saves.RIGHTS) }.isFailure)
             runCatching { contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        prefs.edit().putString(if (what == ROMS) "roms" else "media", tree.toString()).apply()
+        when (what) {
+            ROMS -> romFolders(listOf(tree) + romFolders().drop(1))
+            MORE -> romFolders(romFolders() + tree)
+            else -> prefs.edit().putString("media", tree.toString()).apply()
+        }
         if (what == MEDIA) asked = true
         if (roms() != null) scan()
     }
@@ -953,7 +1043,8 @@ class MainActivity : Activity() {
 
     private var scans = 0
     private fun scan() {
-        val from = roms() ?: return
+        val from = romFolders().ifEmpty { return }
+        val before = library
         val art = media()
         val mine = ++scans
         welcome.visibility = View.GONE
@@ -962,20 +1053,21 @@ class MainActivity : Activity() {
         busy.visibility = View.VISIBLE
         worker.execute {
             val found = runCatching {
-                Library.scan(this, from, art) { system, games ->
+                Library.scan(this, from, art, before) { system, games ->
                     runOnUiThread { if (mine == scans) { busyLine.text = if (games == 0) system else "$system  ·  $games ${if (games == 1) "game" else "games"} so far"; setup?.refresh("${busyLine.text}…") } }
                 }
             }
-            found.onSuccess { Library.keep(this, it) }
+            found.onSuccess { Library.keep(this, it.games) }
             runOnUiThread {
                 if (isDestroyed || mine != scans) return@runOnUiThread
                 busy.visibility = View.GONE
-                found.onSuccess { show(it); if (it.isNotEmpty() && media() == null) artwork(); toast("${it.size} ${if (it.size == 1) "game" else "games"}") }
+                found.onSuccess { it.games.let { all -> show(all); if (all.isNotEmpty() && media() == null) artwork()
+                    toast("${all.size} ${if (all.size == 1) "game" else "games"}" + if (it.lost.isEmpty()) "" else ". Can't read ${it.lost.joinToString(", ", transform = ::name)} now, so its games stay as they were.") } }
                     .onFailure { show(library); toast("The ROM folder can't be read. Choose it again.") }
                 setup?.refresh("")
             }
         }
     }
 
-    private companion object { const val ROMS = 1; const val MEDIA = 2; const val SAVES = 3; const val PICTURE = 4; const val RETRO = 5 }
+    private companion object { const val ROMS = 1; const val MEDIA = 2; const val SAVES = 3; const val PICTURE = 4; const val RETRO = 5; const val MORE = 6 }
 }

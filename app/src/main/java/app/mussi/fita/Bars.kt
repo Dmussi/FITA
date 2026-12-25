@@ -26,6 +26,7 @@ class Bars(context: Context) {
     var grid: Mirror.Grid get() = Mirror.Grid.entries[prefs.getInt("grid", 0).coerceIn(0, 2)]; set(v) = prefs.edit().putInt("grid", v.ordinal).apply()
     private val tree: Uri? get() = prefs.getString("tree", null)?.let(Uri::parse)
     val ready get() = tree != null
+    fun uses(folder: Uri) = folder == tree
 
     /** Google Play's RetroArch may not read a folder that others write in. */
     fun blind(): Boolean = Emulators.retroArch(context)?.let { pkg ->

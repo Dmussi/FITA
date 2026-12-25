@@ -22,6 +22,31 @@ class CoreTest {
         assertEquals("two systems claim one folder", claimed.size, claimed.toSet().size)
     }
 
+    @Test fun aGameInTwoFoldersIsThereOnce() {
+        val gba = Systems["gba"]!!; val psx = Systems["psx"]!!
+        val home = "primary:Roms"; val card = "1A2B-3C4D:Games"
+        // The same place in its system's folder, whatever that folder is called.
+        assertEquals(Folders.spot(gba, home, "$home/gba/Orbit.gba"), Folders.spot(gba, card, "$card/Game Boy Advance/orbit.GBA"))
+        assertEquals(Folders.spot(gba, home, "$home/gba/Orbit.gba"), Folders.spot(gba, "$home/gba", "$home/gba/Orbit.gba"))
+        assertEquals(Folders.spot(gba, "1A2B-3C4D:", "1A2B-3C4D:gba/Orbit.gba"), Folders.spot(gba, "1A2B-3C4D:gba", "1A2B-3C4D:gba/Orbit.gba"))
+        assertNotEquals(Folders.spot(psx, home, "$home/psx/One/disc.cue"), Folders.spot(psx, card, "$card/psx/Two/disc.cue"))
+        // The first folder's copy stays, and one folder keeps all it has.
+        assertEquals(listOf("a1", "a2", "b1"), Folders.once(listOf(listOf("a1", "a2"), listOf("a3", "b1")), { it.take(1) }))
+        assertNull(Folders.own(home)); assertEquals("gba", Folders.own("$home/gba")!!.id); assertEquals("gba", Folders.own("primary:gba")!!.id)
+    }
+
+    @Test fun aGameThatIsAwayOpensButDoesNotGoIn() {
+        val s = shelf("gba", "snes", index = 1); var here = false; var said = 0; var played = 0
+        s.mayPlay = { here || it != 1 }; s.onBarred = { said++ }; s.onInserted = { played++ }
+        assertTrue(s.press()); s.run(2f); assertEquals(Shelf.Stage.OPEN, s.stage); assertEquals(1f, s.opened, .001f); assertEquals(0, said)
+        assertFalse(s.press()); s.run(12f); assertEquals(Shelf.Stage.OPEN, s.stage); assertEquals(1, said)
+        // Its back can be read, and A there says the same.
+        assertTrue(s.flip()); s.run(1f); assertFalse(s.press()); s.run(12f); assertTrue(s.flipped); assertEquals(2, said); assertEquals(0, played)
+        // The card is back while the box is open.
+        here = true; assertTrue(s.press()); s.run(12f); assertEquals(1, played)
+        s.returned(); here = false; s.press(); s.run(.1f); assertFalse("a quick second press", s.press()); s.back(); s.run(3f); assertEquals(Shelf.Stage.BROWSING, s.stage)
+    }
+
     @Test fun hiddenAndForeignFilesStayOff() {
         val gba = Systems["gba"]!!
         assertTrue(Systems.accepts(gba, "Orbit.GBA"))

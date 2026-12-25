@@ -3,6 +3,7 @@ package app.mussi.fita
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import app.mussi.fita.core.Folders
 import app.mussi.fita.core.GameSystem
 import app.mussi.fita.core.Systems
 import app.mussi.fita.core.Titles
@@ -28,7 +29,7 @@ class Game(
     val key get() = "${system.id}/$file"
 }
 
-/** The ROM folder and ES-DE's artwork folder, read once and remembered. */
+/** The ROM folders and ES-DE's artwork folder, read once and remembered. */
 object Library {
     /** ES-DE's folder names under downloaded_media/<system>. */
     val ART = listOf("covers", "backcovers", "spines", "screenshots", "titlescreens", "physicalmedia", "marquees", "fanart")
@@ -48,14 +49,47 @@ object Library {
         return found
     }
 
-    /** Reads everything again. Slow on a big card: never on the main thread.
-     *  [tell] hears the system being read and the games found so far. */
-    fun scan(context: Context, roms: Uri, media: Uri?, tell: (String, Int) -> Unit): List<Game> {
+    /** What a scan found, and the ROM folders it couldn't read. */
+    class Scan(val games: List<Game>, val lost: List<Uri>)
+
+    /** The folder of all systems, or one system's folder on its own. */
+    private fun systems(context: Context, roms: Uri): List<Pair<GameSystem, String>> {
         val root = DocumentsContract.getTreeDocumentId(roms)
-        val own = Systems.ofFolder(root.substringAfterLast('/').substringAfterLast(':'))
-        // The folder of all systems, or one system's folder on its own.
-        val folders = if (own != null) listOf(own to root)
-            else list(context, roms, root).filter { it.folder }.mapNotNull { f -> Systems.ofFolder(f.name)?.to(f.id) }
+        // Read even when it is one system's: a card that is out has to show.
+        val inside = list(context, roms, root)
+        return Folders.own(root)?.let { listOf(it to root) }
+            ?: inside.filter { it.folder }.mapNotNull { f -> Systems.ofFolder(f.name)?.to(f.id) }
+    }
+
+    /** True when the game was found in this ROM folder. */
+    fun lies(game: Game, roms: Uri) = game.rom.authority == roms.authority &&
+        runCatching { DocumentsContract.getTreeDocumentId(game.rom) == DocumentsContract.getTreeDocumentId(roms) }.getOrDefault(false)
+
+    /** True when a ROM folder can be reached. Asks for the folder itself, not
+     *  for what is in it: quick on a big card too, but not for the main thread. */
+    fun here(context: Context, roms: Uri): Boolean = runCatching {
+        val folder = DocumentsContract.buildDocumentUriUsingTree(roms, DocumentsContract.getTreeDocumentId(roms))
+        context.contentResolver.query(folder, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { it.moveToFirst() } == true
+    }.getOrDefault(false)
+
+    /** The games in ROM folders that can't be reached now, by [Game.id]. */
+    fun away(context: Context, roms: List<Uri>, games: List<Game>): Set<String> {
+        val lost = roms.filter { !here(context, it) }
+        return if (lost.isEmpty()) emptySet() else games.filter { g -> lost.any { lies(g, it) } }.mapTo(HashSet()) { it.id }
+    }
+
+    /** The same for copies of one game in two ROM folders. */
+    private fun spot(game: Game): String = if (game.rom.authority != "com.android.externalstorage.documents") game.id
+        else Folders.spot(game.system, DocumentsContract.getTreeDocumentId(game.rom), DocumentsContract.getDocumentId(game.rom))
+
+    /** Reads everything again. Slow on a big card: never on the main thread.
+     *  A folder that can't be read, like one on a card that is out, keeps the
+     *  games [before] had from it. [tell] hears the system being read and the
+     *  games found so far. */
+    fun scan(context: Context, roms: List<Uri>, media: Uri?, before: List<Game>, tell: (String, Int) -> Unit): Scan {
+        val lost = ArrayList<Uri>()
+        val trees = roms.mapNotNull { tree -> runCatching { tree to systems(context, tree) }.onFailure { lost += tree }.getOrNull() }
+        if (trees.isEmpty()) error("No ROM folder can be read")
         fun bySystem(tree: Uri, id: String) = list(context, tree, id).filter { it.folder }
             .mapNotNull { f -> Systems.ofFolder(f.name)?.let { it.id to f.id } }.toMap()
         var mediaFolders = emptyMap<String, String>()
@@ -67,9 +101,7 @@ object Library {
             mediaFolders = bySystem(media, inside["downloaded_media"] ?: top)
             inside["gamelists"]?.let { listFolders = bySystem(media, it) }
         }
-        val games = ArrayList<Game>()
-        for ((system, folder) in folders) {
-            tell(system.name, games.size)
+        fun picturesOf(system: GameSystem): Map<String, Map<String, Uri>> {
             val pictures = HashMap<String, Map<String, Uri>>()
             mediaFolders[system.id]?.let { id ->
                 val kinds = runCatching { list(context, media!!, id) }.getOrDefault(emptyList())
@@ -86,18 +118,32 @@ object Library {
             // FITA's own downloads, where the player's folder has nothing.
             for ((kind, all) in Covers.mine(context, system.id)) pictures[kind] = all + pictures[kind].orEmpty()
             for ((kind, all) in Covers.picked(context, system.id)) pictures[kind] = pictures[kind].orEmpty() + all
-            val facts = HashMap<String, Gamelist.Entry>()
-            fun read(tree: Uri, dir: String) = runCatching {
-                list(context, tree, dir).firstOrNull { !it.folder && it.name.equals("gamelist.xml", true) }?.let { f ->
-                    context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, f.id))?.use { facts += Gamelist.read(it) }
-                }
-            }
-            read(roms, folder)
-            listFolders[system.id]?.let { read(media!!, it) }
-            collect(context, roms, folder, system, pictures, facts, Covers.told(context, system.id), games, 0)
-            tell(system.name, games.size)
+            return pictures
         }
-        return sorted(games)
+        // A system can have games in more than one folder: its pictures are looked for once.
+        val art = HashMap<String, Map<String, Map<String, Uri>>>()
+        val found = ArrayList<List<Game>>()
+        for ((tree, folders) in trees) {
+            val games = ArrayList<Game>(); val sofar = found.sumOf { it.size }
+            for ((system, folder) in folders) {
+                tell(system.name, sofar + games.size)
+                val pictures = art.getOrPut(system.id) { picturesOf(system) }
+                val facts = HashMap<String, Gamelist.Entry>()
+                fun read(tree: Uri, dir: String) = runCatching {
+                    list(context, tree, dir).firstOrNull { !it.folder && it.name.equals("gamelist.xml", true) }?.let { f ->
+                        context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, f.id))?.use { facts += Gamelist.read(it) }
+                    }
+                }
+                read(tree, folder)
+                listFolders[system.id]?.let { read(media!!, it) }
+                collect(context, tree, folder, system, pictures, facts, Covers.told(context, system.id), games, 0)
+                tell(system.name, sofar + games.size)
+            }
+            found += games
+        }
+        // Last, so a copy that can be played now goes before one that can't.
+        for (tree in lost) found += before.filter { lies(it, tree) }
+        return Scan(sorted(Folders.once(found, ::spot)), lost)
     }
 
     private fun sorted(games: List<Game>): List<Game> {
@@ -129,7 +175,7 @@ object Library {
     /** Where a system's games lie, made when there is no such folder yet. */
     fun home(context: Context, roms: Uri, system: GameSystem): String {
         val root = DocumentsContract.getTreeDocumentId(roms)
-        Systems.ofFolder(root.substringAfterLast('/').substringAfterLast(':'))?.let { own ->
+        Folders.own(root)?.let { own ->
             check(own === system) { "Your ROM folder is the one of ${own.name} only. Choose the folder above it." }
             return root
         }

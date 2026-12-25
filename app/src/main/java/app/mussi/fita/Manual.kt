@@ -89,7 +89,7 @@ class ManualWindow(private val activity: Activity, private val game: Game, priva
             }.getOrNull()
             activity.runOnUiThread {
                 if (!isShowing) return@runOnUiThread
-                if (size == null || size.first == 0) { android.widget.Toast.makeText(activity, "This manual can't be read.", android.widget.Toast.LENGTH_LONG).show(); if (uri.scheme == "file") java.io.File(uri.path!!).delete(); return@runOnUiThread dismiss() }
+                if (size == null || size.first == 0) { android.widget.Toast.makeText(activity, if (uri.scheme == "file") "This manual can't be read." else "This manual can't be opened. Its card or folder may not be available right now.", android.widget.Toast.LENGTH_LONG).show(); if (uri.scheme == "file") java.io.File(uri.path!!).delete(); return@runOnUiThread dismiss() }
                 val here = leaves.getOrNull(at)?.first() ?: prefs.getInt(game.key, 0)
                 pages = size.first
                 val two = size.second * 2 <= wide * 1.3f && pages > 2
