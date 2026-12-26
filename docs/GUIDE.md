@@ -77,7 +77,7 @@ Games on the device and on a card? **Settings > Games and Artwork > ROM Folders 
 | **B** | | Back to the consoles | Put the game back |
 | **X** | | Favorite | |
 | **Y** | Search | Search | Read the manual |
-| **L1, R1** | Next console | Next system | Turn the box round |
+| **L1, R1** | Shelf, Profile, My Games, Community | Next system | Turn the box round |
 | **L2, R2** | | Next letter | |
 | **Select** | Emulator | Emulator | |
 | **Start** | Menu | Menu | Menu |
@@ -152,8 +152,8 @@ Stuck? Choose **Guide** in the menu, or the Guide page on the second screen. Fin
 
 - **X** makes a game a favorite. Cappy approves.
 - **Menu > Collections** puts it in collections of your own. Favorites, collections and Recently Played stand on the first shelf, beside your consoles.
-- **Menu > Profile** is all about you. **L1** and **R1** turn its pages, and **Y** changes your name and your face.
-  - **You:** how long you played, day by day and game by game, your streak, and your RetroAchievements points.
+- **Your profile** is right on the home screen: **L1** and **R1** go from the shelf to Profile, My Games and Community. From a console's games, use **Menu > Profile**. There **Y** changes your name and your face.
+  - **Profile:** how long you played, day by day and game by game, your streak, and your RetroAchievements points.
   - **My Games:** what you're playing, your backlog, and what you've beaten, completed or dropped. Set it with **Menu > Status** on a game. A game you play for half an hour goes to Playing by itself.
   - **Community:** the games of the month, see below.
 

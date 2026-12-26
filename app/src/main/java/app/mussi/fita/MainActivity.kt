@@ -57,6 +57,7 @@ class MainActivity : Activity() {
     private var stage = Shelf.Stage.BROWSING
     private var playing = false
     private var played: Game? = null
+    private lateinit var pages: LinearLayout
     private val worker = Executors.newSingleThreadExecutor()
     private val prefs by lazy { getSharedPreferences("fita", MODE_PRIVATE) }
 
@@ -90,6 +91,13 @@ class MainActivity : Activity() {
         root.addView(shelf, FrameLayout.LayoutParams(-1, -1))
         root.addView(head, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(18), dp(16), 0, 0) })
         root.addView(foot, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        // The home screen's pages. Where there's no room beside FITA's name they stand under it.
+        pages = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; background = Glass.panel(context, 18); setPadding(dp(4), dp(4), dp(4), dp(4)); visibility = View.GONE
+            for (t in listOf(null) + ProfileWindow.Tab.entries) addView(ProfileWindow.pill(this@MainActivity, t, t == null) { if (t != null) profile(t) })
+        }
+        val tight = resources.displayMetrics.widthPixels < dp(580)
+        root.addView(pages, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or if (tight) Gravity.START else Gravity.END).apply { if (tight) setMargins(dp(18), dp(64), 0, 0) else setMargins(0, dp(16), dp(18), 0) })
         root.addView(welcome, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         setContentView(root)
         // Start works from any touch screen too.
@@ -278,11 +286,12 @@ class MainActivity : Activity() {
         val g = games.getOrNull(index)
         val here = places.getOrNull(front)
         val gone = g != null && g.id in away
+        pages.visibility = if (place == null && library.isNotEmpty()) View.VISIBLE else View.GONE
         if (place == null) {
             systemText.text = "FITA"
             countText.text = if (library.isEmpty()) "" else "${library.size} games"
             titleText.text = here?.name.orEmpty()
-            hints.text = if (here == null) "START  Menu" else "${here.count}     A  Open     Y  Search     START  Menu"
+            hints.text = if (here == null) "START  Menu" else "${here.count}     A  Open     Y  Search     L1 R1  Pages     START  Menu"
         } else {
             systemText.text = place!!.name
             countText.text = "${index + 1} of ${games.size}"
@@ -431,8 +440,8 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (first && place != null) {
                 if (stage == Shelf.Stage.BROWSING) { Sounds.play(Sounds.Of.LEAVE); lobby() } else shelf.back()
             }
-            KeyEvent.KEYCODE_BUTTON_L1 -> if (shelf.open) { if (first) turn() } else system(-1)
-            KeyEvent.KEYCODE_BUTTON_R1 -> if (shelf.open) { if (first) turn() } else system(1)
+            KeyEvent.KEYCODE_BUTTON_L1 -> if (shelf.open) { if (first) turn() } else if (place == null) { if (first) profile(ProfileWindow.Tab.entries.last()) } else system(-1)
+            KeyEvent.KEYCODE_BUTTON_R1 -> if (shelf.open) { if (first) turn() } else if (place == null) { if (first) profile(ProfileWindow.Tab.entries.first()) } else system(1)
             KeyEvent.KEYCODE_BUTTON_L2 -> letter(-1)
             KeyEvent.KEYCODE_BUTTON_R2 -> letter(1)
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_MENU -> if (first) menu()
@@ -453,10 +462,9 @@ class MainActivity : Activity() {
         else shelf.press()
     }
 
-    /** L1 and R1: the next console, or its games when a shelf is out. */
+    /** L1 and R1 in a console's games: the next one's. */
     private fun system(by: Int) {
         if (places.isEmpty()) return
-        if (place == null) { shelf.move(by); return }
         if (stage != Shelf.Stage.BROWSING || places.size < 2) return
         remember()
         val at = place!!.id
@@ -1034,7 +1042,7 @@ class MainActivity : Activity() {
     }
     /** That game, in front on its own shelf. */
     private fun show(game: Game) { remember(); places.firstOrNull { it.system === game.system }?.let { enter(it, game) } }
-    private fun profile(tab: ProfileWindow.Tab = ProfileWindow.Tab.YOU) { if (library.isNotEmpty()) ProfileWindow(this, library, plays, marks, tab, ::show).show() }
+    private fun profile(tab: ProfileWindow.Tab = ProfileWindow.Tab.YOU) { if (library.isNotEmpty() && busy.visibility != View.VISIBLE) ProfileWindow(this, library, plays, marks, tab, ::show).show() }
 
     private fun favorite(game: Game) { if (collections.flip(Collections.FAVORITES, game)) { shelf.love(); Sounds.play(Sounds.Of.LOVE) }; label() }
 

@@ -69,7 +69,7 @@ object Community {
 /** The player: how much they played, where they are with their games, and what the club is playing. */
 class ProfileWindow(private val activity: Activity, private val library: List<Game>, private val plays: Plays, private val marks: Marks, private var tab: Tab = Tab.YOU, private val go: (Game) -> Unit) :
     GlassDialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen) {
-    enum class Tab(val label: String) { YOU("You"), GAMES("My Games"), COMMUNITY("Community") }
+    enum class Tab(val label: String) { YOU("Profile"), GAMES("My Games"), COMMUNITY("Community") }
 
     private val dp = { v: Int -> Glass.dp(activity, v) }
     private val prefs = activity.getSharedPreferences("fita", Context.MODE_PRIVATE)
@@ -99,8 +99,8 @@ class ProfileWindow(private val activity: Activity, private val library: List<Ga
                 gravity = Gravity.CENTER_VERTICAL
                 addView(face.apply { setOnClickListener { edit() } }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { rightMargin = dp(12) })
                 addView(LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(line); setOnClickListener { edit() } }, LinearLayout.LayoutParams(0, -2, 1f))
-                addView(tabs)
-                addView(Glass.text(activity, 16f, bold = true).apply { text = "✕"; gravity = Gravity.CENTER; background = Glass.pill(activity, true); setOnClickListener { dismiss() } }, LinearLayout.LayoutParams(dp(44), dp(40)).apply { marginStart = dp(10) })
+                addView(tabs.apply { background = Glass.panel(activity, 18); setPadding(dp(4), dp(4), dp(4), dp(4)) })
+                
             })
             addView(body, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(12) })
             addView(hint)
@@ -132,9 +132,8 @@ class ProfileWindow(private val activity: Activity, private val library: List<Ga
 
     private fun page() {
         tabs.removeAllViews()
-        for (t in Tab.entries) tabs.addView(Glass.text(activity, 15f, if (t == tab) Glass.INK else Glass.MUTED, bold = t == tab).apply {
-            text = t.label; gravity = Gravity.CENTER; setPadding(dp(14), dp(9), dp(14), dp(9)); background = Glass.pill(activity, t == tab); setOnClickListener { to(t) }
-        }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
+        // The shelf is the first of them: these are the home screen's pages.
+        for (t in listOf(null) + Tab.entries) tabs.addView(pill(activity, t, t == tab) { if (t == null) dismiss() else to(t) })
         body.removeAllViews(); rows = emptyList(); scroll = null
         when (tab) { Tab.YOU -> you(); Tab.GAMES -> games(); Tab.COMMUNITY -> community() }
         light(lit)
@@ -270,7 +269,7 @@ class ProfileWindow(private val activity: Activity, private val library: List<Ga
     private fun open(address: String) { runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address))) } }
 
     override fun pressed(e: KeyEvent, down: Boolean, first: Boolean): Boolean {
-        fun turn(by: Int) = to(Tab.entries[Math.floorMod(tab.ordinal + by, Tab.entries.size)])
+        fun turn(by: Int) { val t = Tab.entries.getOrNull(tab.ordinal + by); if (t == null) { Sounds.play(Sounds.Of.TICK); dismiss() } else to(t) }
         when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> if (down) light(lit - 1)
             KeyEvent.KEYCODE_DPAD_DOWN -> if (down) light(lit + 1)
@@ -287,6 +286,12 @@ class ProfileWindow(private val activity: Activity, private val library: List<Ga
     }
 
     companion object {
+        /** One of the home screen's pages; null is the shelf itself. */
+        fun pill(activity: Activity, tab: Tab?, on: Boolean, act: () -> Unit) = Glass.text(activity, 14f, if (on) Glass.INK else Glass.MUTED, bold = on).apply {
+            val dp = { v: Int -> Glass.dp(activity, v) }
+            text = tab?.label ?: "Shelf"; gravity = Gravity.CENTER; maxLines = 1; setPadding(dp(11), dp(7), dp(11), dp(7)); background = Glass.pill(activity, on)
+            isFocusable = false; setOnClickListener { act() }
+        }
         private val FACES = intArrayOf(R.drawable.capy_happy, R.drawable.capy_wink, R.drawable.capy_excited, R.drawable.capy_laughing, R.drawable.capy_neutral, R.drawable.capy_surprised, R.drawable.capy_thinking, R.drawable.capy_sleeping)
         private val EMPTY = mapOf(
             Mark.PLAYING to "Nothing right now.\nA game you play for half an hour shows up here by itself.", Mark.BACKLOG to "Games you want to play some day.\nOpen the menu on a game and choose Status.",
