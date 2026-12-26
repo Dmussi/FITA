@@ -960,7 +960,7 @@ class MainActivity : Activity() {
             return
         }
         val want = Scraper.missing(library)
-        val menu = GlassMenu(this, "ScreenScraper", "Signed in as $who. Your own artwork stays as it is, FITA only adds what is missing. A game takes some seconds, and you can stop at any time. For one game alone, use Get Artwork in its menu.")
+        val menu = GlassMenu(this, "ScreenScraper", "Signed in as $who. Your own artwork stays as it is, FITA only adds what is missing. ${Scraper.lines(this).let { if (it == 1) "Your account may ask for one thing at a time" else "Your account may ask for $it things at once" }}, and you can stop at any time. For one game alone, use Get Artwork in its menu.")
         for ((system, games) in want.groupBy { it.system }) menu.row(system.name, "${games.size} to find") { scrape(games) }
         if (want.map { it.system }.distinct().size > 1) menu.row("All Systems", "${want.size} to find") { scrape(want) }
         menu.row("Sign Out") { Scraper.leave(this); toast("Signed out. The artwork stays.") }.row("Close") {}.open()
@@ -972,7 +972,7 @@ class MainActivity : Activity() {
         busyTitle.text = "Asking ScreenScraper…"; busyLine.text = "B  Stop"; busy.visibility = View.VISIBLE
         worker.execute {
             val new = ArrayList<Game>()
-            val end = runCatching { Scraper.fetch(this, want, { new += it }, { system, done, all, found -> runOnUiThread { if (mine == scans) busyLine.text = "$system  ·  $done of $all, $found found     B  Stop" } }) { stopped || isDestroyed } }
+            val end = runCatching { Scraper.fetch(this, want, { new += it }, { system, done, all, found -> runOnUiThread { if (mine == scans) busyLine.text = "$system  ·  $done of $all, $found found${Scraper.lines(this).let { if (it > 1) "  ·  $it at once" else "" }}     B  Stop" } }) { stopped || isDestroyed } }
                 .getOrElse { "Something went wrong. What was found is kept." }
             val list = if (new.isEmpty()) null else Library.with(library, new).also { Library.keep(this, it) }
             runOnUiThread {

@@ -28,7 +28,7 @@ import javax.crypto.spec.GCMParameterSpec
  */
 object Scraper {
     /** Something to tell the player. [end]: no use in asking for the next game. */
-    class Sorry(message: String, val end: Boolean = true) : Exception(message)
+    class Sorry(message: String, val end: Boolean = true, val busy: Boolean = false) : Exception(message)
 
     const val SITE = "https://www.screenscraper.fr"
     private const val API = "https://api.screenscraper.fr/api2/"
@@ -60,14 +60,36 @@ object Scraper {
     /** Signs in, and gives back what the account may ask for in a day. Off the main thread. */
     fun enter(c: Context, user: String, pass: String): Int {
         val o = JSONObject(ask(c, "ssuserInfos.php", emptyList(), user to pass)).optJSONObject("response")?.optJSONObject("ssuser") ?: throw Sorry("ScreenScraper doesn't know this username and password.")
-        prefs(c).edit().putString("user", user).putString("pass", closed(pass)).apply()
+        prefs(c).edit().putString("user", user).putString("pass", closed(pass)).putInt("lines", lines(o)).apply()
         return o.optString("maxrequestsperday").toIntOrNull() ?: 0
     }
 
+    /** How many things this account may ask at once: one for a new account, more for those who help the site. */
+    fun lines(c: Context): Int = prefs(c).getInt("lines", 1).coerceIn(1, MOST)
+    private fun lines(o: JSONObject) = o.optString("maxthreads").toIntOrNull() ?: 1
+    /** It can have changed since the player signed in. */
+    private fun relook(c: Context): Int {
+        JSONObject(ask(c, "ssuserInfos.php", emptyList())).optJSONObject("response")?.optJSONObject("ssuser")?.let { prefs(c).edit().putInt("lines", lines(it)).apply() }
+        return lines(c)
+    }
+    private const val MOST = 12
+
     // ---- Asking ------------------------------------------------------------------
 
-    /** What is asked holds the password, so no address ever goes into a message or a log. */
+    /** While many games are fetched: never more at once than the account may. */
+    @Volatile private var gate: java.util.concurrent.Semaphore? = null
     private fun <T> open(address: String, read: (HttpURLConnection) -> T): T {
+        val g = gate ?: return once(address, read)
+        g.acquire()
+        try {
+            // The account can be in use elsewhere too: that is waited for, a little longer each time.
+            for (wait in listOf(2000L, 5000L, 10_000L)) try { return once(address, read) } catch (e: Sorry) { if (!e.busy) throw e; Thread.sleep(wait) }
+            return once(address, read)
+        } finally { g.release() }
+    }
+
+    /** What is asked holds the password, so no address ever goes into a message or a log. */
+    private fun <T> once(address: String, read: (HttpURLConnection) -> T): T {
         val at = URL(address); if (at.protocol != "https") throw Sorry("ScreenScraper's address isn't secure.")
         val c = at.openConnection() as HttpURLConnection
         try {
@@ -75,7 +97,7 @@ object Scraper {
             val code = c.responseCode
             if (code != 200) {
                 val said = runCatching { String(c.errorStream.most(4096), Charsets.UTF_8) }.getOrDefault("")
-                throw ScreenScraper.refusal(code, said)?.let { Sorry(it) } ?: Sorry("ScreenScraper doesn't know this game.", false)
+                throw ScreenScraper.refusal(code, said)?.let { Sorry(it, busy = code == 429) } ?: Sorry("ScreenScraper doesn't know this game.", false)
             }
             return read(c)
         } finally { c.disconnect() }
@@ -221,21 +243,30 @@ object Scraper {
     fun one(c: Context, g: Game): Game = get(c, g, true).also { unknown(c).edit().remove(g.key).apply() }
 
     /**
-     * Fetches what [want] lacks, one game after the other, as ScreenScraper
-     * asks. [each] gets every game that is ready; [tell] hears done, all and
-     * found. Gives back what ended it early, or null.
+     * Fetches what [want] lacks, as many at once as the account may. [each]
+     * gets every game that is ready, one at a time; [tell] hears done, all
+     * and found. Gives back what ended it early, or null.
      */
     fun fetch(c: Context, want: List<Game>, each: (Game) -> Unit, tell: (String, Int, Int, Int) -> Unit, stop: () -> Boolean): String? {
-        var found = 0; var bad = 0; val month = 30L * 86_400_000; val now = System.currentTimeMillis()
-        for ((i, g) in want.withIndex()) {
-            if (stop()) return null
-            tell(g.system.name, i, want.size, found)
-            if (now - unknown(c).getLong(g.key, 0) < month) continue
-            try { val it = get(c, g, false); bad = 0; if (it.art.size > g.art.size || it.about != g.about) { found++; each(it) } else unknown(c).edit().putLong(g.key, now).apply() }
-            catch (e: Sorry) { if (e.end) return e.message; bad = 0; unknown(c).edit().putLong(g.key, now).apply() }
-            catch (e: java.io.IOException) { if (++bad >= 3) return "ScreenScraper can't be reached. Is there internet?"; Thread.sleep(1500) }
+        val lines = try { relook(c) } catch (e: Sorry) { if (e.end) return e.message; 1 } catch (_: java.io.IOException) { lines(c) }
+        val month = 30L * 86_400_000; val now = System.currentTimeMillis(); val lock = Any(); var next = 0; var done = 0; var found = 0; var bad = 0; var end: String? = null
+        fun work() {
+            while (true) {
+                val g = synchronized(lock) { if (stop() || end != null || next >= want.size) return; want[next++].also { tell(it.system.name, done, want.size, found) } }
+                if (now - unknown(c).getLong(g.key, 0) >= month) try {
+                    val it = get(c, g, false); val new = it.art.size > g.art.size || it.about != g.about
+                    synchronized(lock) { bad = 0; if (new) { found++; each(it) } }
+                    if (!new) unknown(c).edit().putLong(g.key, now).apply()
+                } catch (e: Sorry) { if (e.end) synchronized(lock) { end = end ?: e.message } else { synchronized(lock) { bad = 0 }; unknown(c).edit().putLong(g.key, now).apply() } }
+                catch (e: java.io.IOException) { synchronized(lock) { if (++bad >= 2 + lines) end = end ?: "ScreenScraper can't be reached. Is there internet?" }; Thread.sleep(1500) }
+                catch (e: Throwable) { synchronized(lock) { end = end ?: (e.message ?: "The artwork couldn't be kept.") } }
+                synchronized(lock) { done++ }
+            }
         }
-        return null
+        gate = java.util.concurrent.Semaphore(lines, true)
+        // One more than may ask: it reads the next game's file while the others wait for the site.
+        try { List(lines + 1) { kotlin.concurrent.thread(isDaemon = true, name = "fita-scraper") { work() } }.forEach { it.join() } } finally { gate = null }
+        return end
     }
 
     private fun InputStream.most(limit: Int): ByteArray = use { from ->
