@@ -138,7 +138,7 @@ class Drive(private val app: App, private val at: Places = Places(), private val
 
     /** A folder the player's devices share. [id] is Drive's own, [tag] the one the player sees. */
     class Shared(val id: String, val name: String, val tag: String)
-    fun shared(): List<Shared> = all().filter { it.folder && it.mark == "twin" }.map { Shared(it.id, it.name, it.tag.ifEmpty { app.mussi.fita.core.Twin.tag(it.id) }) }
+    fun shared(): List<Shared> = all().filter { it.folder && it.mark == "twin" }.map { Shared(it.id, it.name, it.tag.ifEmpty { Twin.tag(it.id) }) }
     fun share(name: String, tag: String): Shared {
         val all = all()
         // Another device may have just made it.
