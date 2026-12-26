@@ -60,7 +60,7 @@ She never gets sick or sad. If you're away for a month, she's just happy to see 
 2. Cappy shows you around. Choose the folder that has a folder for each system inside, like `gba`, `snes` and `psx`.
 3. Open a box.
 
-FITA tells you when there's a new version. It comes without games: bring your own.
+When there's a new version, Cappy holds up a sign on the home screen: touch her to get it. FITA comes without games: bring your own.
 
 | Button | Does |
 |---|---|

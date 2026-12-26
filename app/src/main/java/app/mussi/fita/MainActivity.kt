@@ -58,6 +58,7 @@ class MainActivity : Activity() {
     private var playing = false
     private var played: Game? = null
     private lateinit var pages: LinearLayout
+    private lateinit var sign: ImageView
     private val worker = Executors.newSingleThreadExecutor()
     private val prefs by lazy { getSharedPreferences("fita", MODE_PRIVATE) }
 
@@ -91,6 +92,9 @@ class MainActivity : Activity() {
         root.addView(shelf, FrameLayout.LayoutParams(-1, -1))
         root.addView(head, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(18), dp(16), 0, 0) })
         root.addView(foot, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        // Cappy with her sign, while a new FITA waits.
+        sign = ImageView(this).apply { setImageResource(R.drawable.capy_update); contentDescription = "A new FITA is here. Get it."; adjustViewBounds = true; isFocusable = false; visibility = View.GONE; setOnClickListener { Sounds.play(Sounds.Of.TICK); renew() } }
+        root.addView(sign, FrameLayout.LayoutParams(-2, (resources.displayMetrics.heightPixels * .3f).toInt().coerceIn(dp(96), dp(190)), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(14), dp(62)) })
         // The home screen's pages. Where there's no room beside FITA's name they stand under it.
         pages = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL; background = Glass.panel(context, 18); setPadding(dp(4), dp(4), dp(4), dp(4)); visibility = View.GONE
@@ -287,6 +291,11 @@ class MainActivity : Activity() {
         val here = places.getOrNull(front)
         val gone = g != null && g.id in away
         pages.visibility = if (place == null && library.isNotEmpty()) View.VISIBLE else View.GONE
+        val news = place == null && Updater.waiting(this) != null
+        if (news != (sign.visibility == View.VISIBLE)) {
+            sign.visibility = if (news) View.VISIBLE else View.GONE
+            if (news) { sign.scaleX = .4f; sign.scaleY = .4f; sign.animate().scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(android.view.animation.OvershootInterpolator(2f)).start() }
+        }
         if (place == null) {
             systemText.text = "FITA"
             countText.text = if (library.isEmpty()) "" else "${library.size} games"
@@ -393,7 +402,8 @@ class MainActivity : Activity() {
         } }
         second.start()
         Store.front = this
-        Updater.look(this, false) { v -> if (v != null && Store.front === this && busy.visibility != View.VISIBLE) update(v) }
+        Updater.look(this, false) { if (!isDestroyed) label() }
+        label()
     }
 
     override fun onPause() {
@@ -488,6 +498,7 @@ class MainActivity : Activity() {
         if (busy.visibility == View.VISIBLE) return
         val game = games.getOrNull(index); val at = system()
         val menu = GlassMenu(this, "FITA")
+        if (place == null) Updater.waiting(this)?.let { v -> menu.row("Get the New FITA", v.substringAfter("-")) { renew() } }
         if (game != null) menu.row("Guide", if (GuideShelf(this, game).any()) "Kept" else "Find One") {
             if (!second.on || second.other() == null || !SecondView.guide()) GuideDialog(this, game) { offer() }.show()
         }
@@ -520,7 +531,7 @@ class MainActivity : Activity() {
         if (second.other() != null && second.on) menu.row("Cappy While You Play", if (second.cappy) "On" else "Off") { second.cappy = !second.cappy; settings() }
         menu.row("Check for a New FITA", packageManager.getPackageInfo(packageName, 0).versionName?.substringAfter("-")) {
             toast("Looking…")
-            Updater.look(this, true, { why -> toast("FITA couldn't look for a new version. $why") }) { v -> if (v != null) update(v) else toast("You have the newest FITA.") }
+            Updater.look(this, true, { why -> toast("FITA couldn't look for a new version. $why") }) { v -> label(); if (v != null) update(v) else toast("You have the newest FITA.") }
         }
         menu.row("Set Up FITA Again") { setUp(0) }
         menu.row("Credits") { credits() }
@@ -1069,14 +1080,18 @@ class MainActivity : Activity() {
 
     private fun update(version: String) {
         GlassMenu(this, "A new FITA is here", "Version $version. Your games, folders and guides stay as they are.", R.drawable.capy_excited)
-            .row("Get It") {
-                val self = Updater.self(this)
-                busyTitle.text = "Getting the new FITA…"; busyLine.text = ""; busy.visibility = View.VISIBLE
-                Store.onChange = { Store.state(self)?.let { s -> busyLine.text = s.says; if (!s.busy) { busy.visibility = View.GONE; Store.onChange = null; toast(s.says) } } }
-                Store.get(this, self)
-            }
+            .row("Get It") { renew() }
             .row("Not Now") {}
             .open()
+    }
+
+    /** Gets the new FITA. Android still asks before it goes in. */
+    private fun renew() {
+        if (busy.visibility == View.VISIBLE) return
+        val self = Updater.self(this)
+        busyTitle.text = "Getting the new FITA…"; busyLine.text = ""; busy.visibility = View.VISIBLE
+        Store.onChange = { Store.state(self)?.let { s -> busyLine.text = s.says; if (!s.busy) { busy.visibility = View.GONE; Store.onChange = null; toast(s.says) } } }
+        Store.get(this, self)
     }
 
     private fun credits() {

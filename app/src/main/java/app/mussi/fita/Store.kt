@@ -356,5 +356,13 @@ object Updater {
     }
 
     /** Asks once a day unless [now]. [found] hears the newer version, or null. */
-    fun look(context: Context, now: Boolean, failed: (String) -> Unit = {}, found: (String?) -> Unit) = Store.look(context, self(context), now, failed, found)
+    fun look(context: Context, now: Boolean, failed: (String) -> Unit = {}, found: (String?) -> Unit) = Store.look(context, self(context), now, failed) { v ->
+        prefs(context).edit().putString("version", v).putString("over", mine(context)).apply(); found(v)
+    }
+
+    /** The newer version found last, until it's installed: Cappy holds her sign up for as long as that. */
+    fun waiting(context: Context): String? = prefs(context).run { if (getString("over", null) == mine(context)) getString("version", null) else null }
+
+    private fun prefs(context: Context) = context.getSharedPreferences("new", Context.MODE_PRIVATE)
+    private fun mine(context: Context) = context.packageManager.getPackageInfo(context.packageName, 0).versionName
 }
