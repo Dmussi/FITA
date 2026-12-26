@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
+import steps
 
 ROOT = Path(__file__).resolve().parents[2]
 ART, RES = ROOT / "art/capy", ROOT / "app/src/main/res"
@@ -137,7 +138,19 @@ def icon():
 
 if __name__ == "__main__":
     a = np.array(Image.open(ART / "sheet.png").convert("RGBA"))
-    sheet(a).save(ROOT / "app/src/main/assets/capy.webp", quality=92, alpha_quality=100)
+    out = sheet(a)
+    # Her steps: the sheet's own never change legs. A walk in rows 1 and 2, a run in the last.
+    walk, run, still = steps.steps(CELL, FEET, TALL)
+    whole = Image.new("RGBA", (out.width, out.height + CELL)); whole.paste(out)
+    whole.paste((0, 0, 0, 0), (0, CELL, out.width, CELL * 3))
+    for i, f in enumerate(walk): whole.paste(f, (i % 8 * CELL, (1 + i // 8) * CELL))
+    for i, f in enumerate(run): whole.paste(f, (i * CELL, 7 * CELL))
+    whole.save(ROOT / "app/src/main/assets/capy.webp", quality=92, alpha_quality=100)
+    # And larger, for where she is large: the walk, the run, and standing.
+    c = 320; walk, run, still = steps.steps(c, 300, 280)
+    large = Image.new("RGBA", (c * 8, c * 4))
+    for i, f in enumerate(walk + run + [still]): large.paste(f, (i % 8 * c, i // 8 * c))
+    large.save(ROOT / "app/src/main/assets/steps.webp", quality=90, alpha_quality=100)
     face = figures(a, (370, 1536, 70, 215), 9000)
     print("faces", len(face))
     for name, (_, cut) in zip(FACES, face):

@@ -34,7 +34,7 @@ class CompanyView(context: Context, private val company: Company, private val sa
     private val from = Rect(); private val to = RectF()
     private fun <T> asset(name: String, use: (java.io.InputStream) -> T): T? = runCatching { context.assets.open(name).use(use) }.getOrNull()
     private val room = runCatching { Look.open(context, false).use { BitmapFactory.decodeStream(it) } }.getOrNull()
-    @Suppress("DEPRECATION") private val steps: Bitmap? = asset("capy.webp") { s -> BitmapRegionDecoder.newInstance(s, false)?.let { all -> val c = all.width / Capy.COLUMNS; all.decodeRegion(Rect(0, c, all.width, c * 2), null).also { all.recycle() } } }
+    private val steps: Bitmap? = asset("steps.webp") { BitmapFactory.decodeStream(it) }
     private val heart: Bitmap? = asset("petitems.webp") { s -> BitmapFactory.decodeStream(s)?.let { all -> val c = all.width / 8; val i = Pet.Item.HEART.ordinal; Bitmap.createBitmap(all, i % 8 * c, i / 8 * c, c, c) } }
     /** The pose she is in; the ones before it are let go. */
     private var pose: Pet.Pose? = null
@@ -70,11 +70,12 @@ class CompanyView(context: Context, private val company: Company, private val sa
         val x = company.x * w; val t = company.time; val p = company.pose
         c.save(); c.translate(x, ground - tall * .012f); c.scale(tall * .46f, tall * .46f * .16f); c.drawCircle(0f, 0f, 1f, shade); c.restore()
         if (p == null) steps?.let { s ->
-            val n = s.height; val size = tall * STEP_SIZE
-            val i = if (company.running) Capy.stride(t) else WALK[(t * 9f).toInt() % WALK.size]
-            from.set(i * n, 0, (i + 1) * n, n)
-            c.save(); c.translate(x, ground - if (company.running) Capy.hop(t) * size else 0f); c.scale(company.facing, 1f); if (company.running) c.rotate(Capy.LEAN)
-            to.set(-size / 2, -size * STEPS, size / 2, size * (1 - STEPS)); c.drawBitmap(s, from, to, paint); c.restore()
+            // By the way she went, so a foot on the ground stays where it is.
+            val n = s.width / Capy.COLUMNS; val size = tall * .98f / Capy.STEPS_TALL
+            val i = if (company.running) 2 * Capy.COLUMNS + Capy.run(t) else Capy.walk(company.way * w / tall)
+            from.set(i % Capy.COLUMNS * n, i / Capy.COLUMNS * n, (i % Capy.COLUMNS + 1) * n, (i / Capy.COLUMNS + 1) * n)
+            c.save(); c.translate(x, ground); c.scale(company.facing, 1f)
+            to.set(-size / 2, -size * Capy.STEPS_FEET, size / 2, size * (1 - Capy.STEPS_FEET)); c.drawBitmap(s, from, to, paint); c.restore()
         } else picture(p)?.let { b ->
             val s = tall / FEET
             val land = if (t < .35f) sin(t / .35f * PI.toFloat()) * .07f else 0f
@@ -100,8 +101,7 @@ class CompanyView(context: Context, private val company: Company, private val sa
     override fun onDetachedFromWindow() { removeCallbacks(again); super.onDetachedFromWindow() }
 
     private companion object {
-        /** Where the ground is in a pose's cell and in a step's, and how large a step's is beside a pose. */
-        const val FEET = 424f / 448f; const val STEPS = 208f / 224f; const val STEP_SIZE = 1.12f
-        val WALK = intArrayOf(3, 4, 2, 6, 5, 6, 2, 4)
+        /** Where the ground is in a pose's cell. */
+        const val FEET = 424f / 448f
     }
 }

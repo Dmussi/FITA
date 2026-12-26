@@ -17,27 +17,20 @@ class CapyRun(context: Context) : View(context) {
     private val to = Rect()
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
 
-    /** Only the row of the picture with her steps on it. */
+    /** Only the row of the picture with her running on it. */
     @Suppress("DEPRECATION")
     private fun load() = runCatching {
-        val all = context.assets.open("capy.webp").use { BitmapRegionDecoder.newInstance(it, false) }!!
+        val all = context.assets.open("steps.webp").use { BitmapRegionDecoder.newInstance(it, false) }!!
         val cell = all.width / Capy.COLUMNS
-        all.decodeRegion(Rect(0, cell * ROW, all.width, cell * (ROW + 1)), null).also { all.recycle() }
+        all.decodeRegion(Rect(0, cell * 2, all.width, cell * 3), null).also { all.recycle() }
     }.getOrNull()
 
     override fun onDraw(canvas: Canvas) {
         val s = strip ?: load()?.also { strip = it } ?: return
-        val t = SystemClock.uptimeMillis() % 1_000_000 / 1000f
-        val i = Capy.stride(t)
+        val i = Capy.run(SystemClock.uptimeMillis() % 1_000_000 / 1000f)
         from.set(i * s.height, 0, (i + 1) * s.height, s.height)
         to.set(0, 0, width, height)
-        canvas.save()
-        canvas.translate(0f, -Capy.hop(t) * height)
-        canvas.rotate(Capy.LEAN, width / 2f, height * .9f)
         canvas.drawBitmap(s, from, to, paint)
-        canvas.restore()
-        if (isShown) postInvalidateOnAnimation()
+        if (isShown) postInvalidateDelayed(20)
     }
-
-    private companion object { const val ROW = 1 }
 }

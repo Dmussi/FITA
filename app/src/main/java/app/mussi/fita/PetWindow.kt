@@ -60,7 +60,7 @@ class CapyRoom(context: Context) : View(context) {
     private val room = runCatching { Look.open(context, false).use { BitmapFactory.decodeStream(it) } }.getOrNull()
     val items: Bitmap? = asset("petitems.webp") { BitmapFactory.decodeStream(it) }
     @Suppress("DEPRECATION") private val poses = asset("pet.webp") { BitmapRegionDecoder.newInstance(it, false) }
-    @Suppress("DEPRECATION") private val steps: Bitmap? = asset("capy.webp") { s -> BitmapRegionDecoder.newInstance(s, false)?.let { all -> val c = all.width / Capy.COLUMNS; all.decodeRegion(Rect(0, c, all.width, c * 2), null).also { all.recycle() } } }
+    private val steps: Bitmap? = asset("steps.webp") { BitmapFactory.decodeStream(it) }
     private val ready = HashMap<Pet.Pose, Bitmap>()
     private fun picture(p: Pet.Pose): Bitmap? = ready[p] ?: runCatching { val c = poses!!.width / 4; val x = p.ordinal % 4 * c; val y = p.ordinal / 4 * c; poses.decodeRegion(Rect(x, y, x + c, y + c), null) }.getOrNull()?.also { ready[p] = it }
 
@@ -148,11 +148,10 @@ class CapyRoom(context: Context) : View(context) {
         for (f in got) { val s = Catch.points(f.item); bits += Bit(if (s > 1) Pet.Item.STAR else Pet.Item.HEART, f.x * w, ground * Catch.MOUTH, 0f, -ground * .2f, ground * .08f, now, .7f); post { Sounds.play(if (s > 1) Sounds.Of.COIN else Sounds.Of.TICK) } }
         shadow(c, g.x * w, ground, size * .36f, 1f)
         steps?.let { s ->
-            val t = now % 1_000_000 / 1000f; val n = s.height
-            val i = if (g.running) Capy.stride(t) else 2
-            from.set(i * n, 0, (i + 1) * n, n)
-            c.save(); c.translate(g.x * w, ground - if (g.running) Capy.hop(t) * size else 0f); c.scale(g.facing, 1f)
-            to.set(-size / 2, -size * STEPS, size / 2, size * (1 - STEPS)); c.drawBitmap(s, from, to, paint); c.restore()
+            val n = s.width / Capy.COLUMNS; val i = if (g.running) 2 * Capy.COLUMNS + Capy.run(now % 1_000_000 / 1000f) else Capy.STAND
+            from.set(i % Capy.COLUMNS * n, i / Capy.COLUMNS * n, (i % Capy.COLUMNS + 1) * n, (i / Capy.COLUMNS + 1) * n)
+            c.save(); c.translate(g.x * w, ground); c.scale(g.facing, 1f)
+            to.set(-size / 2, -size * Capy.STEPS_FEET, size / 2, size * (1 - Capy.STEPS_FEET)); c.drawBitmap(s, from, to, paint); c.restore()
         }
         for (f in g.falling) item(c, f.item, f.x * w, f.y * ground, ground * .12f, 1f, f.turn)
     }
@@ -160,8 +159,8 @@ class CapyRoom(context: Context) : View(context) {
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); runCatching { poses?.recycle() } }
 
     private companion object {
-        /** Where the ground is in a pose's cell, and in a step's. */
-        const val FEET = 424f / 448f; const val STEPS = 208f / 224f
+        /** Where the ground is in a pose's cell. */
+        const val FEET = 424f / 448f
         val JUMPY = setOf(Pet.Pose.HURRAY, Pet.Pose.KICK)
     }
 }

@@ -25,6 +25,8 @@ class Company(private val title: String, private val chance: Random = Random.Def
     /** What she says, or null. */
     var says: String? = null; private set
     private var said = 0f
+    /** How far she has come on her way, in screens. */
+    var way = 0f; private set
     private var goal = .32f
     private var then = Pet.Pose.WAVE
     private var lasts = 0f
@@ -45,7 +47,7 @@ class Company(private val title: String, private val chance: Random = Random.Def
         val half = (played / 1800f).toInt()
         if (half > halves) { halves = half; say(words(half)) }
         if (pose == null) {
-            val by = (if (running) .42f else .15f) * dt
+            val by = (if (running) .55f else .22f) * dt; way += by
             if (abs(goal - x) <= by) { x = goal; if (then == Pet.Pose.WAVE && last == null) say("$title! Have fun!"); begin(then) } else x += if (goal > x) by else -by
         } else if (time > lasts) next()
     }
@@ -72,7 +74,7 @@ class Company(private val title: String, private val chance: Random = Random.Def
         goal = to.coerceIn(.14f, .86f); then = after; running = run
         if (abs(goal - x) < .04f) { begin(after); return }
         facing = if (goal > x) 1f else -1f
-        pose = null; time = 0f
+        pose = null; time = 0f; way = 0f
     }
 
     private fun begin(p: Pet.Pose) {

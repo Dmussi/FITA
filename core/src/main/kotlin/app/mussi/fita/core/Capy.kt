@@ -70,7 +70,7 @@ class Capy(private val chance: Random = Random.Default) {
         time += dt; alone += dt
         when (doing) {
             Doing.WALKING, Doing.RUNNING -> {
-                val by = (if (doing == Doing.RUNNING) 2.6f else .62f) * dt
+                val by = (if (doing == Doing.RUNNING) RUNS else WALKS) * dt
                 if (abs(goal - x) <= by) {
                     x = goal
                     // It turns to the middle, where the games are.
@@ -113,7 +113,6 @@ class Capy(private val chance: Random = Random.Default) {
         Doing.JUMPING -> { val t = ((time - .16f) / (HOP - .32f)).coerceIn(0f, 1f); 4 * t * (1 - t) * TALL * .62f }
         Doing.KICKING -> abs(sin(time * 6f)) * TALL * .10f
         Doing.HURRAY -> abs(sin(time * 7f)) * TALL * .22f
-        Doing.RUNNING -> hop(time) * TALL
         else -> 0f
     }
 
@@ -121,8 +120,8 @@ class Capy(private val chance: Random = Random.Default) {
     private fun cell(): Pair<Int, Int> = when (doing) {
         // Eyes open, a slow smile, open again.
         Doing.STANDING -> 0 to if (time % 4.2f < 2.4f) 6 + (time * 1.6f).toInt() % 2 else ((time * 3.2f).toInt() % 6)
-        Doing.WALKING -> 1 to STRIDE[(time * 9f).toInt() % STRIDE.size]
-        Doing.RUNNING -> 1 to stride(time)
+        Doing.WALKING -> walk(time * WALKS / TALL).let { i -> Pair(1 + i / COLUMNS, i % COLUMNS) }
+        Doing.RUNNING -> 7 to run(time)
         Doing.JUMPING -> 3 to (time / HOP * 6f).toInt().coerceIn(0, 5)
         Doing.WAVING -> 4 to 2
         Doing.PLAYING -> if (pastime < 0) 5 to 0 else 6 to pastime
@@ -140,7 +139,7 @@ class Capy(private val chance: Random = Random.Default) {
         val up = lift
         // A breath, and a rock from side to side while it waves or cheers.
         val breath = if (doing == Doing.WALKING || doing == Doing.RUNNING || doing == Doing.JUMPING) 0f else sin(alone * 2.6f) * .010f
-        val rock = when (doing) { Doing.WAVING -> sin(time * 9f) * 3.2f; Doing.CHEERING, Doing.SHOWING, Doing.LOVING -> sin(time * 7f) * 2f; Doing.RUNNING -> -LEAN * facing; else -> 0f }
+        val rock = when (doing) { Doing.WAVING -> sin(time * 9f) * 3.2f; Doing.CHEERING, Doing.SHOWING, Doing.LOVING -> sin(time * 7f) * 2f; else -> 0f }
         // Its cartridge and its Zs have letters, which never read backwards.
         val look = if (doing == Doing.SHOWING || cell().let { it.first == 6 && it.second == 5 }) 1f else facing
         val size = TALL * CELL / STANDING
@@ -162,7 +161,7 @@ class Capy(private val chance: Random = Random.Default) {
 
     companion object {
         const val COLUMNS = 8
-        const val ROWS = 7
+        const val ROWS = 8
         const val TALL = .46f
         private const val Z = .80f
         /** Half the width in sight at Z, on a square screen. */
@@ -177,17 +176,23 @@ class Capy(private val chance: Random = Random.Default) {
         private const val CELL = 224f
         private const val FEET = 208f
         private const val STANDING = 196f
-        /** The walk's frames in the order one leg passes the other. */
-        private val STRIDE = intArrayOf(3, 4, 2, 6, 5, 6, 2, 4)
-
-        // A run is that walk hurried: leaning into it, off the ground at every
-        // long step. The sheet's own run never changes legs.
-        const val LEAN = 9f
-        private const val PACE = 15f
-        /** The frame of the walk's row at [t] seconds into a run. */
-        fun stride(t: Float) = STRIDE[(t * PACE).toInt() % STRIDE.size]
-        /** How far off the ground then, in its own heights. */
-        fun hop(t: Float) = (.5f + .5f * cos(floor(t * PACE) / STRIDE.size * 4 * PI.toFloat())) * .055f
+        // Her steps (tools/capy/steps.py): a full turn of her legs, sixteen frames walking and eight running.
+        const val WALK = 16
+        const val RUN = 8
+        /** How far one full turn takes her, in her own heights: so a foot on the ground stays where it is. */
+        private const val TURN = .416f
+        /** The walk's frame after [way], in her heights. */
+        fun walk(way: Float) = (way / TURN * WALK).toInt() % WALK
+        /** The run's frame at [t] seconds. */
+        fun run(t: Float) = (t * 22f).toInt() % RUN
+        // assets/steps.webp has them larger: the walk's two rows, the run's, and standing.
+        const val STEPS_ROWS = 4
+        const val STAND = 24
+        /** Where the ground is in one of its cells, and how much of a cell she is high. */
+        const val STEPS_FEET = 300f / 320f
+        const val STEPS_TALL = 280f / 320f
+        private const val WALKS = .32f
+        private const val RUNS = 2.2f
 
         /** A sheet one high for each cell, standing on its lower edge. */
         val cells: List<Part> = List(ROWS * COLUMNS) {
