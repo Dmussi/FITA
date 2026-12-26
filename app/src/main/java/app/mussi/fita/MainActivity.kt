@@ -735,6 +735,11 @@ class MainActivity : Activity() {
             saveSettings()
         }
         if (saves.driveReady) menu.row("Google Drive", if (saves.driveOn && RommHome.savesOn(this)) "Resting, RomM is on" else if (saves.driveOn) "Signed In" else "Sign In") { drive() }
+        if (saves.driveReady && saves.driveOn || RommHome.savesOn(this)) menu.row("Send Save States Too", if (saves.states) "On" else "Off") {
+            if (saves.states) { saves.states = false; saveSettings() }
+            else GlassMenu(this, "Send save states too?", "A save state only loads in the emulator that made it, often the same version. Use the same one on all your devices. And add the folder your states are in.", R.drawable.capy_thinking)
+                .row("Send Them") { saves.states = true; saveSettings() }.row("Not Now") { saveSettings() }.open()
+        }
         menu.row("Syncthing", if (SyncEngine.on(this)) "On" else if (saves.app) "Connected" else "Off") { syncRoom.open() }
         menu.row("Close") {}
         menu.open()

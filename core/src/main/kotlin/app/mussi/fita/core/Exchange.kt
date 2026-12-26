@@ -18,6 +18,8 @@ object Exchange {
         else -> Do.ASK
     }
 
-    /** Battery saves travel. Save states only load in the same emulator, often the same version. */
-    fun travels(name: String) = SaveNames.conflict(name) == null && !Regex("""\.state(\d*|\.auto)$""", RegexOption.IGNORE_CASE).containsMatchIn(name)
+    private val state = Regex("""\.state(\d*|\.auto)$""", RegexOption.IGNORE_CASE)
+    fun state(name: String) = state.containsMatchIn(name)
+    /** Battery saves travel. Save states only load in the same emulator, often the same version: only for who asks. */
+    fun travels(name: String, states: Boolean = false) = SaveNames.conflict(name) == null && (states || !state(name))
 }

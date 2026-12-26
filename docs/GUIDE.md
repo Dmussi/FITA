@@ -192,6 +192,9 @@ To carry saves between devices, use **one** of these:
 - After a game, its save goes to a folder called **FITA Saves** in your Drive. Before a game, FITA gets the newest one.
 - FITA can only see the files it made. Everything else in your Drive stays closed to it. No password is typed in FITA.
 - A game is known by its system and its file's name, so the file is called the same on each device.
+- RetroArch may sort saves into folders by ROM folder or by core: FITA finds them, and puts a new device's first save in the right one. Sort them the same way on each device.
+- **Send Save States Too** is off by itself: a state only loads in the emulator that made it. Turn it on, on each device, if you use the same emulator everywhere, and add your `states` folder.
+- It works for emulators that name a save after the game's file, like RetroArch, melonDS and Pizza Boy. PPSSPP, Dolphin, Azahar, the Switch and PlayStation 2 emulators keep theirs under a number or on a shared memory card: for those, sync their save folder with Syncthing.
 - It's for saves only. For ROMs and other folders, use Syncthing.
 - If RomM looks after your saves, Google Drive rests.
 - **Sign Out** is in the same place. The saves in your Drive stay there.

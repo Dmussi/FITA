@@ -44,6 +44,7 @@ object Mirror {
         "stella" to "Stella", "handy" to "Handy", "mednafen_lynx" to "Beetle Lynx", "mednafen_ngp" to "Beetle NeoPop", "mednafen_wswan" to "Beetle WonderSwan",
     )
     fun folder(core: String): String? = folders[core]
+    val coreFolders: Set<String> get() = folders.values.toSet()
     fun foldersOf(system: GameSystem): List<String> = system.cores.mapNotNull(::folder)
     /** The systems FITA's shader draws. */
     val systems: List<GameSystem> = Systems.all.filter { foldersOf(it).isNotEmpty() }

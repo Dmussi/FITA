@@ -766,4 +766,15 @@ wide screen and wraps early.
         assertFalse(run(1 / 60f) { if (it % 4 == 0) .09f else 1 / 60f }); assertFalse(run(1 / 120f) { 1 / 70f }); assertTrue(run(1 / 120f) { 1 / 45f })
         for (s in listOf(Shaders.ROOM_FRAGMENT, Shaders.SOLID_FRAGMENT)) { assertTrue(Shaders.light(s).startsWith("#version 300 es\n#define LIGHT\n")); assertEquals(Regex("#if").findAll(s).count(), Regex("#endif").findAll(s).count()) }
     }
+
+    @Test fun aNewDevicesFirstSaveGoesWhereRetroArchLooks() {
+        val systems = setOf("gba", "snes", "megadrive"); val cores = Mirror.coreFolders
+        fun at(there: List<String>, core: String? = "mGBA", way: String = "") = SaveNames.place(there, "gba", core, systems, cores, way)
+        assertEquals("GBA", at(listOf("snes", "GBA"))); assertEquals("mGBA", at(listOf("Snes9x", "mGBA")))
+        // This system has none yet, but others show how they are sorted.
+        assertEquals("gba", at(listOf("snes"))); assertEquals("mGBA", at(listOf("Snes9x")))
+        // Nothing here yet: as on the device it comes from.
+        assertEquals("gba", at(emptyList(), way = SaveNames.ROM)); assertEquals("mGBA", at(emptyList(), way = SaveNames.CORE)); assertNull(at(emptyList())); assertNull(at(emptyList(), core = null, way = SaveNames.CORE))
+        assertTrue(Exchange.travels("Orbit.state1", states = true) && Exchange.travels("Orbit.srm", states = true) && !Exchange.travels("Orbit.sync-conflict-20261223-101500-ABCDEF2.state", states = true))
+    }
 }

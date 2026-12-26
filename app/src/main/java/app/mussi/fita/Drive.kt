@@ -8,7 +8,8 @@ import java.net.URLEncoder
 /** Somewhere saves are kept for every device of the player's. */
 interface Cloud {
     /** [id] is the place's own; [print] the fingerprint of what is in it, as [Cloud.print] makes it. */
-    class Item(val id: String, val name: String, val print: String, val time: Long, val size: Long, val by: String)
+    /** [way]: how the device it is from sorts its saves (SaveNames.place). */
+    class Item(val id: String, val name: String, val print: String, val time: Long, val size: Long, val by: String, val way: String = "")
     val name: String
     fun print(bytes: ByteArray): String = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     /** Whether this game's saves can be kept there at all. */
@@ -16,7 +17,7 @@ interface Cloud {
     /** The saves of one game, one of each name, the newest. */
     fun list(system: String, stem: String): List<Item>
     fun get(item: Item): ByteArray
-    fun put(system: String, stem: String, file: String, bytes: ByteArray, over: Item?, by: String)
+    fun put(system: String, stem: String, file: String, bytes: ByteArray, over: Item?, by: String, way: String = "")
 }
 
 /**
@@ -125,7 +126,7 @@ class Drive(private val app: App, private val at: Places = Places(), private val
 
     override fun list(system: String, stem: String) = find("'${home()}' in parents and appProperties has { key='game' and value='${mark(system, stem)}' } and trashed=false").map { o ->
         Cloud.Item(o.getString("id"), o.getString("name").substringAfter('/'), o.optString("sha256Checksum").lowercase(), runCatching { java.time.Instant.parse(o.getString("modifiedTime")).toEpochMilli() }.getOrDefault(0), o.optLong("size"),
-            o.optJSONObject("appProperties")?.optString("by").orEmpty())
+            o.optJSONObject("appProperties")?.optString("by").orEmpty(), o.optJSONObject("appProperties")?.optString("way").orEmpty())
     }.distinctBy { it.name.lowercase() }
 
     override fun get(item: Cloud.Item): ByteArray {
@@ -135,8 +136,8 @@ class Drive(private val app: App, private val at: Places = Places(), private val
         return a.body
     }
 
-    override fun put(system: String, stem: String, file: String, bytes: ByteArray, over: Cloud.Item?, by: String) {
-        val about = JSONObject().put("name", "$system/$file").put("appProperties", JSONObject().put("game", mark(system, stem)).put("by", by.take(40)))
+    override fun put(system: String, stem: String, file: String, bytes: ByteArray, over: Cloud.Item?, by: String, way: String) {
+        val about = JSONObject().put("name", "$system/$file").put("appProperties", JSONObject().put("game", mark(system, stem)).put("by", by.take(40)).put("way", way))
         if (over == null) about.put("parents", org.json.JSONArray().put(home()))
         val line = "fita-" + java.util.UUID.randomUUID()
         val body = java.io.ByteArrayOutputStream().apply {

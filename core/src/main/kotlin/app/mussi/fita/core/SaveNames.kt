@@ -27,6 +27,28 @@ object SaveNames {
     private val conflict = Regex("""^(.+)\.sync-conflict-(\d{8})-(\d{6})-([A-Z2-7]{7})(\.[^.]+)?$""")
     fun conflict(name: String): Conflict? = conflict.matchEntire(name)?.destructured?.let { (a, day, time, device, end) -> Conflict(a + end, day, time, device) }
 
+    /**
+     * The folder inside a save folder where a game's first save goes: RetroArch
+     * sorts them by the ROM's own folder, or by core, if the player wants.
+     * [there]: the folders in it now. [rom]: the ROM's folder. [core]: the
+     * core's, when one plays it. [way]: how the device the save comes from
+     * sorts them. Null: right in the save folder.
+     */
+    fun place(there: List<String>, rom: String, core: String?, systems: Set<String>, cores: Set<String>, way: String): String? {
+        fun has(name: String?) = there.firstOrNull { !name.isNullOrEmpty() && it.equals(name, true) }
+        fun any(names: Set<String>) = there.any { t -> names.any { it.equals(t, true) } }
+        has(rom)?.let { return it }
+        has(core)?.let { return it }
+        return when {
+            any(systems) -> rom
+            any(cores) -> core
+            way == ROM -> rom
+            way == CORE -> core
+            else -> null
+        }?.ifEmpty { null }
+    }
+    const val ROM = "rom"; const val CORE = "core"
+
     /** Of the times snapshots were taken, those to let go: the oldest past [keep]. */
     fun old(times: List<Long>, keep: Int): List<Long> = times.sortedDescending().drop(keep)
 
