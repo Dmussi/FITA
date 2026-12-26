@@ -95,6 +95,18 @@ object SyncEngine {
 
     fun turn(c: Context, on: Boolean) { prefs(c).edit().putBoolean("on", on).apply(); if (on) wake(c) else { main.removeCallbacksAndMessages(null); c.stopService(Intent(c, SyncService::class.java)) } }
 
+    /** Turned on from Device to Device (PairRoom.kt), which says less and stays on this network unless it is told not to. */
+    fun simple(c: Context) = prefs(c).getBoolean("simple", false)
+    fun simple(c: Context, on: Boolean) = prefs(c).edit().putBoolean("simple", on).apply()
+    private fun homely(c: Context) = simple(c)
+
+    /** Waits until it answers. Not on the main thread. */
+    fun ready(c: Context): Syncthing {
+        val s = ask(c); val end = System.currentTimeMillis() + 25_000
+        while (!settled(c) || !s.healthy()) { problem?.let { throw Syncthing.Sorry("It stopped: $it") }; if (System.currentTimeMillis() > end) throw Syncthing.Sorry("It takes long to start. Try again in a moment."); Thread.sleep(250) }
+        return s
+    }
+
     /** FITA is in front. */
     fun wake(c: Context) {
         main.removeCallbacksAndMessages(null)
@@ -130,7 +142,13 @@ object SyncEngine {
     internal fun clear(c: Context) { val s = ask(c); if (s.healthy()) { s.leave(); val end = System.currentTimeMillis() + 12_000; while (s.healthy() && System.currentTimeMillis() < end) Thread.sleep(200); Thread.sleep(500) } }
 
     internal fun log(c: Context) = File(home(c), "log.txt")
-    internal fun launch(c: Context): Process = ProcessBuilder(binary(c).path, "serve").directory(home(c)).redirectErrorStream(true).redirectOutput(log(c)).apply {
+    internal fun launch(c: Context): Process {
+        val config = File(home(c), "config.xml")
+        // Turned on for this network only: its settings say so before it first speaks.
+        if (homely(c) && !config.exists()) { start(c, "generate").waitFor(20, TimeUnit.SECONDS); val s = config.readText(); config.writeText(OwnSync.homely(s)) }
+        return start(c, "serve")
+    }
+    private fun start(c: Context, what: String): Process = ProcessBuilder(binary(c).path, what).directory(home(c)).redirectErrorStream(true).redirectOutput(log(c)).apply {
         environment().putAll(mapOf("HOME" to home(c).path, "TMPDIR" to c.cacheDir.path, "STHOMEDIR" to home(c).path, "STGUIADDRESS" to "unix://${socket(c).path}", "STGUIAPIKEY" to key(c),
             "STNORESTART" to "1", "STNOUPGRADE" to "1", "STNOBROWSER" to "1", "STLOGLEVEL" to "WARN"))
         // On a small device it takes two of the processor's cores at most, and little memory: the shelf and the game come first.

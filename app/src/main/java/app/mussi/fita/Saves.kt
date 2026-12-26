@@ -274,6 +274,8 @@ class Saves(context: Context) {
                 }
             }.onFailure { notes += it.message ?: "Syncthing can't be asked." }
         }
+        // Only synced folders, none that FITA copies from.
+        if (folders.isEmpty()) return Ready(emptyList(), notes.firstOrNull())
         val found = runCatching { of(game).also { copy(game, it) } }.onFailure { notes += "Saves not copied: ${it.message}" }.getOrNull() ?: return Ready(emptyList(), notes.firstOrNull())
         val asks = clashes(game, found)
         // One question at a time: Syncthing's first, as it is about the save lying here.
@@ -292,13 +294,14 @@ class Saves(context: Context) {
     }
 
     /** Then Syncthing sends it. Takes its time, so on a thread of its own. Null: nothing to say. */
-    fun send(): String? {
+    fun send(quiet: Boolean = false): String? {
         val s = syncthing() ?: return null
         return runCatching {
             val mine = watched(s); if (mine.isEmpty()) return null
             mine.forEach(s::look)
             val names = s.names(); val me = s.me(); val online = s.online() - me
             val to = mine.flatMap { f -> f.devices.filter { it in online }.map { f to it } }
+            if (quiet && (to.isEmpty() || to.all { (f, d) -> s.need(f, d).let { it.items == 0L && it.left == 0L } })) return null
             if (to.isEmpty()) return "Save copied. It goes to your other devices when one is online."
             val end = System.currentTimeMillis() + 45_000
             while (System.currentTimeMillis() < end) {

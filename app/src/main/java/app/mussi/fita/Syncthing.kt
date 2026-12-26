@@ -90,6 +90,9 @@ class Syncthing(private val line: Line) {
 
     /** How it is set: only what [o] names changes. */
     fun options(o: JSONObject) = send("PATCH", "config/options", o)
+    /** Other people's servers help devices find each other, and pass files on, locked. */
+    fun away(): Boolean = JSONObject(ask("config/options")).let { it.optBoolean("globalAnnounceEnabled") || it.optBoolean("relaysEnabled") }
+    fun away(on: Boolean) = options(JSONObject().put("globalAnnounceEnabled", on).put("relaysEnabled", on).put("natEnabled", on))
     fun call(device: String, name: String) = send("PATCH", "config/devices/$device", JSONObject().put("name", name))
     fun add(device: String, name: String) = send("POST", "config/devices", JSONObject().put("deviceID", device).put("name", name))
     fun drop(device: String) = send("DELETE", "config/devices/$device")

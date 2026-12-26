@@ -142,7 +142,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: sh tools/device/${{ startsWith(github.ref, 'refs/heads/check/sync') && 'sync' || startsWith(github.ref, 'refs/heads/check/speed') && 'speed' || 'start' }}.sh apk/app-debug.apk
+          script: sh tools/device/${{ startsWith(github.ref, 'refs/heads/check/syncpair') && 'pair' || startsWith(github.ref, 'refs/heads/check/sync') && 'sync' || startsWith(github.ref, 'refs/heads/check/speed') && 'speed' || 'start' }}.sh apk/app-debug.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:

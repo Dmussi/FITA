@@ -845,4 +845,10 @@ wide screen and wraps early.
         assertTrue(Regex("[a-z2-7]{5}-[a-z2-7]{5}").matches(Twin.tag())); assertEquals(Twin.tag("x"), Twin.tag("x")); assertNotEquals(Twin.tag(), Twin.tag())
         assertEquals("ra-saves", Twin.tagged(" ra-saves ")); assertNull(Twin.tagged("")); assertNull(Twin.tagged("a b")); assertNull(Twin.tagged("a'b"))
     }
+
+    @Test fun twoDevicesShowOneCode() {
+        val a = "AAAAAAA-BBBBBBB"; val b = "CCCCCCC-DDDDDDD"
+        assertEquals(OwnSync.code(a, b), OwnSync.code(b, a)); assertNotEquals(OwnSync.code(a, b), OwnSync.code(a, "X")); assertTrue(Regex("[A-Z2-9]{4} [A-Z2-9]{4}").matches(OwnSync.code(a, b)))
+        assertEquals("<relaysEnabled>false</relaysEnabled><localAnnounceEnabled>true</localAnnounceEnabled>", OwnSync.homely("<relaysEnabled>true</relaysEnabled><localAnnounceEnabled>true</localAnnounceEnabled>"))
+    }
 }

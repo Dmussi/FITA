@@ -154,6 +154,7 @@ class MainActivity : Activity() {
             "search" -> search(); "time" -> profile(); "club" -> profile(ProfileWindow.Tab.COMMUNITY); "cappy" -> cappy(); "setup" -> if (setup == null) setUp(0)
             "romm" -> if (RommHome.on(this)) rommGames()
             "sync" -> syncRoom.open()
+            "pair" -> pairRoom.open()
         }
     }
 
@@ -228,7 +229,7 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        SyncEngine.asked = { s -> if (!isDestroyed) toast("$s. Look in Settings > Accounts and Saves > Saves > Syncthing.") }
+        SyncEngine.asked = { s -> if (!isDestroyed) toast("$s. Look in Settings > Accounts and Saves > Saves > ${if (SyncEngine.simple(this)) "Device to Device" else "Syncthing"}.") }
         SyncEngine.wake(this)
         val news = android.content.IntentFilter().apply {
             for (a in listOf(Intent.ACTION_MEDIA_MOUNTED, Intent.ACTION_MEDIA_UNMOUNTED, Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_REMOVED, Intent.ACTION_MEDIA_BAD_REMOVAL)) addAction(a)
@@ -332,7 +333,7 @@ class MainActivity : Activity() {
         if (barred(game)) return shelf.returned()
         remember()
         val drive = DriveSync.on(this)
-        if (saves.folders.isEmpty() && !drive) return start(game)
+        if (saves.folders.isEmpty() && !drive && !SyncEngine.on(this)) return start(game)
         waiting = game; hurry = false
         // Mostly over before anyone could read it.
         foot.postDelayed({ if (waiting === game) { busyTitle.text = "Looking after your save…"; if (busyLine.text.isEmpty()) busyLine.text = "A  Play now     B  Go back"; busy.visibility = View.VISIBLE } }, 700)
@@ -342,7 +343,7 @@ class MainActivity : Activity() {
             // First the folders, then this game's own save. A slow line doesn't keep anyone from playing.
             val end = System.currentTimeMillis() + 25_000
             val note = if (!drive) null else { tell("Asking Google Drive…"); runCatching { DriveSync.sync(this, receive = true, tell = ::tell) { hurry || waiting !== game || System.currentTimeMillis() > end } }.getOrElse { it.message } }
-            val r = if (saves.folders.isEmpty()) Saves.Ready(emptyList(), note) else saves.before(game, ::tell) { hurry }.let { Saves.Ready(it.clashes, it.note ?: note) }
+            val r = saves.before(game, ::tell) { hurry }.let { Saves.Ready(it.clashes, it.note ?: note) }
             runOnUiThread {
                 if (waiting !== game || isDestroyed) return@runOnUiThread
                 waiting = null; busy.visibility = View.GONE
@@ -410,11 +411,12 @@ class MainActivity : Activity() {
         reach()
         shelf.look()
         syncRoom.returned()
-        driveRoom.returned()
+        driveRoom.returned(); pairRoom.returned()
         DriveSync.halt = false
         fun say(s: String?) { if (s != null) runOnUiThread { if (!isDestroyed) toast(s) } }
         // The emulator may still be putting its last bytes down.
         if (DriveSync.on(this) && (played != null || DriveSync.stale(this))) { val wait = played != null; kotlin.concurrent.thread(isDaemon = true, name = "fita-drive") { if (wait) Thread.sleep(2000); say(runCatching { DriveSync.sync(applicationContext) }.getOrElse { it.message }) } }
+        if (played != null && saves.folders.isEmpty() && SyncEngine.on(this)) kotlin.concurrent.thread(isDaemon = true, name = "fita-send") { Thread.sleep(1500); say(saves.send(quiet = true)) }
         played?.let { g -> played = null; if (saves.folders.isNotEmpty()) keeper.execute {
             runCatching { saves.after(g) }.onSuccess { changed -> kotlin.concurrent.thread(isDaemon = true, name = "fita-send") { say(saves.push(g)); if (changed) say(saves.send()) } }.onFailure { say("Saves not copied: ${it.message}") }
         } }
@@ -603,7 +605,7 @@ class MainActivity : Activity() {
         menu.open()
     }
 
-    private fun saved() = saves.folders.size.let { if (it == 0 && !DriveSync.on(this)) "Off" else listOfNotNull(if (saves.linked) "Syncthing" else null, if (RommHome.savesOn(this)) "RomM" else null, if (DriveSync.on(this)) "Google Drive" else null).joinToString(", ").ifEmpty { "Copied" } }
+    private fun saved() = saves.folders.size.let { if (it == 0 && !DriveSync.on(this) && !SyncEngine.on(this)) "Off" else listOfNotNull(if (SyncEngine.on(this) && SyncEngine.simple(this)) "Device to Device" else if (saves.linked) "Syncthing" else null, if (RommHome.savesOn(this)) "RomM" else null, if (DriveSync.on(this)) "Google Drive" else null).joinToString(", ").ifEmpty { "Copied" } }
     private fun accounts() {
         GlassMenu(this, "Accounts and Saves")
             .row("RetroAchievements", Trophies.player(this) ?: "Sign In") { account() }
@@ -746,6 +748,7 @@ class MainActivity : Activity() {
             saveSettings()
         }
         if (DriveSync.ready(this)) menu.row("Google Drive", if (!DriveSync.signed(this)) "Sign In" else DriveSync.folders(this).size.let { if (it == 0) "Add a Folder" else if (it == 1) "1 Folder" else "$it Folders" }) { drive() }
+        if (SyncEngine.can(this)) menu.row("Device to Device", if (SyncEngine.on(this)) "On" else "No Account") { pairRoom.open() }
         menu.row("Syncthing", if (SyncEngine.on(this)) "On" else if (saves.app) "Connected" else "Off") { syncRoom.open() }
         menu.row("Close") {}
         menu.open()
@@ -834,6 +837,7 @@ class MainActivity : Activity() {
     private var folderNone: (() -> Unit)? = null
     private val syncRoom by lazy { SyncRoom(this, saves, rooms) }
     private val driveRoom by lazy { DriveRoom(this, rooms) }
+    private val pairRoom by lazy { PairRoom(this, saves, rooms) }
     private val rooms = object : SyncRoom.Host {
         override fun busy(what: String?) { if (what != null) { busyTitle.text = what; busyLine.text = "" }; busy.visibility = if (what != null) View.VISIBLE else View.GONE }
         override fun toast(what: String) = this@MainActivity.toast(what)

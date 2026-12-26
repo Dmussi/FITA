@@ -8,6 +8,12 @@ object OwnSync {
     /** "RetroArch/saves": enough to know it by. */
     fun label(path: String): String = inside(path).split('/').takeLast(2).joinToString("/")
 
+    /** What two devices show while they pair: the same on both, and on no others. */
+    fun code(a: String, b: String): String = java.security.MessageDigest.getInstance("SHA-256").digest(listOf(a, b).sorted().joinToString("+").toByteArray()).take(8).map { "ABCDEFGHJKLMNPQRSTUVWXYZ2345679"[(it.toInt() and 255) % 31] }.joinToString("").chunked(4).joinToString(" ")
+
+    /** Syncthing's settings file, made to stay on this network: no server hears of this device. */
+    fun homely(config: String): String = listOf("globalAnnounceEnabled", "relaysEnabled", "natEnabled", "crashReportingEnabled").fold(config) { c, o -> c.replace("<$o>true</$o>", "<$o>false</$o>") }
+
     /** True for a folder that by its name holds saves. */
     fun saves(path: String): Boolean = Regex("save|state|memcard|memory ?card|sram|battery", RegexOption.IGNORE_CASE).containsMatchIn(inside(path))
 

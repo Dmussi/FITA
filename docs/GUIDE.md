@@ -181,8 +181,9 @@ From then on FITA **copies a game's saves before and after you play it**, and ke
 
 To carry saves between devices, use **one** of these:
 
-- **Syncthing**, inside FITA, with no server, no account and no other app. FITA waits for your newest save before a game starts and sends the new one after.
-- **Google Drive**, the simplest: sign in once on each device.
+- **Google Drive**, the simplest: sign in once on each device. They needn't be on together.
+- **Device to Device**, with no account and no cloud: your devices send each other the files over your Wi-Fi. They have to be on together.
+- **Syncthing**, the same with every setting, also for a computer.
 - **RomM**, if you have a server.
 
 ### Google Drive
@@ -205,6 +206,23 @@ From then on they are the same on every device: new, changed and deleted files g
 - FITA can only see the files it made. Everything else in your Drive stays closed to it, and a file you put in FITA Saves by hand isn't seen either. No password is typed in FITA.
 - Android keeps `Android/data` closed to other apps. Have the emulator save somewhere else.
 - **Sign Out** and **Remove** delete nothing, here or in your Drive.
+
+### Device to Device
+
+**Saves > Device to Device > Turn It On**, on both devices, on the same Wi-Fi. Allow FITA to reach your files.
+
+1. **Pair a Device** on both. Each shows a code, the same on both screens. Choose it on both.
+2. **Add Folder** on one of them. The other asks where it belongs there. That can be a folder you already use.
+
+From then on the folders are the same on both, whenever both are on with FITA open. FITA waits a moment for the newest files before a game, and sends yours after it.
+
+- Files go straight from device to device, encrypted, and stay on your network. No server hears of your devices.
+- **Also Away From Home** lets them find each other anywhere, with the help of Syncthing's public servers. Those may pass your files on, but can't read them. Turn it on for each device.
+- One plays while the other sleeps? The save goes over the next time both are on. **When It Runs: Always** on one device helps, and so does a computer or phone with Syncthing.
+- When two devices changed the same file, the newer one is used and the other stays beside it, with `sync-conflict` in its name. If you added that folder in **Saves** too, FITA asks which one to play.
+- What was replaced or deleted is kept for 14 days in `.stversions` in that folder.
+- Nothing shows up? Some Wi-Fi, like a hotel's or a guest network, keeps devices apart. Use **Syncthing** and type the ID, or Google Drive.
+- Inside, it's FITA's own Syncthing. The **Syncthing** page shows the same folders and devices with every setting.
 
 ### Syncthing
 

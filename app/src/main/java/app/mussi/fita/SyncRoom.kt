@@ -22,7 +22,7 @@ class SyncRoom(private val activity: Activity, private val saves: Saves, private
 
     private class Device(val id: String, val name: String, val here: Boolean, val done: Double, val paused: Boolean)
     private class Shared(val f: Syncthing.Folder, val left: Long, val trouble: String?)
-    private class Now(val me: String, val name: String, val devices: List<Device>, val folders: List<Shared>, val asking: Map<String, String>, val offers: List<Syncthing.Offer>) {
+    private class Now(val me: String, val name: String, val devices: List<Device>, val folders: List<Shared>, val asking: Map<String, String>, val offers: List<Syncthing.Offer>, val away: Boolean) {
         fun name(device: String) = devices.firstOrNull { it.id == device }?.name ?: device.take(7)
         /** Drawn again only when this changes. */
         val looks get() = listOf(name) + devices.map { "${it.id}${it.name}${say(it)}" } + folders.map { "${it.f.id}${it.f.devices.size}${say(it)}" } + asking.keys + offers.map { it.id + it.device }
@@ -34,7 +34,7 @@ class SyncRoom(private val activity: Activity, private val saves: Saves, private
     private fun now(): Now {
         val s = sync; val me = s.me(); val names = s.names(); val online = s.online(); val paused = s.paused()
         return Now(me, names[me] ?: "This device", names.filter { it.key != me }.map { (id, n) -> Device(id, n, id in online, if (id in online) s.done(id) else 0.0, id in paused) },
-            s.folders(paused = true).map { if (it.paused) Shared(it, 0, null) else Shared(it, s.need(it).left, s.trouble(it)) }, s.asking().filter { it.key !in names }, s.offers())
+            s.folders(paused = true).map { if (it.paused) Shared(it, 0, null) else Shared(it, s.need(it).left, s.trouble(it)) }, s.asking().filter { it.key !in names }, s.offers(), s.away())
     }
 
     /** Off the main thread, then back on it. */
@@ -109,6 +109,7 @@ class SyncRoom(private val activity: Activity, private val saves: Saves, private
         menu.row("Show This Device's ID") { code(n.me) }
         menu.row("Open Syncthing's Own Page", "Everything") { runCatching { SyncPage(activity) { open() }.show() }.onFailure { host.toast("This device has no web view."); open() } }
         menu.row("When It Runs", if (SyncEngine.always(activity)) "Always" else "While You Use FITA") { SyncEngine.always(activity, !SyncEngine.always(activity)); SyncEngine.wake(activity); open(menu.at) }
+        menu.row("Away From Home", if (n.away) "On" else "Off") { act { sync.away(!n.away) } }
         menu.row("Turn It Off") {
             GlassMenu(activity, "Turn Syncthing off?", "Your files stay on every device. Turn it on again and everything is as you left it.", R.drawable.capy_thinking).row("Keep It On") { open() }.row("Turn It Off") { SyncEngine.turn(activity, false); host.back() }.open()
         }
