@@ -228,12 +228,14 @@ class Saves(context: Context) {
     val app get() = prefs.contains("key")
     fun link(key: String): String {
         val (s, how) = Syncthing.meet(key)
-        val mine = s.folders(paths())
+        val mine = watched(s)
         prefs.edit().putString("key", key).putString("base", how.first).putString("print", how.second).apply()
         return if (folders.isEmpty()) "Connected. Now add your save folders." else if (mine.isEmpty()) "Connected, but Syncthing doesn't sync your save folders yet."
             else "Connected. It syncs ${mine.joinToString { it.name }}."
     }
     fun unlink() = prefs.edit().remove("key").remove("base").remove("print").apply()
+    /** The synced folders a game waits for and is sent from. */
+    private fun watched(s: Syncthing): List<Syncthing.Folder> { val p = paths(); return s.folders().filter { f -> p.any { SaveNames.touches(f.path, it) } || (SyncEngine.on(context) && SyncEngine.waits(context, f)) } }
     private fun syncthing(): Syncthing? = if (SyncEngine.on(context)) SyncEngine.ask(context)
         else prefs.getString("key", null)?.let { Syncthing(Syncthing.App(it, prefs.getString("base", "")!!, prefs.getString("print", null))) }
     fun paths() = folders.mapNotNull { t -> runCatching { Library.pathOf(t, DocumentsContract.getTreeDocumentId(t)) }.getOrNull() }
@@ -252,7 +254,7 @@ class Saves(context: Context) {
             runCatching {
                 // FITA's own may have only just been started.
                 if (SyncEngine.on(context)) { val end = System.currentTimeMillis() + 8000; while (!skip() && !s.healthy() && System.currentTimeMillis() < end) Thread.sleep(200) }
-                val mine = s.folders(paths())
+                val mine = watched(s)
                 if (mine.isNotEmpty() && s.online().isNotEmpty()) {
                     val end = System.currentTimeMillis() + 60_000
                     while (!skip()) {
@@ -286,7 +288,7 @@ class Saves(context: Context) {
     fun send(): String? {
         val s = syncthing() ?: return null
         return runCatching {
-            val mine = s.folders(paths()); if (mine.isEmpty()) return null
+            val mine = watched(s); if (mine.isEmpty()) return null
             mine.forEach(s::look)
             val names = s.names(); val me = s.me(); val online = s.online() - me
             val to = mine.flatMap { f -> f.devices.filter { it in online }.map { f to it } }

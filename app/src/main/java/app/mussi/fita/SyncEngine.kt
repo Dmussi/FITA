@@ -81,6 +81,8 @@ object SyncEngine {
     }
     private fun line(c: Context): Syncthing.Line = Own(socket(c).path, key(c))
     fun ask(c: Context) = Syncthing(line(c))
+    /** One more line to it, for its own page (SyncPage). */
+    internal fun wire(c: Context) = LocalSocket().apply { connect(LocalSocketAddress(socket(c).path, LocalSocketAddress.Namespace.FILESYSTEM)) }
     /** A picture of this device's number, for a phone to read. */
     fun picture(c: Context, number: String) = line(c).ask("/qr/?text=$number").let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
 
@@ -106,49 +108,21 @@ object SyncEngine {
         if (on(a) && !always(a)) main.postDelayed({ a.stopService(Intent(a, SyncService::class.java)) }, TimeUnit.MINUTES.toMillis(if (playing) 360 else 10))
     }
 
-    // ---- The folders and devices --------------------------------------------------------
+    // ---- The folders ------------------------------------------------------------------
 
-    private fun left(c: Context): Set<String> = prefs(c).getStringSet("left", emptySet())!!
-    private fun left(c: Context, path: String, gone: Boolean) = prefs(c).edit().putStringSet("left", if (gone) left(c) + path else left(c) - path).apply()
-
-    /** The save folders are synced without being asked for, except those the player took out. */
-    fun mind(c: Context, paths: List<String>) {
-        val s = ask(c); val have = s.folders().toMutableList()
-        for (p in paths) if (p !in left(c) && OwnSync.refused(p) == null && File(p).isDirectory && have.none { SaveNames.touches(it.path, p) }) {
-            val id = OwnSync.id(p, have.mapTo(HashSet()) { it.id }); val to = s.names().keys
-            s.add(id, OwnSync.label(p), p, to); have += Syncthing.Folder(id, OwnSync.label(p), p, to)
-        }
-    }
-
-    /** A folder the player chose. Gives back what to tell when it can't be. */
-    fun take(c: Context, path: String) {
+    /** A folder the player adds, or one another device offered. */
+    fun add(c: Context, id: String, name: String, path: String, type: String, versions: String, devices: Collection<String>) {
         OwnSync.refused(path)?.let { throw Syncthing.Sorry(it) }
         if (!File(path).canWrite()) throw Syncthing.Sorry("FITA can't write in that folder.")
-        val s = ask(c); val have = s.folders()
-        have.firstOrNull { SaveNames.touches(it.path, path) }?.let { throw Syncthing.Sorry("That is in ${it.name} already.") }
-        left(c, path, false)
-        s.add(OwnSync.id(path, have.mapTo(HashSet()) { it.id }), OwnSync.label(path), path, s.names().keys)
+        val s = ask(c); val have = s.folders(paused = true)
+        have.firstOrNull { it.id == id }?.let { throw Syncthing.Sorry("${it.name} has that ID already.") }
+        have.firstOrNull { SaveNames.touches(it.path, path) }?.let { throw Syncthing.Sorry("That folder is in ${it.name} already. Remove that one first.") }
+        s.add(id, name, path, type, versions, devices)
     }
 
-    /** Another device's folder, kept in [path] here. One that was only this device's under another number becomes that one. */
-    fun accept(c: Context, offer: Syncthing.Offer, path: String) {
-        OwnSync.refused(path)?.let { throw Syncthing.Sorry(it) }
-        if (!File(path).canWrite()) throw Syncthing.Sorry("FITA can't write in that folder.")
-        val s = ask(c); val same = s.folders().filter { SaveNames.touches(it.path, path) }
-        val old = same.firstOrNull { it.path.trimEnd('/') == path.trimEnd('/') }
-        same.firstOrNull { it !== old }?.let { throw Syncthing.Sorry("That is in ${it.name} already. Choose another folder.") }
-        if (old != null) s.drop(old)
-        left(c, path, false)
-        s.add(offer.id, offer.name, path, (old?.devices.orEmpty() + offer.device).toSet())
-    }
-
-    /** A device joins, and gets the save folders. */
-    fun welcome(c: Context, device: String, name: String, paths: List<String>) {
-        val s = ask(c); s.add(device, name)
-        for (f in s.folders(paths)) if (device !in f.devices) s.share(f, device, true)
-    }
-
-    fun stop(c: Context, folder: Syncthing.Folder) { left(c, folder.path.trimEnd('/'), true); ask(c).drop(folder) }
+    /** True: a game waits until this folder has everything. By itself only for those that look like saves. */
+    fun waits(c: Context, f: Syncthing.Folder) = prefs(c).run { if (contains("wait " + f.id)) getBoolean("wait " + f.id, false) else OwnSync.saves(f.name + "/" + f.path) }
+    fun waits(c: Context, f: Syncthing.Folder, on: Boolean) = prefs(c).edit().putBoolean("wait " + f.id, on).apply()
 
     // ---- Running it -------------------------------------------------------------------
 
@@ -169,7 +143,6 @@ object SyncEngine {
             s.call(s.me(), Build.MODEL ?: "Android")
             prefs(c).edit().putInt("settled", 1).apply()
         }
-        mind(c, Saves(c).paths())
     }
 
     /** It has its name and its ports. */

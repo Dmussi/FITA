@@ -16,7 +16,7 @@ import javax.net.ssl.X509TrustManager
 class Syncthing(private val line: Line) {
     /** Something to tell the player. */
     class Sorry(message: String) : Exception(message)
-    class Folder(val id: String, val name: String, val path: String, val devices: Set<String>)
+    class Folder(val id: String, val name: String, val path: String, val devices: Set<String>, val paused: Boolean = false, val type: String = "", val versions: String = "")
     /** [left] bytes are still to come, in [items] files. */
     class Need(val left: Long, val items: Long)
 
@@ -64,9 +64,10 @@ class Syncthing(private val line: Line) {
 
     fun me(): String = JSONObject(ask("system/status")).getString("myID")
 
-    fun folders(): List<Folder> = JSONArray(ask("config/folders")).let { a -> List(a.length()) { a.getJSONObject(it) } }.filter { !it.optBoolean("paused") }.map { o ->
+    fun folders(paused: Boolean = false): List<Folder> = JSONArray(ask("config/folders")).let { a -> List(a.length()) { a.getJSONObject(it) } }.filter { paused || !it.optBoolean("paused") }.map { o ->
         val d = o.optJSONArray("devices")
-        Folder(o.getString("id"), o.optString("label").ifBlank { o.getString("id") }, o.optString("path"), (0 until (d?.length() ?: 0)).map { d!!.getJSONObject(it).getString("deviceID") }.toSet())
+        Folder(o.getString("id"), o.optString("label").ifBlank { o.getString("id") }, o.optString("path"), (0 until (d?.length() ?: 0)).map { d!!.getJSONObject(it).getString("deviceID") }.toSet(),
+            o.optBoolean("paused"), o.optString("type"), o.optJSONObject("versioning")?.optString("type").orEmpty())
     }
     /** The folders that hold any of [paths]. */
     fun folders(paths: List<String>) = folders().filter { f -> paths.any { SaveNames.touches(f.path, it) } }
@@ -93,9 +94,18 @@ class Syncthing(private val line: Line) {
     fun add(device: String, name: String) = send("POST", "config/devices", JSONObject().put("deviceID", device).put("name", name))
     fun drop(device: String) = send("DELETE", "config/devices/$device")
 
-    /** Deleted and replaced files are kept two weeks, in the folder's own .stversions. */
-    fun add(id: String, name: String, path: String, devices: Collection<String>) = send("POST", "config/folders", JSONObject().put("id", id).put("label", name).put("path", path).put("ignorePerms", true)
-        .put("devices", JSONArray(devices.map { JSONObject().put("deviceID", it) })).put("versioning", JSONObject().put("type", "trashcan").put("params", JSONObject().put("cleanoutDays", "14"))))
+    fun add(id: String, name: String, path: String, type: String, versions: String, devices: Collection<String>) = send("POST", "config/folders", JSONObject().put("id", id).put("label", name).put("path", path)
+        .put("type", type).put("versioning", versioning(versions)).put("ignorePerms", true).put("devices", JSONArray(devices.map { JSONObject().put("deviceID", it) })))
+    /** Syncthing's own ways of keeping files that were replaced or deleted, as its page sets them. */
+    private fun versioning(type: String) = JSONObject().put("type", type).put("params", when (type) {
+        "trashcan" -> JSONObject().put("cleanoutDays", "14"); "simple" -> JSONObject().put("keep", "5").put("cleanoutDays", "0"); "staggered" -> JSONObject().put("maxAge", "31536000"); else -> JSONObject() })
+    fun versions(folder: Folder, type: String) = change(folder, JSONObject().put("versioning", versioning(type)))
+    /** Only what [o] names changes. */
+    fun change(folder: Folder, o: JSONObject) = send("PATCH", "config/folders/${e(folder.id)}", o)
+    fun change(device: String, o: JSONObject) = send("PATCH", "config/devices/$device", o)
+    fun paused(): Set<String> = JSONArray(ask("config/devices")).let { a -> List(a.length()) { a.getJSONObject(it) } }.filter { it.optBoolean("paused") }.mapTo(HashSet()) { it.getString("deviceID") }
+    /** A new folder's ID, the way Syncthing makes them. */
+    fun fresh(): String = JSONObject(ask("svc/random/string?length=10")).getString("random").lowercase().let { it.take(5) + "-" + it.drop(5) }
     fun drop(folder: Folder) = send("DELETE", "config/folders/${e(folder.id)}")
     fun share(folder: Folder, device: String, on: Boolean) {
         val o = JSONObject(ask("config/folders/${e(folder.id)}")); val d = o.getJSONArray("devices")
