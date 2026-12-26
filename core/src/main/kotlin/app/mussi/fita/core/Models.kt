@@ -84,6 +84,12 @@ object Models {
         parts += Part(Shaper().ring(outer, inner, -d / 2 + t, d / 2 - t).mesh(), Surface.PLASTIC, system.shell)
         val m = media(system)
         val floor = -d / 2 + t
+        // A Switch case is red once it opens: a lining over the floor, the walls and the lid's inside.
+        val within = if (system.id == "switch") 0xD0121B else system.shell
+        if (within != system.shell) {
+            parts += Part(Shaper().sheet(inner, floor + .002f).ring(inner, Outline.inset(inner, .003f), floor, d / 2 - t - .001f).mesh(), Surface.PLASTIC, within)
+            parts += Part(Shaper().sheet(Outline.inset(outer, .006f), d / 2 - t - .002f, front = false).mesh(), Surface.PLASTIC, within, joint = Joint.LID)
+        }
         val fits = snug(w, h, m)
         if (m.round) {
             val hollow = Shaper()
@@ -91,12 +97,12 @@ object Models {
             val well = min(m.width / 2 * fits + .055f, min(w, h) / 2 - .023f)
             hollow.ring(Outline.circle(well), Outline.circle(min(m.width / 2 * fits + .02f, well - .012f)), floor, floor + .03f)
             hollow.solid(Outline.circle(.075f, 32), floor, floor + .035f, .008f)
-            parts += Part(hollow.mesh(), Surface.PLASTIC, shade(system.shell, 1.12f))
+            parts += Part(hollow.mesh(), Surface.PLASTIC, shade(within, 1.12f))
         } else {
             val nw = min(m.width * fits + .11f, w - .046f); val nh = min(m.height * fits + .11f, h - .046f)
             val nest = Shaper().ring(Outline.round(nw, nh, .04f),
                 Outline.round(min(m.width * fits + .02f, nw - .024f), min(m.height * fits + .02f, nh - .024f), .02f), floor, floor + min(.045f, m.depth))
-            parts += Part(nest.mesh(), Surface.PLASTIC, shade(system.shell, 1.12f))
+            parts += Part(nest.mesh(), Surface.PLASTIC, shade(within, 1.12f))
         }
         // The front half turns on the left edge.
         parts += Part(Shaper().solid(outer, d / 2 - t, d / 2, .004f).mesh(), plastic, system.shell, joint = Joint.LID)
@@ -104,7 +110,7 @@ object Models {
         parts += Part(Shaper().sheet(Outline.round(w - lip, h - lip, r), d / 2 + .0015f).mesh(), Surface.PRINT, 0xFFFFFF, Picture.FRONT, Joint.LID)
         parts += Part(Shaper().sheet(Outline.round(w * .9f, h * .92f, .012f), d / 2 - t - .004f, front = false).mesh(), Surface.MATTE, 0xFFFFFF, Picture.INSIDE, Joint.LID)
         for (y in listOf(.36f, -.36f)) parts += Part(Shaper().solid(Outline.round(.05f, .16f, .02f, cx = w * .43f, cy = h * y), d / 2 - t - .022f, d / 2 - t, .004f).mesh(),
-            Surface.PLASTIC, shade(system.shell, 1.1f), joint = Joint.LID)
+            Surface.PLASTIC, shade(within, 1.1f), joint = Joint.LID)
         parts += spine(w, h, d, if (jewel) .008f else .012f)
         parts += Part(Shaper().sheet(Outline.round(w - lip, h - lip, r), -d / 2 - .0015f, front = false).mesh(), Surface.PRINT, 0xFFFFFF, Picture.BACK)
         return BoxModel(system.box, w, h, d, parts, floatArrayOf(0f, 0f, floor + m.depth / 2 + .012f))
