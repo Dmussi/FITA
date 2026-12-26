@@ -38,6 +38,9 @@ object Glass {
         if (lit) setStroke(maxOf(1, dp(context, 1)), Color.argb(120, 255, 255, 255))
     }
 
+    /** The row [by] from [at]. A press goes round from the end to the other; a held one stops there. */
+    fun step(at: Int, by: Int, rows: Int, round: Boolean) = if (round) Math.floorMod(at + by, rows) else (at + by).coerceIn(0, rows - 1)
+
     fun text(context: Context, size: Float, colour: Int = INK, bold: Boolean = false) = TextView(context).apply {
         textSize = size
         setTextColor(colour)
@@ -155,8 +158,8 @@ class GlassMenu(private val activity: Activity, title: String, note: String? = n
 
     override fun pressed(e: KeyEvent, down: Boolean, first: Boolean): Boolean {
         when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> if (down) light(lit - 1)
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) light(lit + 1)
+            KeyEvent.KEYCODE_DPAD_UP -> if (down && rows.childCount > 0) light(Glass.step(lit, -1, rows.childCount, first))
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down && rows.childCount > 0) light(Glass.step(lit, 1, rows.childCount, first))
             KeyEvent.KEYCODE_BUTTON_L1 -> if (down) light(lit - 8)
             KeyEvent.KEYCODE_BUTTON_R1 -> if (down) light(lit + 8)
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (!down) rows.getChildAt(lit)?.performClick()
