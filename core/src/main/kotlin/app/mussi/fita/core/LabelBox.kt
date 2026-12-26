@@ -58,7 +58,14 @@ object LabelBox {
         val lw = rx2[1] - rx2[0] + 1; val lh = ry[1] - ry[0] + 1
         val share = lw.toFloat() * lh / (cw.toFloat() * ch)
         // A label already (it fills the picture), or nothing like one.
-        if (share > 0.72f || share < 0.08f || lw < cw * 0.3f || lh < ch * 0.2f) return null
+        if (share < 0.08f || lw < cw * 0.3f || lh < ch * 0.2f) return null
+        if (share > 0.72f) {
+            // On some carts the label is nearly all there is to see (Atari). Then the
+            // plastic has to be black, and there on every side: a label's own margin seldom is.
+            val black = maxOf(pr, pg, pb) < 112 && maxOf(pr, pg, pb) - minOf(pr, pg, pb) < 40
+            val inside = rx2[0] >= cw * 0.02f && cw - 1 - rx2[1] >= cw * 0.02f && ry[0] >= ch * 0.02f && ch - 1 - ry[1] >= ch * 0.02f
+            if (!black || !inside || share > 0.93f) return null
+        }
         return intArrayOf(l + rx2[0], t + ry[0], l + rx2[1] + 1, t + ry[1] + 1)
     }
 }

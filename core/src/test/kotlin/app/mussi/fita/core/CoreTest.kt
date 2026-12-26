@@ -643,6 +643,15 @@ wide screen and wraps early.
         for (r in Looks.rooms) if (r.id !in setOf("clock", "own", "sunset")) for (e in listOf("", "_soft")) assertTrue(r.id + e, java.io.File(assets, "rooms/${r.id}$e.webp").isFile)
     }
 
+    @Test fun aLabelThatIsNearlyTheWholeCartIsStillCutOut() {
+        // An Atari cart's picture: black, a bright edge down each side, and a label over three quarters of it.
+        val w = 300; val h = 344; fun paint(plastic: Int, stripes: Boolean) = IntArray(w * h) { i -> val x = i % w; val y = i / w
+            (0xFF shl 24) or if (x in 16..283 && y in 22..321) (if (x in 50..250 && y in 70..280) 0xD02030 else 0xE8E8EC) else if (stripes && (x in 2..9 || x in 290..297)) 0xC8D0D8 else plastic }
+        assertEquals(listOf(16, 22, 284, 322), LabelBox.find(paint(0x202024, true), w, h)!!.toList())
+        // A label alone, with a margin of its own.
+        assertNull(LabelBox.find(paint(0x9C9CA4, false), w, h)); assertNull(LabelBox.find(paint(0x1040A0, false), w, h))
+    }
+
     @Test fun theClubsGamesAreFoundOnTheShelf() {
         val shelf = listOf("snes" to "Secret of Mana (USA)", "gb" to "Wario Land II", "nds" to "Castlevania - Portrait of Ruin (USA)", "psx" to "Xenogears", "gba" to "Mana")
         fun mine(t: String, vararg on: String) = Club.mine(shelf, t, on.toList(), { it.first }, { it.second })?.first
