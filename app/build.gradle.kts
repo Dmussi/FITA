@@ -48,4 +48,7 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("debug")
     v.outputs.forEach { it.versionCode.set(100 + (System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 0)) }
 }
 
-dependencies { implementation(project(":core")) }
+dependencies {
+    implementation(project(":core"))
+    implementation("com.google.zxing:core:3.5.3")
+}

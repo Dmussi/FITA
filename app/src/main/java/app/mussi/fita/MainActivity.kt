@@ -801,7 +801,7 @@ class MainActivity : Activity() {
     }
 
     private fun approve(base: String, code: Romm.Code) {
-        val window = CodeWindow(this, code.address, code.code).apply { show() }
+        val window = CodeWindow(this, code.address, code.code, scan = true).apply { show() }
         kotlin.concurrent.thread(isDaemon = true) {
             val r = runCatching { Romm.finish(base, code) { isDestroyed || window.gone } }
             runOnUiThread { if (!isDestroyed) { window.dismiss(); r.onSuccess { if (it != null) signed(base, it) }.onFailure { toast(it.message ?: "It didn't work.") } } }

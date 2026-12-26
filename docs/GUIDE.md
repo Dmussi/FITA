@@ -244,7 +244,7 @@ If two devices changed the same save, FITA asks which one to keep, and stores a 
 [RomM](https://romm.app) keeps your games on your own server. **Settings > Accounts and Saves > RomM.**
 
 1. Type your server's address, like `192.168.1.20:8080` or `romm.example.com`.
-2. FITA shows a short code. Approve it in RomM on your phone or computer. You never type your password in FITA.
+2. FITA shows a QR code and a short code. Scan the QR code with a phone that's signed in to RomM, or open the link under it on a computer. Check that RomM shows the same code and approve it. You never type your password in FITA.
 
 Then **Menu > RomM Games** shows your library. Press **A** to download a game to your ROM folder, the first one if you have more, and your shelf.
 

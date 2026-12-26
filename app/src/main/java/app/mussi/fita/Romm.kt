@@ -189,7 +189,9 @@ class Romm(val base: String, private val key: String, private val known: (String
             val o = try { open(base, "/api/auth/device/init", type = "application/json", body = body) { JSONObject(String(it.inputStream.readBytes(), Charsets.UTF_8)) } }
                 catch (s: Sorry) { if (s.code == 404 || s.code == 405 || s.code == 403) return null else throw s }
             val code = o.getString("user_code")
-            return Code(if (code.length == 8) code.take(4) + "-" + code.drop(4) else code, base + o.optString("verification_path", "/pair/device"), o.getString("device_code"), o.optLong("interval", 5).coerceAtLeast(1) * 1000, System.currentTimeMillis() + o.optLong("expires_in", 600) * 1000)
+            // RomM's page has no field for the code: it takes it from the link.
+            val link = base + o.optString("verification_path_complete").ifBlank { o.optString("verification_path", "/pair/device") + "?user_code=" + code }
+            return Code(if (code.length == 8) code.take(4) + "-" + code.drop(4) else code, link, o.getString("device_code"), o.optLong("interval", 5).coerceAtLeast(1) * 1000, System.currentTimeMillis() + o.optLong("expires_in", 600) * 1000)
         }
 
         /** Waits until it was approved. Null when [stop] says so. */

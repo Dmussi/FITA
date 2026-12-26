@@ -245,23 +245,44 @@ class GlassAsk(activity: Activity, title: String, note: String, hint: String, se
     }
 }
 
-/** A code to type on another screen. Closes itself once that was done. */
-class CodeWindow(private val activity: Activity, address: String, code: String) : GlassDialog(activity) {
+/** A code to type on another screen, or with [scan] a link that has the code
+ *  in it, also as a QR code for a phone. Closes itself once that was done. */
+class CodeWindow(private val activity: Activity, address: String, code: String, scan: Boolean = false) : GlassDialog(activity) {
     @Volatile var gone = false; private set
     private val open = { runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address))) }; Unit }
     init {
         val dp = { v: Int -> Glass.dp(activity, v) }
-        fun line(size: Float, colour: Int, what: String, above: Int) = Glass.text(activity, size, colour, bold = size > 18).apply { text = what; gravity = Gravity.CENTER; setPadding(0, dp(above), 0, 0); setLineSpacing(0f, 1.15f) }
-        setContentView(LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = Glass.panel(activity); setPadding(dp(30), dp(24), dp(30), dp(20))
-            addView(line(15f, Glass.MUTED, "On your phone or computer, go to", 0))
-            addView(line(22f, Glass.MINT, address.removePrefix("https://").removePrefix("http://").removePrefix("www."), 8))
-            addView(line(15f, Glass.MUTED, "and type this code", 18))
+        val square = if (scan) Qr.picture(address) else null
+        // Side by side with the QR code where the screen is wide, one above the other where it is tall.
+        val screen = activity.resources.displayMetrics
+        val wide = screen.widthPixels > screen.heightPixels
+        val side = minOf(dp(220), minOf(screen.widthPixels, screen.heightPixels) * 11 / 20, screen.widthPixels * 2 / 5)
+        val room = if (square != null && wide) minOf(dp(300), screen.widthPixels * 9 / 10 - side - dp(68)) else 0
+        // On a narrow screen the words beside it get smaller, so they still fit.
+        val k = if (room > 0) room.toFloat() / dp(300) else 1f
+        fun line(size: Float, colour: Int, what: String, above: Int) = Glass.text(activity, size * k, colour, bold = size > 18).apply { text = what; gravity = Gravity.CENTER; setPadding(0, dp(above), 0, 0); setLineSpacing(0f, 1.15f) }
+        val words = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            addView(line(15f, Glass.MUTED, if (scan) "Scan with your phone, or go to" else "On your phone or computer, go to", 0))
+            addView(line(if (scan) 17f else 22f, Glass.MINT, address.removePrefix("https://").removePrefix("http://").removePrefix("www."), 8))
+            addView(line(15f, Glass.MUTED, if (scan) "and check that it shows this code" else "and type this code", 18))
             addView(line(40f, Glass.INK, code, 8).apply { letterSpacing = .08f })
             addView(line(14f, Glass.MUTED, "FITA waits here until you're done.", 18))
             addView(LinearLayout(activity).apply {
-                for ((name, act) in listOf("A   Open It Here" to open, "B   Cancel" to { dismiss() })) addView(Glass.text(activity, 15f).apply { text = name; gravity = Gravity.CENTER; background = Glass.pill(activity, true); setPadding(dp(18), dp(12), dp(18), dp(12)); setOnClickListener { act() } }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(5), dp(18), dp(5), 0) })
+                gravity = Gravity.CENTER_HORIZONTAL
+                for ((name, act) in listOf("A   Open It Here" to open, "B   Cancel" to { dismiss() })) addView(Glass.text(activity, 15f * k).apply { text = name; gravity = Gravity.CENTER; background = Glass.pill(activity, true); setPadding(dp((18 * k).toInt()), dp(12), dp((18 * k).toInt()), dp(12)); setOnClickListener { act() } }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(5), dp(18), dp(5), 0) })
             })
+        }
+        setContentView(LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = Glass.panel(activity); setPadding(dp(30), dp(24), dp(30), dp(20))
+            if (square != null) {
+                orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+                // Not smoothed: a camera wants sharp corners.
+                val picture = android.graphics.drawable.BitmapDrawable(activity.resources, square).apply { isFilterBitmap = false }
+                addView(ImageView(activity).apply { setImageDrawable(picture); scaleType = ImageView.ScaleType.FIT_XY; contentDescription = "QR code of the pairing link" },
+                    LinearLayout.LayoutParams(side, side).apply { if (wide) rightMargin = dp(24) else bottomMargin = dp(18) })
+                addView(words, LinearLayout.LayoutParams(if (wide) room else -2, -2))
+            } else addView(words)
         })
         window?.apply { setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)); setDimAmount(.55f); addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND or android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         setCanceledOnTouchOutside(false)
