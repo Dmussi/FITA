@@ -44,6 +44,7 @@ class MainActivity : Activity() {
     private var place: Place? = null
     private val collections by lazy { Collections(this) }
     private val plays by lazy { Plays(this) }
+    private val marks by lazy { Marks(this, plays) }
     private val saves by lazy { Saves(this) }
     /** Saves have a thread of their own: a long scan must not hold up a game. */
     private val keeper = Executors.newSingleThreadExecutor()
@@ -135,7 +136,7 @@ class MainActivity : Activity() {
         if (name.startsWith("in:")) { if (place == null) places.firstOrNull { it.system?.id == name.drop(3) }?.let(::enter); return }
         when (name) {
             "menu" -> menu(); "settings" -> settings(); "looks" -> looks(); "apps" -> AppsWindow(this).show(); "quick" -> QuickPanel(this, second).show()
-            "search" -> search(); "time" -> PlayWindow(this, library, plays).show(); "cappy" -> cappy(); "setup" -> if (setup == null) setUp(0)
+            "search" -> search(); "time" -> profile(); "club" -> profile(ProfileWindow.Tab.COMMUNITY); "cappy" -> cappy(); "setup" -> if (setup == null) setUp(0)
             "romm" -> if (RommHome.on(this)) rommGames()
         }
     }
@@ -485,9 +486,9 @@ class MainActivity : Activity() {
         if (game != null && saves.folders.isNotEmpty()) menu.row("Saves") { copies(game) }
         if (game != null && Scraper.ready(this) && Scraper.player(this) != null) menu.row("Get Artwork") { artwork(game) }
         if (game != null && manualHere(game)) menu.row("Manual", if (game.art["manuals"] != null) "Kept" else null) { manual(game) }
-        if (game != null) menu.row("Collections") { collections() }
+        if (game != null) menu.row("Status", marks.of(game)?.label ?: "None") { ProfileWindow.pick(this, marks, game) { toast("${game.title}: ${marks.of(game)?.label ?: "No status"}") } }.row("Collections") { collections() }
         if (Emulators.retroArch(this) != null) menu.row("Fill the Black Bars", if (bars.on) "On" else "Off") { bars() }
-        if (library.isNotEmpty()) menu.row("Search", "Y") { search() }.row("Play Time") { PlayWindow(this, library, plays).show() }
+        if (library.isNotEmpty()) menu.row("Search", "Y") { search() }.row("Profile") { profile() }.row("Community", "Games of the Month") { profile(ProfileWindow.Tab.COMMUNITY) }
         menu.row("Visit Cappy", "R3") { cappy() }
         if (RommHome.on(this)) menu.row("RomM Games", RommHome.busy.let { if (it == 0) null else "$it on the way" }) { rommGames() }
         menu.row("Get Apps") { AppsWindow(this).show() }
@@ -1026,8 +1027,11 @@ class MainActivity : Activity() {
 
     private fun search() {
         if (library.isEmpty() || busy.visibility == View.VISIBLE) return
-        SearchWindow(this, library) { g -> remember(); places.firstOrNull { it.system === g.system }?.let { enter(it, g) } }.show()
+        SearchWindow(this, library, ::show).show()
     }
+    /** That game, in front on its own shelf. */
+    private fun show(game: Game) { remember(); places.firstOrNull { it.system === game.system }?.let { enter(it, game) } }
+    private fun profile(tab: ProfileWindow.Tab = ProfileWindow.Tab.YOU) { if (library.isNotEmpty()) ProfileWindow(this, library, plays, marks, tab, ::show).show() }
 
     private fun favorite(game: Game) { if (collections.flip(Collections.FAVORITES, game)) { shelf.love(); Sounds.play(Sounds.Of.LOVE) }; label() }
 

@@ -30,7 +30,9 @@ In Brazil, a game cartridge is a *fita*.
 - **Your RomM server.** Browse it and download games straight to the shelf. No password typed in FITA.
 - **Get Apps.** Emulators and tools for handhelds, installed and updated from their own makers.
 - **Your room.** Morning, day, sunset, night or rain, following the clock if you like. Five woods, six colors, or a picture of your own.
-- **Favorites, collections, search, play time and RetroAchievements.**
+- **A profile of your own,** with play time, streaks, a backlog and RetroAchievements.
+- **Games of the month,** picked by the [Retro Handhelds](https://retrohandhelds.gg) Discord, and which of them are on your shelf.
+- **Favorites, collections and search.**
 - **Free and private.** No ads, no account, no tracking.
 
 <p align="center"><img src="docs/pictures/second.jpg" width="41.5%" alt="The second screen, with the game's box and details"> <img src="docs/pictures/apps.jpg" width="55.5%" alt="Get Apps, with a list of emulators"></p>

@@ -43,7 +43,7 @@ ALONE = [  # melon, drink, bath, football, a game, a pillow, a ball, the sun
     ((8, 418, 605, 948), .46), ((402, 772, 550, 955), .50), ((775, 1135, 550, 970), .47), ((1122, 1526, 550, 970), .47),
 ]
 FACES = ["neutral", "happy", "wink", "excited", "surprised", "thinking", "laughing", "sleeping"]
-USED = {"happy", "wink", "excited", "thinking"}  # the others are here when the app wants them
+USED = set(FACES)
 
 def figures(a, area, least):
     x0, x1, y0, y1 = area

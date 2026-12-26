@@ -62,6 +62,9 @@ object Trophies {
         return points
     }
 
+    /** Never on the main thread. Points and rank, or null signed out or offline. */
+    fun score(context: Context): Pair<Int, Int>? { val p = prefs(context); return runCatching { TrophyData.score(ask(p.getString("user", null)!!, p.getString("key", null)!!, "API_GetUserSummary", "&g=0&a=0")) }.getOrNull() }
+
     /** Never on the main thread. Null when the site has none for this game. */
     fun of(context: Context, game: Game): TrophyCase? {
         val p = prefs(context); val user = p.getString("user", null); val key = p.getString("key", null)

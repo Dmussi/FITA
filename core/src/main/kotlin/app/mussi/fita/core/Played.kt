@@ -13,6 +13,12 @@ object Played {
         in Long.MIN_VALUE..0 -> "today"; 1L -> "yesterday"; in 2..13 -> "$d days ago"; in 14..59 -> "${d / 7} weeks ago"; in 60..729 -> "${d / 30} months ago"; else -> "${d / 365} years ago"
     }
 
+    /** Days in a row with some play in them: up to today, or yesterday while today is still young, and the most there ever were. */
+    fun streaks(days: Set<Long>, today: Long): Pair<Int, Int> {
+        fun back(from: Long): Int { var n = 0; while (from - n in days) n++; return n }
+        return maxOf(back(today), back(today - 1)) to (days.filter { it + 1 !in days }.maxOfOrNull(::back) ?: 0)
+    }
+
     /**
      * How long a game was really played. [awake] clocks stop while the device
      * sleeps, so a night with the lid shut doesn't count. After a restart of

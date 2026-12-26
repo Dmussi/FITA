@@ -33,6 +33,9 @@ object TrophyData {
     fun games(body: String): List<Pair<Int, String>> = runCatching { JSONArray(body).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } }.getOrDefault(emptyList())
         .filter { it.optInt("ID") > 0 && it.optInt("NumAchievements", 1) > 0 }.map { it.getInt("ID") to it.words("Title") }
 
+    /** Points and place among all players; 0 when the site gives none. */
+    fun score(body: String): Pair<Int, Int>? = player(body)?.let { it.second to JSONObject(body).optInt("Rank") }
+
     /** The player's name as the site writes it, and their points; null when it isn't an account. */
     fun player(body: String): Pair<String, Int>? = runCatching { JSONObject(body) }.getOrNull()?.let { o ->
         o.words("User").takeIf { it.isNotBlank() }?.let { it to maxOf(o.optInt("TotalPoints"), o.optInt("TotalSoftcorePoints")) }

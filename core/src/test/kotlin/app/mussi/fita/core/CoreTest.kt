@@ -643,6 +643,14 @@ wide screen and wraps early.
         for (r in Looks.rooms) if (r.id !in setOf("clock", "own", "sunset")) for (e in listOf("", "_soft")) assertTrue(r.id + e, java.io.File(assets, "rooms/${r.id}$e.webp").isFile)
     }
 
+    @Test fun theClubsGamesAreFoundOnTheShelf() {
+        val shelf = listOf("snes" to "Secret of Mana (USA)", "gb" to "Wario Land II", "nds" to "Castlevania - Portrait of Ruin (USA)", "psx" to "Xenogears", "gba" to "Mana")
+        fun mine(t: String, vararg on: String) = Club.mine(shelf, t, on.toList(), { it.first }, { it.second })?.first
+        assertEquals("snes", mine("Secret of Mana", "SNES", "Switch", "PS4")); assertEquals("nds", mine("Castlevania: Portrait of Ruin", "DS", "PC")); assertEquals("psx", mine("Xenogears", "PlayStation"))
+        assertEquals("gb", mine("Wario Land II", "GBC")); assertEquals(null, mine("RoboCop")); assertEquals("megadrive", Club.system("Sega Genesis"))
+        assertEquals(3 to 4, Played.streaks(setOf(10L, 9, 8, 3, 2, 1, 0), 10)); assertEquals(3 to 3, Played.streaks(setOf(9L, 8, 7), 10)); assertEquals(0 to 1, Played.streaks(setOf(5L), 10)); assertEquals(0 to 0, Played.streaks(emptySet(), 10))
+    }
+
     @Test fun cappyKeepsCompany() {
         for (seed in 1..20) {
             val c = Company("Tetris", kotlin.random.Random(seed)); val seen = HashSet<Pet.Pose>(); val said = ArrayList<String>()

@@ -11,7 +11,7 @@ Everything FITA does, in the order you'll want it.
 - [Emulators](#emulators)
 - [The second screen](#the-second-screen)
 - [Game guides](#game-guides)
-- [Favorites, collections and play time](#favorites-collections-and-play-time)
+- [Favorites, collections and your profile](#favorites-collections-and-your-profile)
 - [RetroAchievements](#retroachievements)
 - [Your saves](#your-saves)
 - [RomM](#romm)
@@ -148,11 +148,20 @@ Stuck? Choose **Guide** in the menu, or the Guide page on the second screen. Fin
 
 **With one screen** you can read it during a game too. Turn on **Settings > Guide Button in Games** and let FITA show over other apps when Android asks. A small Cappy then waits at the edge of every game you start from FITA. Tap her for the guide, and press **B** or close it to play on. Drag her where she's not in the way, or onto the ✕ to put her away until the next game. Some emulators keep running while the guide is open, so pause first if you're in danger.
 
-## Favorites, collections and play time
+## Favorites, collections and your profile
 
 - **X** makes a game a favorite. Cappy approves.
 - **Menu > Collections** puts it in collections of your own. Favorites, collections and Recently Played stand on the first shelf, beside your consoles.
-- **Menu > Play Time** shows how long you played, day by day and game by game. This stays on your device.
+- **Menu > Profile** is all about you. **L1** and **R1** turn its pages, and **Y** changes your name and your face.
+  - **You:** how long you played, day by day and game by game, your streak, and your RetroAchievements points.
+  - **My Games:** what you're playing, your backlog, and what you've beaten, completed or dropped. Set it with **Menu > Status** on a game. A game you play for half an hour goes to Playing by itself.
+  - **Community:** the games of the month, see below.
+
+All of it stays on your device.
+
+### Games of the month
+
+**Menu > Community** shows what the [Retro Handhelds](https://retrohandhelds.gg) Discord is playing this month. GotX is its game club: a few games each month, picked by its members. FITA shows which of them are on your shelf, and **A** takes you there. The list is read once a day from the club's own post.
 
 ![Play time](pictures/time.jpg)
 

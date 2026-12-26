@@ -57,6 +57,24 @@ class Collections(private val context: Context) {
     companion object { const val FAVORITES = "Favorites" }
 }
 
+/** Where the player is with a game. */
+enum class Mark(val label: String) { PLAYING("Playing"), BACKLOG("Backlog"), BEATEN("Beaten"), COMPLETED("Completed"), DROPPED("Dropped") }
+
+/** Each game's [Mark], by [Game.key]. Kept on this device only. */
+class Marks(private val context: Context, private val plays: Plays) {
+    private val file = File(context.filesDir, "marks.json")
+    private val all = HashMap<String, Mark>()
+    init { runCatching { val o = JSONObject(file.readText()); for (k in o.keys()) Mark.entries.firstOrNull { it.name == o.getString(k) }?.let { all[k] = it } } }
+
+    /** What the player said, and else what it looks like: played for a while, and lately. */
+    fun of(game: Game): Mark? = all[game.key] ?: plays.of(game)?.takeIf { it.seconds >= 1800 && System.currentTimeMillis() - it.last < 21L * 86_400_000 }?.let { Mark.PLAYING }
+    fun set(game: Game, mark: Mark?) {
+        if (mark == null) all.remove(game.key) else all[game.key] = mark
+        val o = JSONObject(); for ((k, m) in all) o.put(k, m.name)
+        val next = File(context.filesDir, "marks.new"); next.writeText(o.toString()); next.renameTo(file)
+    }
+}
+
 /** How often and how long each game was played from FITA. Kept on this device only. */
 class Plays(private val context: Context) {
     class Record(var times: Int = 0, var seconds: Long = 0, var last: Long = 0)
@@ -104,6 +122,7 @@ class Plays(private val context: Context) {
     fun recent(): List<String> = games.entries.sortedByDescending { it.value.last }.map { it.key }
     fun total() = games.values.sumOf { it.seconds }
     fun day(day: Long) = days[day] ?: 0
+    fun streaks() = Played.streaks(days.filterValues { it >= 60 }.keys, today())
 
     /** "Played 3 h 20 min, yesterday", or nothing. */
     fun words(game: Game): String {
