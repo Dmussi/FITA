@@ -72,7 +72,7 @@ class CompanyView(context: Context, private val company: Company, private val sa
         if (p == null) steps?.let { s ->
             // By the way she went, so a foot on the ground stays where it is.
             val n = s.width / Capy.COLUMNS; val size = tall * .98f / Capy.STEPS_TALL
-            val i = if (company.running) 2 * Capy.COLUMNS + Capy.run(t) else Capy.walk(company.way * w / tall)
+            val i = if (company.running) 2 * Capy.COLUMNS + Capy.runFrame(t) else Capy.walkFrame(company.way * w / tall)
             from.set(i % Capy.COLUMNS * n, i / Capy.COLUMNS * n, (i % Capy.COLUMNS + 1) * n, (i / Capy.COLUMNS + 1) * n)
             c.save(); c.translate(x, ground); c.scale(company.facing, 1f)
             to.set(-size / 2, -size * Capy.STEPS_FEET, size / 2, size * (1 - Capy.STEPS_FEET)); c.drawBitmap(s, from, to, paint); c.restore()

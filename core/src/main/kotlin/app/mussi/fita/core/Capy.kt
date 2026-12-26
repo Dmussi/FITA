@@ -120,8 +120,8 @@ class Capy(private val chance: Random = Random.Default) {
     private fun cell(): Pair<Int, Int> = when (doing) {
         // Eyes open, a slow smile, open again.
         Doing.STANDING -> 0 to if (time % 4.2f < 2.4f) 6 + (time * 1.6f).toInt() % 2 else ((time * 3.2f).toInt() % 6)
-        Doing.WALKING -> walk(time * WALKS / TALL).let { i -> Pair(1 + i / COLUMNS, i % COLUMNS) }
-        Doing.RUNNING -> 7 to run(time)
+        Doing.WALKING -> walkFrame(time * WALKS / TALL).let { i -> Pair(1 + i / COLUMNS, i % COLUMNS) }
+        Doing.RUNNING -> 7 to runFrame(time)
         Doing.JUMPING -> 3 to (time / HOP * 6f).toInt().coerceIn(0, 5)
         Doing.WAVING -> 4 to 2
         Doing.PLAYING -> if (pastime < 0) 5 to 0 else 6 to pastime
@@ -182,9 +182,9 @@ class Capy(private val chance: Random = Random.Default) {
         /** How far one full turn takes her, in her own heights: so a foot on the ground stays where it is. */
         private const val TURN = .416f
         /** The walk's frame after [way], in her heights. */
-        fun walk(way: Float) = (way / TURN * WALK).toInt() % WALK
+        fun walkFrame(way: Float) = (way / TURN * WALK).toInt() % WALK
         /** The run's frame at [t] seconds. */
-        fun run(t: Float) = (t * 22f).toInt() % RUN
+        fun runFrame(t: Float) = (t * 22f).toInt() % RUN
         // assets/steps.webp has them larger: the walk's two rows, the run's, and standing.
         const val STEPS_ROWS = 4
         const val STAND = 24

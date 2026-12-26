@@ -148,7 +148,7 @@ class CapyRoom(context: Context) : View(context) {
         for (f in got) { val s = Catch.points(f.item); bits += Bit(if (s > 1) Pet.Item.STAR else Pet.Item.HEART, f.x * w, ground * Catch.MOUTH, 0f, -ground * .2f, ground * .08f, now, .7f); post { Sounds.play(if (s > 1) Sounds.Of.COIN else Sounds.Of.TICK) } }
         shadow(c, g.x * w, ground, size * .36f, 1f)
         steps?.let { s ->
-            val n = s.width / Capy.COLUMNS; val i = if (g.running) 2 * Capy.COLUMNS + Capy.run(now % 1_000_000 / 1000f) else Capy.STAND
+            val n = s.width / Capy.COLUMNS; val i = if (g.running) 2 * Capy.COLUMNS + Capy.runFrame(now % 1_000_000 / 1000f) else Capy.STAND
             from.set(i % Capy.COLUMNS * n, i / Capy.COLUMNS * n, (i % Capy.COLUMNS + 1) * n, (i / Capy.COLUMNS + 1) * n)
             c.save(); c.translate(g.x * w, ground); c.scale(g.facing, 1f)
             to.set(-size / 2, -size * Capy.STEPS_FEET, size / 2, size * (1 - Capy.STEPS_FEET)); c.drawBitmap(s, from, to, paint); c.restore()

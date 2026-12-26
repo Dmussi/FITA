@@ -27,7 +27,7 @@ class CapyRun(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         val s = strip ?: load()?.also { strip = it } ?: return
-        val i = Capy.run(SystemClock.uptimeMillis() % 1_000_000 / 1000f)
+        val i = Capy.runFrame(SystemClock.uptimeMillis() % 1_000_000 / 1000f)
         from.set(i * s.height, 0, (i + 1) * s.height, s.height)
         to.set(0, 0, width, height)
         canvas.drawBitmap(s, from, to, paint)
