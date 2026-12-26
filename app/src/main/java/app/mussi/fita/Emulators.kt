@@ -113,9 +113,6 @@ object Emulators {
         all.firstOrNull { it.id == prefs(context).getString(system, null) } ?: all.firstOrNull()
     }
 
-    /** True for a game Peanuts Native plays: its box has the golden N. */
-    fun native(context: Context, game: Game) = game.system.id == "switch" && (SwitchFiles.native(game.file) || chosen(context, "switch")?.app === native)
-
     /** Starts the game. Null when it is on its way, else what to tell the player. */
     fun play(activity: Activity, game: Game): String? {
         val choice = if (SwitchFiles.native(game.file)) here(activity, native.packages)?.let { Choice(it, native.name, it, native, null) }

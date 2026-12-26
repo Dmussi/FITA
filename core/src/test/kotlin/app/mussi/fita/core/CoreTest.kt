@@ -740,6 +740,11 @@ wide screen and wraps early.
         assertEquals(setOf("Moon Kart.nutshell"), shown("Moon Kart.nutshell" to 1L))
         assertEquals(SwitchFiles.key("Star Orbit [010055D009F78000][v0]"), SwitchFiles.key("star orbit"))
         assertTrue(SwitchFiles.parts("010055D009F78000", "pack") && SwitchFiles.parts("switch", "010055d009f78000-work") && !SwitchFiles.parts("switch", "pack"))
+        // Names with brackets inside brackets, or torn ones, and add-ons with no name of their own.
+        for (n in listOf("Star Orbit[US(1.2.0)v196608]", "Star Orbit(1.2.0)v196608]", "Star Orbit [010055D009F78800][US][v196608]")) { assertEquals(n, "Star Orbit", Titles.of("$n.nsp")); assertEquals(n, "starorbit", SwitchFiles.key(n)); assertTrue(n, SwitchFiles.extra("$n.nsp")) }
+        assertEquals(setOf("Star Orbit.nsp"), shown("Star Orbit[US(1.2.0)v196608].nsp" to 20L, "Star Orbit.nsp" to 10L, "Star Orbit (DLC 1).nsp" to 1L, "Star Orbit (DLC 2).nsp" to 1L))
+        assertEquals(setOf("Star Orbit.nup"), shown("Star Orbit.nup" to 9L, "Star Orbit [v65536].nsp" to 8L, "Star Orbit [DLC].nsp" to 1L))
+        assertEquals(setOf("Orbit (USA) v2.nsp"), shown("Orbit (USA) v2.nsp" to 9L))
         assertTrue(!SwitchFiles.extra("Updated Classics (USA).nsp") && !SwitchFiles.extra("Orbit [v196608].xci"))
     }
 }

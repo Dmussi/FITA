@@ -132,7 +132,10 @@ class MainActivity : Activity() {
         // Android closed FITA behind a game: its time still counts.
         plays.finish()
         show(Library.kept(this))
-        if (library.isEmpty() && roms() != null) scan()
+        // Once: a library from before sizes were kept doesn't tell a Switch game from its updates.
+        val unsized = library.any { it.system.id == "switch" && it.size < 0 } && !prefs.getBoolean("sized", false)
+        if ((library.isEmpty() || unsized) && roms() != null) scan()
+        prefs.edit().putBoolean("sized", true).apply()
         worker.execute { runCatching { bars.renew() } }
         // The first time, or a setup Android closed halfway.
         val at = prefs.getInt("setup", if (roms() == null) 0 else -1)
@@ -960,7 +963,7 @@ class MainActivity : Activity() {
         worker.execute {
             var told = 0L
             val r = runCatching { Scraper.manual(this, game, hit, { n -> if (n - told > 200_000) { told = n; runOnUiThread { if (mine == scans) busyLine.text = "%.1f MB     B  Stop".format(n / 1e6) } } }) { stopped || isDestroyed } }
-            val new = r.getOrNull()?.let { Game(game.system, game.file, game.rom, game.path, game.art + ("manuals" to it), game.about, game.facts) }
+            val new = r.getOrNull()?.let { Game(game.system, game.file, game.rom, game.path, game.art + ("manuals" to it), game.about, game.facts, game.size) }
             if (new != null) Library.keep(this, library.map { if (it.id == new.id) new else it })
             runOnUiThread {
                 if (isDestroyed || mine != scans) return@runOnUiThread
@@ -1111,8 +1114,6 @@ class MainActivity : Activity() {
         val menu = GlassMenu(this, system.name, "What plays every ${system.name} game.", R.drawable.capy_thinking)
         for (c in all) menu.row(c.name, if (c.id == now) "Current" else null) {
             Emulators.choose(this, system.id, c.id)
-            // The golden N comes and goes with Peanuts Native.
-            if (system.id == "switch") games.forEachIndexed { i, g -> if (g.system === system) shelf.again(i, g) }
         }
         menu.row("Get More", "Opens Get Apps") { AppsWindow(this, AppsWindow.EMULATORS).show() }
         menu.open(all.indexOfFirst { it.id == now })

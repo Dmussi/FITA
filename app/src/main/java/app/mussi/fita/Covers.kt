@@ -104,6 +104,6 @@ object Covers {
                 done++; tell(system.name, done, want.size, found)
             }
         }
-        return library.map { g -> new[g.id]?.let { Game(g.system, g.file, g.rom, g.path, it + g.art, g.about, g.facts) } ?: g } to found
+        return library.map { g -> new[g.id]?.let { Game(g.system, g.file, g.rom, g.path, it + g.art, g.about, g.facts, g.size) } ?: g } to found
     }
 }

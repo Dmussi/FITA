@@ -21,6 +21,7 @@ import app.mussi.fita.core.LabelBox
 import app.mussi.fita.core.LabelCrop
 import app.mussi.fita.core.Picture
 import app.mussi.fita.core.Skins
+import app.mussi.fita.core.SwitchFiles
 import kotlin.math.max
 import kotlin.math.min
 
@@ -52,7 +53,7 @@ object Art {
         val glow = Bitmap.createScaledBitmap(front, 16, 16, true).let { soften(it) }
         val mean = average(glow)
         return BoxArt(front, mapOf(
-            Picture.FRONT to (if (Emulators.native(context, game)) sealed(context, front) else front),
+            Picture.FRONT to (if (SwitchFiles.native(game.file)) sealed(context, front) else front),
             Picture.SPINE to (load(context, game.art["spines"])?.let(::upright) ?: spine(game, front, depth / h)),
             Picture.TOP to top(game, w / depth, mean)), glow, aspect, w, h, mean)
     }

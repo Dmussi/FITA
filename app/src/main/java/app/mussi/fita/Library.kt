@@ -23,6 +23,8 @@ class Game(
     /** From a gamelist.xml, when there is one. */
     val about: String = "",
     val facts: String = "",
+    /** In bytes, -1 when not known. */
+    val size: Long = -1,
 ) {
     val title = Titles.of(file)
     val id get() = rom.toString()
@@ -137,16 +139,21 @@ object Library {
                 }
                 read(tree, folder)
                 listFolders[system.id]?.let { read(media!!, it) }
-                val own = ArrayList<Game>(); val sizes = HashMap<String, Long>()
-                collect(context, tree, folder, "", system, pictures, facts, Covers.told(context, system.id), own, sizes, 0)
-                games += if (system.id != "switch") own else SwitchFiles.boxes(own.map { it.file to (sizes[it.id] ?: -1L) }).let { box -> own.filterIndexed { i, _ -> i in box } }
+                collect(context, tree, folder, "", system, pictures, facts, Covers.told(context, system.id), games, 0)
                 tell(system.name, sofar + games.size)
             }
             found += games
         }
         // Last, so a copy that can be played now goes before one that can't.
         for (tree in lost) found += before.filter { lies(it, tree) }
-        return Scan(sorted(Folders.once(found, ::spot)), lost)
+        return Scan(sorted(boxes(Folders.once(found, ::spot))), lost)
+    }
+
+    /** All games, with one box for each Switch game's files wherever they lie: its updates and add-ons aren't games. */
+    private fun boxes(games: List<Game>): List<Game> {
+        val files = games.filter { it.system.id == "switch" }
+        val box = SwitchFiles.boxes(files.map { it.file to it.size }).mapTo(HashSet()) { files[it].id }
+        return games.filter { it.system.id != "switch" || it.id in box }
     }
 
     private fun sorted(games: List<Game>): List<Game> {
@@ -155,7 +162,7 @@ object Library {
     }
 
     /** The library with a few games more. */
-    fun with(library: List<Game>, more: List<Game>): List<Game> = more.mapTo(HashSet()) { it.id }.let { new -> sorted(library.filter { it.id !in new } + more) }
+    fun with(library: List<Game>, more: List<Game>): List<Game> = more.mapTo(HashSet()) { it.id }.let { new -> sorted(boxes(library.filter { it.id !in new } + more)) }
 
     // ---- Putting games in ----------------------------------------------
 
@@ -186,18 +193,17 @@ object Library {
     }
 
     private fun collect(context: Context, roms: Uri, folder: String, called: String, system: GameSystem,
-                        pictures: Map<String, Map<String, Uri>>, facts: Map<String, Gamelist.Entry>, told: Map<String, Pair<String, String>>, into: MutableList<Game>, sizes: MutableMap<String, Long>, depth: Int) {
+                        pictures: Map<String, Map<String, Uri>>, facts: Map<String, Gamelist.Entry>, told: Map<String, Pair<String, String>>, into: MutableList<Game>, depth: Int) {
         val switch = system.id == "switch"
         for (e in runCatching { list(context, roms, folder) }.getOrDefault(emptyList())) {
-            if (e.folder) { if (depth < 2 && !e.name.startsWith(".") && !(switch && SwitchFiles.parts(called, e.name))) collect(context, roms, e.id, e.name, system, pictures, facts, told, into, sizes, depth + 1); continue }
+            if (e.folder) { if (depth < 2 && !e.name.startsWith(".") && !(switch && SwitchFiles.parts(called, e.name))) collect(context, roms, e.id, e.name, system, pictures, facts, told, into, depth + 1); continue }
             if (!Systems.accepts(system, e.name)) continue
             val key = Titles.key(e.name)
             // A game's pictures are its native build's too, though the files aren't called the same.
             val same = if (switch) SwitchFiles.key(key) else ""
             into += Game(system, e.name, DocumentsContract.buildDocumentUriUsingTree(roms, e.id), pathOf(roms, e.id),
                 pictures.mapNotNull { (kind, all) -> (all[key] ?: if (same.isEmpty()) null else all.entries.firstOrNull { SwitchFiles.key(it.key) == same }?.value)?.let { kind to it } }.toMap(),
-                facts[e.name.lowercase()]?.about.orEmpty().ifEmpty { told[key]?.first.orEmpty() }, facts[e.name.lowercase()]?.facts.orEmpty().ifEmpty { told[key]?.second.orEmpty() })
-            sizes[into.last().id] = e.size
+                facts[e.name.lowercase()]?.about.orEmpty().ifEmpty { told[key]?.first.orEmpty() }, facts[e.name.lowercase()]?.facts.orEmpty().ifEmpty { told[key]?.second.orEmpty() }, e.size)
         }
     }
 
@@ -219,7 +225,7 @@ object Library {
         val all = JSONArray()
         for (g in games) all.put(JSONObject().put("s", g.system.id).put("f", g.file).put("r", g.rom.toString())
             .put("p", g.path ?: JSONObject.NULL).put("a", JSONObject(g.art.mapValues { it.value.toString() }))
-            .put("d", g.about).put("i", g.facts))
+            .put("d", g.about).put("i", g.facts).put("z", g.size))
         val next = File(context.filesDir, "library.json.new")
         next.writeText(all.toString())
         next.renameTo(file(context))
@@ -232,7 +238,7 @@ object Library {
             val art = o.getJSONObject("a")
             Game(Systems[o.getString("s")] ?: return@mapNotNull null, o.getString("f"), Uri.parse(o.getString("r")),
                 if (o.isNull("p")) null else o.getString("p"), art.keys().asSequence().associateWith { Uri.parse(art.getString(it)) },
-                o.optString("d"), o.optString("i"))
-        }
+                o.optString("d"), o.optString("i"), o.optLong("z", -1))
+        }.let(::boxes)
     }.getOrDefault(emptyList())
 }
