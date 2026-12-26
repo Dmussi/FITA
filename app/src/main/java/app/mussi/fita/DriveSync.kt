@@ -12,7 +12,7 @@ import java.util.concurrent.locks.ReentrantLock
 /** The folders the player keeps the same on every device, through their own Google Drive. */
 object DriveSync {
     /** [id]: the folder's in Drive, the same on every device. */
-    class Folder(val id: String, val name: String, val path: String)
+    class Folder(val id: String, val name: String, val path: String, val tag: String)
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("drive", Context.MODE_PRIVATE)
     // Where 1.7.0 kept the key.
@@ -30,15 +30,15 @@ object DriveSync {
 
     // ---- The folders --------------------------------------------------------------
 
-    fun folders(c: Context): List<Folder> = runCatching { JSONArray(prefs(c).getString("folders", "[]")).let { a -> List(a.length()) { a.getJSONObject(it) } }.map { Folder(it.getString("id"), it.getString("name"), it.getString("path")) } }.getOrDefault(emptyList())
-    private fun folders(c: Context, all: List<Folder>) = prefs(c).edit().putString("folders", JSONArray(all.map { JSONObject().put("id", it.id).put("name", it.name).put("path", it.path) }).toString()).apply()
+    fun folders(c: Context): List<Folder> = runCatching { JSONArray(prefs(c).getString("folders", "[]")).let { a -> List(a.length()) { a.getJSONObject(it) } }.map { Folder(it.getString("id"), it.getString("name"), it.getString("path"), it.optString("tag").ifEmpty { Twin.tag(it.getString("id")) }) } }.getOrDefault(emptyList())
+    private fun folders(c: Context, all: List<Folder>) = prefs(c).edit().putString("folders", JSONArray(all.map { JSONObject().put("id", it.id).put("name", it.name).put("path", it.path).put("tag", it.tag) }).toString()).apply()
     private fun records(c: Context) = File(c.applicationContext.noBackupFilesDir, "drive")
     private fun record(c: Context, id: String) = File(records(c), id.filter { it.isLetterOrDigit() || it in "-_" })
 
     /** Why [path] can't be one, or null. */
     fun refused(c: Context, path: String): String? = OwnSync.refused(path) ?: if (!File(path).canWrite()) "FITA can't write in that folder." else
         folders(c).firstOrNull { app.mussi.fita.core.SaveNames.touches(it.path, path) }?.let { "That folder is in ${it.name} already." }
-    fun add(c: Context, shared: Drive.Shared, path: String) { record(c, shared.id).delete(); folders(c, folders(c).filter { it.id != shared.id } + Folder(shared.id, shared.name, path)) }
+    fun add(c: Context, shared: Drive.Shared, path: String) { record(c, shared.id).delete(); folders(c, folders(c).filter { it.id != shared.id } + Folder(shared.id, shared.name, path, shared.tag)) }
     fun drop(c: Context, id: String) { folders(c, folders(c).filter { it.id != id }); record(c, id).delete(); prefs(c).edit().remove("time:$id").remove("why:$id").apply() }
 
     // ---- Doing it --------------------------------------------------------------------

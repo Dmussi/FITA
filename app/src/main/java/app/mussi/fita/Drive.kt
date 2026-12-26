@@ -116,10 +116,10 @@ class Drive(private val app: App, private val at: Places = Places(), private val
         return a
     }
 
-    private class Thing(val id: String, val name: String, val parent: String, val mark: String, val folder: Boolean, val print: String, val time: Long, val size: Long, val made: String)
+    private class Thing(val id: String, val name: String, val parent: String, val mark: String, val folder: Boolean, val print: String, val time: Long, val size: Long, val made: String, val tag: String)
     private fun thing(o: JSONObject) = o.optJSONObject("appProperties").let { m ->
         Thing(o.getString("id"), o.optString("name"), o.optJSONArray("parents")?.optString(0).orEmpty(), m?.optString("fita").orEmpty(), o.optString("mimeType") == DIR,
-            o.optString("sha256Checksum").lowercase().ifEmpty { m?.optString("sum").orEmpty() }, runCatching { java.time.Instant.parse(o.getString("modifiedTime")).toEpochMilli() }.getOrDefault(0), o.optLong("size"), o.optString("createdTime"))
+            o.optString("sha256Checksum").lowercase().ifEmpty { m?.optString("sum").orEmpty() }, runCatching { java.time.Instant.parse(o.getString("modifiedTime")).toEpochMilli() }.getOrDefault(0), o.optLong("size"), o.optString("createdTime"), m?.optString("tag").orEmpty())
     }
 
     /** Everything FITA ever put there, the oldest first. */
@@ -133,13 +133,18 @@ class Drive(private val app: App, private val at: Places = Places(), private val
         return all.sortedBy { it.made }
     }
 
-    private fun folder(name: String, parent: String?, mark: String): String = good(sure { call("${at.api}/drive/v3/files?fields=id", "POST", "application/json",
-        JSONObject().put("name", name).put("mimeType", DIR).put("appProperties", JSONObject().put("fita", mark)).apply { if (parent != null) put("parents", JSONArray().put(parent)) }.toString().toByteArray()) }).getString("id")
+    private fun folder(name: String, parent: String?, mark: String, tag: String? = null): String = good(sure { call("${at.api}/drive/v3/files?fields=id", "POST", "application/json",
+        JSONObject().put("name", name).put("mimeType", DIR).put("appProperties", JSONObject().put("fita", mark).apply { if (tag != null) put("tag", tag) }).apply { if (parent != null) put("parents", JSONArray().put(parent)) }.toString().toByteArray()) }).getString("id")
 
-    /** A folder the player's devices share. */
-    class Shared(val id: String, val name: String)
-    fun shared(): List<Shared> = all().filter { it.folder && it.mark == "twin" }.map { Shared(it.id, it.name) }
-    fun share(name: String): Shared = Shared(folder(name, all().firstOrNull { it.folder && it.mark == "folder" }?.id ?: folder("FITA Saves", null, "folder"), "twin"), name)
+    /** A folder the player's devices share. [id] is Drive's own, [tag] the one the player sees. */
+    class Shared(val id: String, val name: String, val tag: String)
+    fun shared(): List<Shared> = all().filter { it.folder && it.mark == "twin" }.map { Shared(it.id, it.name, it.tag.ifEmpty { app.mussi.fita.core.Twin.tag(it.id) }) }
+    fun share(name: String, tag: String): Shared {
+        val all = all()
+        // Another device may have just made it.
+        all.firstOrNull { it.folder && it.mark == "twin" && it.tag.equals(tag, true) }?.let { return Shared(it.id, it.name, it.tag) }
+        return Shared(folder(name, all.firstOrNull { it.folder && it.mark == "folder" }?.id ?: folder("FITA Saves", null, "folder"), "twin", tag), name, tag)
+    }
 
     private fun trash(id: String) { val a = sure { call("${at.api}/drive/v3/files/${e(id)}?fields=id", "PATCH", "application/json", "{\"trashed\":true}".toByteArray()) }; if (a.code != 404) good(a) }
     private fun gone(id: String): Boolean { val a = sure { call("${at.api}/drive/v3/files/${e(id)}?fields=trashed") }; return a.code == 404 || good(a).optBoolean("trashed") }

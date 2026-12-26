@@ -2,6 +2,7 @@ package app.mussi.fita
 
 import android.app.Activity
 import app.mussi.fita.core.OwnSync
+import app.mussi.fita.core.Twin
 
 /** Settings > Accounts and Saves > Saves > Google Drive, once signed in: which folders are the same on every device. */
 class DriveRoom(private val activity: Activity, private val host: SyncRoom.Host) {
@@ -33,10 +34,10 @@ class DriveRoom(private val activity: Activity, private val host: SyncRoom.Host)
             else "These folders are the same on every device that has them. FITA looks when it opens, before a game and after it.")
         for (f in mine) menu.row(f.name, say(f)) { folder(f, there) }
         for (o in others) menu.row(o.name, "In Drive, Not Here") {
-            GlassMenu(activity, "Add ${o.name}?", "Choose the folder it belongs in on this device. What is in both is compared, and nothing is lost.", R.drawable.capy_excited)
+            GlassMenu(activity, "Add ${o.name}?", "ID ${o.tag}\nChoose the folder it belongs in on this device. What is in both is compared, and nothing is lost.", R.drawable.capy_excited)
                 .row("Choose the Folder") { choose(there) { p -> join(o, p) } }.row("Not Now") { page(there) }.open()
         }
-        menu.row("+  Add Folder") { choose(there) { p -> name(p, there.orEmpty()) } }
+        menu.row("+  Add Folder") { if (there == null) { host.toast("Google Drive can't be reached."); page(null) } else choose(there) { p -> form(Draft(p, OwnSync.label(p).replace('/', ' '), Twin.tag()), there) } }
         if (mine.isNotEmpty()) menu.row("Sync Now") { now(null) { page(there) } }
         menu.row("Sign Out") {
             GlassMenu(activity, "Sign out of Google Drive?", "Your files stay here, and in your Drive.", R.drawable.capy_thinking).row("Stay") { page(there) }
@@ -66,16 +67,24 @@ class DriveRoom(private val activity: Activity, private val host: SyncRoom.Host)
         }
     }
 
-    /** A new one. When Drive has one of that name, it is probably that. */
-    private fun name(path: String, there: List<Drive.Shared>) {
-        val mine = DriveSync.folders(activity).map { it.id }
-        GlassAsk(activity, "What is it called?", "Your other devices see this name, and so does your Drive.", "Name", start = OwnSync.label(path).replace('/', ' ')) { t ->
-            val name = t.trim().replace('/', ' ').take(60).ifEmpty { OwnSync.label(path).replace('/', ' ') }
-            val twin = there.firstOrNull { it.name.equals(name, true) && it.id !in mine }
-            fun new() = work("Adding it…", { DriveSync.drive(activity).share(name) }) { r -> r.onSuccess { join(it, path) }.onFailure { sorry(it); page(there) } }
-            if (twin == null) new() else GlassMenu(activity, "Is it the same one?", "Your Drive has a folder called ${twin.name} from another device.", R.drawable.capy_thinking)
-                .row("Yes, Keep Them the Same") { join(twin, path) }.row("No, a New One") { new() }.open()
-        }.show()
+    /** A folder being added. */
+    private class Draft(var path: String, var name: String, var tag: String)
+    private fun short(path: String) = OwnSync.inside(path).let { if (it.length > 34) "…" + it.takeLast(33) else it }
+
+    /** The ID says which folder it is: one that is in Drive already is joined, any other is new. */
+    private fun form(d: Draft, there: List<Drive.Shared>, at: Int = 0) {
+        val twin = there.firstOrNull { it.tag.equals(d.tag, true) }
+        val menu = GlassMenu(activity, "Add Folder", if (twin != null) "This ID is ${twin.name}, which is in your Drive already. The two are put together, and nothing is lost." else "The ID is the same on every device that has this folder. On the next device, choose it from the list or type its ID.")
+        menu.row("Folder", short(d.path)) { choose(there) { p -> d.path = p; form(d, there) } }
+        menu.row("Name", twin?.name ?: d.name) { if (twin != null) form(d, there, 1) else GlassAsk(activity, "What is it called?", "Your other devices see this name, and so does your Drive.", "Name", start = d.name) { t -> t.trim().replace('/', ' ').take(60).let { if (it.isNotEmpty()) d.name = it }; form(d, there, 1) }.show() }
+        menu.row("Folder ID", twin?.tag ?: d.tag) { GlassAsk(activity, "Folder ID", "Letters, numbers and lines. Type one that is in your Drive to join that folder.", "ID", start = d.tag) { t -> Twin.tagged(t)?.let { d.tag = it } ?: host.toast("Only letters, numbers, - _ and ."); form(d, there, 2) }.show() }
+        menu.row("Add It") {
+            if (twin != null && DriveSync.folders(activity).any { it.id == twin.id }) { host.toast("${twin.name} is on this device already."); form(d, there, 2) }
+            else if (twin != null) join(twin, d.path)
+            else work("Adding it…", { DriveSync.drive(activity).share(d.name, d.tag) }) { r -> r.onSuccess { join(it, d.path) }.onFailure { sorry(it); form(d, there, 3) } }
+        }
+        menu.row("Cancel") { page(there) }
+        menu.open(at)
     }
 
     private fun join(s: Drive.Shared, path: String) { DriveSync.add(activity, s, path); now(s.id) { open() } }
@@ -88,7 +97,7 @@ class DriveRoom(private val activity: Activity, private val host: SyncRoom.Host)
 
     private fun folder(f: DriveSync.Folder, there: List<Drive.Shared>?) {
         val time = DriveSync.time(activity, f.id)
-        GlassMenu(activity, f.name, listOfNotNull(DriveSync.why(activity, f.id), OwnSync.inside(f.path), if (time > 0) "Last synced ${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(time))}" else null).joinToString("\n"))
+        GlassMenu(activity, f.name, listOfNotNull(DriveSync.why(activity, f.id), OwnSync.inside(f.path), "ID ${f.tag}", if (time > 0) "Last synced ${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(time))}" else null).joinToString("\n"))
             .row("Sync Now") { now(f.id) { page(there) } }
             .row("Remove") {
                 GlassMenu(activity, "Stop syncing ${f.name}?", "Nothing is deleted, here or in your Drive.", R.drawable.capy_thinking).row("Keep It") { page(there) }.row("Remove") { DriveSync.drop(activity, f.id); page(there) }.open()

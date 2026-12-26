@@ -192,7 +192,9 @@ To carry saves between devices, use **one** of these:
 Then choose your folders, as in Syncthing:
 
 1. On the first device, **Add Folder**: RetroArch's `saves`, its `states`, another emulator's folder, any you like. FITA copies all of it to **FITA Saves** in your Drive.
-2. On the next device the folder is in the list as **In Drive, Not Here**. Choose it, and the folder it belongs in there.
+2. On the next device the folder is in the list as **In Drive, Not Here**. Choose it, and the folder it belongs in there. That can be one you already use: the two are put together.
+
+Each folder has an **ID**, as in Syncthing, the same on every device. You can type your own when you add it. Typing one that is in your Drive joins that folder.
 
 From then on they are the same on every device: new, changed and deleted files go both ways, subfolders too. FITA looks when it opens, before a game and after it. **Sync Now** does it at once.
 

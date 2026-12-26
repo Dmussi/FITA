@@ -840,4 +840,9 @@ wide screen and wraps early.
         // What couldn't be sent is sent the next time.
         sky.full = true; a.put("GBA/Orbit.srm", "two", 90); assertThrows(Twin.Trouble::class.java) { a.sync() }; sky.full = false; assertEquals(1, a.sync().sent)
     }
+
+    @Test fun aFolderHasAnId() {
+        assertTrue(Regex("[a-z2-7]{5}-[a-z2-7]{5}").matches(Twin.tag())); assertEquals(Twin.tag("x"), Twin.tag("x")); assertNotEquals(Twin.tag(), Twin.tag())
+        assertEquals("ra-saves", Twin.tagged(" ra-saves ")); assertNull(Twin.tagged("")); assertNull(Twin.tagged("a b")); assertNull(Twin.tagged("a'b"))
+    }
 }

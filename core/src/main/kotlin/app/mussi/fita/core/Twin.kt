@@ -163,6 +163,11 @@ class Twin(private val root: File, private val record: File, private val far: Fa
         /** What is hidden stays on its device, like Syncthing's and FITA's own things. */
         fun safe(path: String) = path.isNotEmpty() && path.split('/').all { it.isNotBlank() && !it.startsWith(".") && !it.startsWith("~syncthing~") && it.none { c -> c < ' ' || c in "\\:*?\"<>|" } }
 
+        /** A folder's ID, as Syncthing makes them: "k3f9a-x72mq". The same [seed], the same one. */
+        fun tag(seed: String = java.util.UUID.randomUUID().toString()): String = java.security.MessageDigest.getInstance("SHA-256").digest(seed.toByteArray()).take(10).map { "abcdefghijkmnopqrstuvwxyz234567"[(it.toInt() and 255) % 31] }.joinToString("").let { it.take(5) + "-" + it.drop(5) }
+        /** One the player typed, or null. */
+        fun tagged(typed: String): String? = typed.trim().take(40).takeIf { t -> t.isNotEmpty() && t.all { it.isLetterOrDigit() && it.code < 128 || it in "-_." } }
+
         private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
         private fun print(b: ByteArray) = hex(java.security.MessageDigest.getInstance("SHA-256").digest(b))
         fun print(f: File): String { val d = java.security.MessageDigest.getInstance("SHA-256"); f.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val n = i.read(b); if (n < 0) break; d.update(b, 0, n) } }; return hex(d.digest()) }
