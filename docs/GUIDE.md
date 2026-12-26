@@ -175,16 +175,12 @@ All of it stays on your device.
 
 ## Your saves
 
-**Settings > Accounts and Saves > Saves.** Add the folders where your emulators keep saves, like RetroArch's `saves` and `states`.
-
-From then on FITA **copies a game's saves before and after you play it**, and keeps the last ones. To go back, open the menu on that game and choose **Saves**.
-
-To carry saves between devices, use **one** of these:
+**Settings > Accounts and Saves > Saves.** To carry saves between devices, use **one** of these:
 
 - **Google Drive**, the simplest: sign in once on each device. They needn't be on together.
 - **Device to Device**, with no account and no cloud: your devices send each other the files over your Wi-Fi. They have to be on together.
 - **Syncthing**, the same with every setting, also for a computer.
-- **RomM**, if you have a server.
+- **RomM**, if you have a server. It keeps saves by game: turn it on there and add the folders where your emulators keep their saves.
 
 ### Google Drive
 
@@ -219,7 +215,7 @@ From then on the folders are the same on both, whenever both are on with FITA op
 - Files go straight from device to device, encrypted, and stay on your network. No server hears of your devices.
 - **Also Away From Home** lets them find each other anywhere, with the help of Syncthing's public servers. Those may pass your files on, but can't read them. Turn it on for each device.
 - One plays while the other sleeps? The save goes over the next time both are on. **When It Runs: Always** on one device helps, and so does a computer or phone with Syncthing.
-- When two devices changed the same file, the newer one is used and the other stays beside it, with `sync-conflict` in its name. If you added that folder in **Saves** too, FITA asks which one to play.
+- When two devices changed the same file, the newer one is used and the other stays beside it, with `sync-conflict` in its name.
 - What was replaced or deleted is kept for 14 days in `.stversions` in that folder.
 - Nothing shows up? Some Wi-Fi, like a hotel's or a guest network, keeps devices apart. Use **Syncthing** and type the ID, or Google Drive.
 - Inside, it's FITA's own Syncthing. The **Syncthing** page shows the same folders and devices with every setting.
@@ -237,7 +233,7 @@ It's the real [Syncthing](https://syncthing.net), so it works with the one on a 
 - Don't sync the same folder with FITA and a Syncthing app on one device. To stay with the app, choose **Use the Syncthing App Instead**.
 - It needs a 64-bit device. Android keeps `Android/data` closed, so an emulator has to save somewhere else.
 
-If two devices changed the same save, FITA asks which one to keep, and stores a copy of the other. It never chooses for you.
+If two devices changed the same save, the newer one is used and the other stays beside it, with `sync-conflict` in its name.
 
 ## RomM
 

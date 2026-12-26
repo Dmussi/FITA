@@ -333,7 +333,7 @@ class MainActivity : Activity() {
         if (barred(game)) return shelf.returned()
         remember()
         val drive = DriveSync.on(this)
-        if (saves.folders.isEmpty() && !drive && !SyncEngine.on(this)) return start(game)
+        if (!saves.active && !drive && !saves.linked) return start(game)
         waiting = game; hurry = false
         // Mostly over before anyone could read it.
         foot.postDelayed({ if (waiting === game) { busyTitle.text = "Looking after your save…"; if (busyLine.text.isEmpty()) busyLine.text = "A  Play now     B  Go back"; busy.visibility = View.VISIBLE } }, 700)
@@ -416,8 +416,8 @@ class MainActivity : Activity() {
         fun say(s: String?) { if (s != null) runOnUiThread { if (!isDestroyed) toast(s) } }
         // The emulator may still be putting its last bytes down.
         if (DriveSync.on(this) && (played != null || DriveSync.stale(this))) { val wait = played != null; kotlin.concurrent.thread(isDaemon = true, name = "fita-drive") { if (wait) Thread.sleep(2000); say(runCatching { DriveSync.sync(applicationContext) }.getOrElse { it.message }) } }
-        if (played != null && saves.folders.isEmpty() && SyncEngine.on(this)) kotlin.concurrent.thread(isDaemon = true, name = "fita-send") { Thread.sleep(1500); say(saves.send(quiet = true)) }
-        played?.let { g -> played = null; if (saves.folders.isNotEmpty()) keeper.execute {
+        if (played != null && !saves.active && saves.linked) kotlin.concurrent.thread(isDaemon = true, name = "fita-send") { Thread.sleep(1500); say(saves.send(quiet = true)) }
+        played?.let { g -> played = null; if (saves.active) keeper.execute {
             runCatching { saves.after(g) }.onSuccess { changed -> kotlin.concurrent.thread(isDaemon = true, name = "fita-send") { say(saves.push(g)); if (changed) say(saves.send()) } }.onFailure { say("Saves not copied: ${it.message}") }
         } }
         second.start()
@@ -526,7 +526,8 @@ class MainActivity : Activity() {
         if (game != null && Trophies.has(game)) menu.row("Achievements", if (Trophies.player(this) == null) "Sign In" else null) {
             if (Trophies.player(this) == null) account() else if (!second.on || second.other() == null || !SecondView.trophies()) TrophyWindow(this, game).show()
         }
-        if (game != null && saves.folders.isNotEmpty()) menu.row("Saves") { copies(game) }
+        // Copies from when FITA made them for everyone can still be put back.
+        if (game != null && (saves.active || saves.copies(game).isNotEmpty())) menu.row("Saves") { copies(game) }
         if (game != null && Scraper.ready(this) && Scraper.player(this) != null) menu.row("Get Artwork") { artwork(game) }
         if (game != null && manualHere(game)) menu.row("Manual", if (game.art["manuals"] != null) "Kept" else null) { manual(game) }
         if (game != null) menu.row("Status", marks.of(game)?.label ?: "None") { ProfileWindow.pick(this, marks, game) { toast("${game.title}: ${marks.of(game)?.label ?: "No status"}") } }.row("Collections") { collections() }
@@ -605,7 +606,7 @@ class MainActivity : Activity() {
         menu.open()
     }
 
-    private fun saved() = saves.folders.size.let { if (it == 0 && !DriveSync.on(this) && !SyncEngine.on(this)) "Off" else listOfNotNull(if (SyncEngine.on(this) && SyncEngine.simple(this)) "Device to Device" else if (saves.linked) "Syncthing" else null, if (RommHome.savesOn(this)) "RomM" else null, if (DriveSync.on(this)) "Google Drive" else null).joinToString(", ").ifEmpty { "Copied" } }
+    private fun saved() = listOfNotNull(if (DriveSync.on(this)) "Google Drive" else null, if (SyncEngine.on(this) && SyncEngine.simple(this)) "Device to Device" else if (saves.linked) "Syncthing" else null, if (RommHome.savesOn(this)) "RomM" else null).joinToString(", ").ifEmpty { "Off" }
     private fun accounts() {
         GlassMenu(this, "Accounts and Saves")
             .row("RetroAchievements", Trophies.player(this) ?: "Sign In") { account() }
@@ -736,22 +737,28 @@ class MainActivity : Activity() {
     // ---- Saves ----------------------------------------------------------
 
     private fun saveSettings() {
-        val menu = GlassMenu(this, "Saves", if (saves.folders.isEmpty()) "Choose where your emulators keep their saves, like RetroArch's saves and states folders. FITA copies a game's saves before and after you play it."
-            else "FITA copies a game's saves before and after you play it, and keeps the last ones.")
-        for (t in saves.folders) menu.row(saves.name(t), "Remove") {
-            GlassMenu(this, "Stop looking after it?", "${saves.name(t)} stays as it is, and so do the copies FITA has.", R.drawable.capy_thinking).row("Keep It") { saveSettings() }.row("Stop") { saves.drop(t); saveSettings() }.open()
-        }
-        menu.row("Add a Save Folder") { pick(SAVES) }
-        if (RommHome.may(this)) menu.row("Keep Saves in RomM", if (RommHome.savesOn(this)) "On" else "Off") {
-            val on = !RommHome.savesOn(this); RommHome.saves(this, on)
-            toast(if (!on) "Saves stay on this device. Those in RomM stay there." else if (saves.folders.isEmpty()) "Now add your save folders." else "FITA asks RomM for your newest save before a game, and sends it there after.")
-            saveSettings()
-        }
+        val menu = GlassMenu(this, "Saves", "Keep your saves the same on all your devices. One of these is enough.")
         if (DriveSync.ready(this)) menu.row("Google Drive", if (!DriveSync.signed(this)) "Sign In" else DriveSync.folders(this).size.let { if (it == 0) "Add a Folder" else if (it == 1) "1 Folder" else "$it Folders" }) { drive() }
         if (SyncEngine.can(this)) menu.row("Device to Device", if (SyncEngine.on(this)) "On" else "No Account") { pairRoom.open() }
         menu.row("Syncthing", if (SyncEngine.on(this)) "On" else if (saves.app) "Connected" else "Off") { syncRoom.open() }
+        if (RommHome.may(this)) menu.row("RomM", if (!RommHome.savesOn(this)) "Off" else if (saves.folders.isEmpty()) "Add a Folder" else "On") { rommSaves() }
         menu.row("Close") {}
         menu.open()
+    }
+
+    /** RomM keeps saves by game, so FITA has to know where they lie. */
+    private fun rommSaves() {
+        val on = RommHome.savesOn(this)
+        val menu = GlassMenu(this, "Saves in RomM", if (!on) "FITA gets a game's newest save from your RomM server before you play it, and sends yours there after." else if (saves.folders.isEmpty()) "Now add the folders where your emulators keep their saves, like RetroArch's saves."
+            else "FITA looks for each game's save in these folders. Before RomM's replaces one, it's copied: that copy is under Saves in the game's menu.")
+        if (on) {
+            for (t in saves.folders) menu.row(saves.name(t), "Remove") {
+                GlassMenu(this, "Stop looking in it?", "${saves.name(t)} stays as it is, and so do the saves in RomM.", R.drawable.capy_thinking).row("Keep It") { rommSaves() }.row("Stop") { saves.drop(t); rommSaves() }.open()
+            }
+            menu.row("+  Add a Save Folder") { pick(SAVES) }
+            menu.row("Turn It Off") { RommHome.saves(this, false); toast("Saves stay on this device. Those in RomM stay there."); saveSettings() }
+        } else menu.row("Turn It On") { RommHome.saves(this, true); rommSaves() }
+        menu.row("Back") { saveSettings() }.open()
     }
 
     private fun drive() {
@@ -867,7 +874,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
-                val menu = GlassMenu(this, "Saves of ${game.title}", if (all.isEmpty()) "No copies yet. FITA makes one when you play it, if its save is in one of your save folders." else "Choose one to go back to it. The saves you have now are copied first.")
+                val menu = GlassMenu(this, "Saves of ${game.title}", if (all.isEmpty()) "No copies yet. FITA makes one when you play it, if its save is in one of the folders you chose for RomM." else "Choose one to go back to it. The saves you have now are copied first.")
                 for (c in all) menu.row(time.format(java.util.Date(c.time)), "${c.files.size} ${if (c.files.size == 1) "file" else "files"}, ${app.mussi.fita.core.SaveNames.size(c.size)}") {
                     GlassMenu(this, "Go back to this save?", "${time.format(java.util.Date(c.time))}: ${c.files.joinToString { it.name }}. Close the game in its emulator first, or it may write over it.", R.drawable.capy_thinking)
                         .row("Keep What I Have") {}
@@ -1187,7 +1194,7 @@ class MainActivity : Activity() {
         }
         if (what == SAVES) {
             runCatching { contentResolver.takePersistableUriPermission(tree, Saves.RIGHTS) }.onSuccess { saves.add(tree) }.onFailure { toast("Android didn't let FITA have that folder.") }
-            saveSettings(); return
+            rommSaves(); return
         }
         // Writing is only for games the player downloads. A folder that can't be written still plays.
         if (what == MEDIA || runCatching { contentResolver.takePersistableUriPermission(tree, Saves.RIGHTS) }.isFailure)

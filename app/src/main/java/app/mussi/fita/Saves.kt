@@ -13,9 +13,10 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * Looks after the saves your emulators write. FITA doesn't move them about:
- * it copies them into its own storage before and after a game, and changes one
- * only when the player says so, with the one that was there copied first.
+ * One game's saves, for RomM, which keeps them by game: found in the folders
+ * the player chose, sent and fetched, with the one that was there copied into
+ * FITA's own storage first. Folders that are synced whole (DriveSync,
+ * SyncEngine) need none of this: only the wait before a game is here.
  */
 class Saves(context: Context) {
     private val context = context.applicationContext
@@ -26,6 +27,8 @@ class Saves(context: Context) {
 
     val folders: List<Uri> get() = runCatching { JSONArray(prefs.getString("folders", "[]")).let { a -> List(a.length()) { Uri.parse(a.getString(it)) } } }.getOrDefault(emptyList())
     private fun folders(all: List<Uri>) = prefs.edit().putString("folders", JSONArray(all.map { it.toString() }).toString()).apply()
+    /** RomM looks after the saves in these. Without it nothing is copied. */
+    val active get() = RommHome.savesOn(context) && folders.isNotEmpty()
     fun add(tree: Uri) = folders((folders + tree).distinct())
     fun drop(tree: Uri) { folders(folders - tree); runCatching { context.contentResolver.releasePersistableUriPermission(tree, RIGHTS) } }
     fun name(tree: Uri) = runCatching { DocumentsContract.getTreeDocumentId(tree).substringAfter(':').ifEmpty { "All storage" } }.getOrDefault("?")
@@ -237,12 +240,12 @@ class Saves(context: Context) {
         val (s, how) = Syncthing.meet(key)
         val mine = watched(s)
         prefs.edit().putString("key", key).putString("base", how.first).putString("print", how.second).apply()
-        return if (folders.isEmpty()) "Connected. Now add your save folders." else if (mine.isEmpty()) "Connected, but Syncthing doesn't sync your save folders yet."
-            else "Connected. It syncs ${mine.joinToString { it.name }}."
+        return if (mine.isEmpty()) "Connected, but none of its folders looks like it holds saves."
+            else "Connected. Games wait for ${mine.joinToString { it.name }}."
     }
     fun unlink() = prefs.edit().remove("key").remove("base").remove("print").apply()
     /** The synced folders a game waits for and is sent from. */
-    private fun watched(s: Syncthing): List<Syncthing.Folder> { val p = paths(); return s.folders().filter { f -> p.any { SaveNames.touches(f.path, it) } || (SyncEngine.on(context) && SyncEngine.waits(context, f)) } }
+    private fun watched(s: Syncthing): List<Syncthing.Folder> { val p = paths(); return s.folders().filter { f -> p.any { SaveNames.touches(f.path, it) } || SyncEngine.waits(context, f) } }
     private fun syncthing(): Syncthing? = if (SyncEngine.on(context)) SyncEngine.ask(context)
         else prefs.getString("key", null)?.let { Syncthing(Syncthing.App(it, prefs.getString("base", "")!!, prefs.getString("print", null))) }
     fun paths() = folders.mapNotNull { t -> runCatching { Library.pathOf(t, DocumentsContract.getTreeDocumentId(t)) }.getOrNull() }
@@ -274,8 +277,7 @@ class Saves(context: Context) {
                 }
             }.onFailure { notes += it.message ?: "Syncthing can't be asked." }
         }
-        // Only synced folders, none that FITA copies from.
-        if (folders.isEmpty()) return Ready(emptyList(), notes.firstOrNull())
+        if (!active) return Ready(emptyList(), notes.firstOrNull())
         val found = runCatching { of(game).also { copy(game, it) } }.onFailure { notes += "Saves not copied: ${it.message}" }.getOrNull() ?: return Ready(emptyList(), notes.firstOrNull())
         val asks = clashes(game, found)
         // One question at a time: Syncthing's first, as it is about the save lying here.
