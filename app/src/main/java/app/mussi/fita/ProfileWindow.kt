@@ -271,8 +271,8 @@ class ProfileWindow(private val activity: Activity, private val library: List<Ga
     override fun pressed(e: KeyEvent, down: Boolean, first: Boolean): Boolean {
         fun turn(by: Int) { val t = Tab.entries.getOrNull(tab.ordinal + by); if (t == null) { Sounds.play(Sounds.Of.TICK); dismiss() } else to(t) }
         when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> if (down) light(lit - 1)
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) light(lit + 1)
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) light(Glass.step(lit, -1, rows.size, first))
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) light(Glass.step(lit, 1, rows.size, first))
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> if (first && tab == Tab.GAMES) { mark = Mark.entries[Math.floorMod(mark.ordinal + if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1, Mark.entries.size)]; lit = 0; page() }
             KeyEvent.KEYCODE_BUTTON_L1 -> if (first) turn(-1)
             KeyEvent.KEYCODE_BUTTON_R1 -> if (first) turn(1)

@@ -92,8 +92,8 @@ class SearchWindow(private val activity: Activity, private val library: List<Gam
     override fun pressed(e: KeyEvent, down: Boolean, first: Boolean): Boolean {
         val last = keys.size - 1
         when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> if (down) { if (row >= 0) row = maxOf(0, row - 1) else if (key >= WIDE) key -= WIDE }
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) { if (row >= 0) row = minOf(found.size - 1, row + 1) else key = minOf(last, key + WIDE) }
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) { if (row >= 0) row = Glass.step(row, -1, found.size, first) else if (key >= WIDE) key -= WIDE }
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) { if (row >= 0) row = Glass.step(row, 1, found.size, first) else key = minOf(last, key + WIDE) }
             // Off the letters' edge are the results, and back.
             KeyEvent.KEYCODE_DPAD_LEFT -> if (down) { if (row >= 0) row = -1 else if (key % WIDE > 0) key-- }
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (down && row < 0) { if (key % WIDE < WIDE - 1 && key < last) key++ else if (first && found.isNotEmpty()) row = 0 }

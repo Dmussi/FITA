@@ -129,8 +129,8 @@ class SetupWindow(private val activity: Activity, private val with: Host, from: 
 
     override fun pressed(e: KeyEvent, down: Boolean, first: Boolean): Boolean {
         when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> if (down && lit > 0) { lit--; light() }
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (down && lit < rows.size - 1) { lit++; light() }
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) { lit = Glass.step(lit, -1, rows.size, first); light() }
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) { lit = Glass.step(lit, 1, rows.size, first); light() }
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (!down) rows.getOrNull(lit)?.does?.invoke()
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_R1 -> if (first) next()
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BUTTON_L1 -> if (!down && step != Step.HELLO) to(Step.entries[step.ordinal - 1])

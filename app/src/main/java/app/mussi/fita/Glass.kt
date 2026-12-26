@@ -39,7 +39,7 @@ object Glass {
     }
 
     /** The row [by] from [at]. A press goes round from the end to the other; a held one stops there. */
-    fun step(at: Int, by: Int, rows: Int, round: Boolean) = if (round) Math.floorMod(at + by, rows) else (at + by).coerceIn(0, rows - 1)
+    fun step(at: Int, by: Int, rows: Int, round: Boolean) = if (rows < 1) 0 else if (round) Math.floorMod(at + by, rows) else (at + by).coerceIn(0, rows - 1)
 
     fun text(context: Context, size: Float, colour: Int = INK, bold: Boolean = false) = TextView(context).apply {
         textSize = size

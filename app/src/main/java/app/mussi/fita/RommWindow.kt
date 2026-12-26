@@ -233,10 +233,12 @@ class RommWindow(private val activity: Activity, private val romm: Romm, private
     }
 
     override fun pressed(e: KeyEvent, down: Boolean, first: Boolean): Boolean {
+        // Round the end only once the whole list is here: before that, its end isn't the end.
+        fun step(by: Int) { val t = tab ?: return; light(Glass.step(lit, by, t.roms.size, first && t.done)) }
         fun next(by: Int) { if (tabs.isNotEmpty()) turn(tabs[Math.floorMod(tabs.indexOf(tab) + by, tabs.size)]) }
         when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> if (down) light(lit - 1)
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) light(lit + 1)
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) step(-1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) step(1)
             KeyEvent.KEYCODE_BUTTON_L2 -> if (down) light(lit - 8)
             KeyEvent.KEYCODE_BUTTON_R2 -> if (down) light(lit + 8)
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_DPAD_LEFT -> if (first) next(-1)

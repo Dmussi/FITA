@@ -229,8 +229,8 @@ class QuickPanel(private val activity: Activity, private val second: SecondScree
     override fun pressed(e: KeyEvent, down: Boolean, first: Boolean): Boolean {
         fun side(by: Int) { if (row == 0) tile = (tile + by).coerceIn(tiles.indices) else bars.getOrNull(row - 1)?.nudge(by) }
         when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> if (down) row = maxOf(0, row - 1)
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) row = minOf(bars.size + cards.size, row + 1)
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) row = Glass.step(row, -1, bars.size + cards.size + 1, first)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) row = Glass.step(row, 1, bars.size + cards.size + 1, first)
             KeyEvent.KEYCODE_DPAD_LEFT -> if (down) side(-1)
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (down) side(1)
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (first) {

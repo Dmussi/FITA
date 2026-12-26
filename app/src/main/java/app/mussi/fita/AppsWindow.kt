@@ -191,8 +191,8 @@ class AppsWindow(private val activity: Activity, private val at: String = ALL, p
     override fun pressed(e: KeyEvent, down: Boolean, first: Boolean): Boolean {
         fun next(by: Int) = turn(tabs[Math.floorMod(tabs.indexOf(tab) + by, tabs.size)])
         when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> if (down) light(lit - 1)
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) light(lit + 1)
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) light(Glass.step(lit, -1, shown.size, first))
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) light(Glass.step(lit, 1, shown.size, first))
             KeyEvent.KEYCODE_BUTTON_L2 -> if (down) light(lit - 8)
             KeyEvent.KEYCODE_BUTTON_R2 -> if (down) light(lit + 8)
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_DPAD_LEFT -> if (first) next(-1)
