@@ -171,11 +171,11 @@ All of it stays on your device.
 
 ## RetroAchievements
 
-**Settings > Accounts and Saves > RetroAchievements.** Type your username and the Web API Key from [your settings there](https://retroachievements.org/settings). FITA shows each game's achievements and which ones you have. You earn them in the emulator, so sign in there too.
+**Settings > Accounts > RetroAchievements.** Type your username and the Web API Key from [your settings there](https://retroachievements.org/settings). FITA shows each game's achievements and which ones you have. You earn them in the emulator, so sign in there too.
 
 ## Your saves
 
-**Settings > Accounts and Saves > Saves.** To carry saves between devices, use **one** of these:
+**Menu > Sync Saves.** To carry saves between devices, use **one** of these:
 
 - **Google Drive**, the simplest: sign in once on each device. They needn't be on together.
 - **Device to Device**, with no account and no cloud: your devices send each other the files over your Wi-Fi. They have to be on together.
@@ -184,7 +184,7 @@ All of it stays on your device.
 
 ### Google Drive
 
-**Saves > Google Drive.** FITA shows an address and a short code. Open the address on your phone or computer, type the code and sign in. If Google shows a box for Drive, tick it. Do the same on your other devices, with the same Google account.
+**Sync Saves > Google Drive.** FITA shows an address and a short code. Open the address on your phone or computer, type the code and sign in. If Google shows a box for Drive, tick it. Do the same on your other devices, with the same Google account.
 
 Then choose your folders, as in Syncthing:
 
@@ -205,7 +205,7 @@ From then on they are the same on every device: new, changed and deleted files g
 
 ### Device to Device
 
-**Saves > Device to Device > Turn It On**, on both devices, on the same Wi-Fi. Allow FITA to reach your files.
+**Sync Saves > Device to Device > Turn It On**, on both devices, on the same Wi-Fi. Allow FITA to reach your files.
 
 1. **Pair a Device** on both. Each shows a code, the same on both screens. Choose it on both.
 2. **Add Folder** on one of them. The other asks where it belongs there. That can be a folder you already use.
@@ -222,7 +222,7 @@ From then on the folders are the same on both, whenever both are on with FITA op
 
 ### Syncthing
 
-It's the real [Syncthing](https://syncthing.net), so it works with the one on a computer or phone. FITA adds nothing by itself: you choose the folders and the devices. **Saves > Syncthing > Turn It On**, and allow FITA to reach your files.
+It's the real [Syncthing](https://syncthing.net), so it works with the one on a computer or phone. FITA adds nothing by itself: you choose the folders and the devices. **Sync Saves > Syncthing > Turn It On**, and allow FITA to reach your files.
 
 - **Add Device** lists the devices on the same Wi-Fi that have Syncthing on, by the start of their ID. Or type the ID. Then say yes on the other device. **Show This Device's ID** has a picture a phone can read.
 - **Add Folder**: choose any folder, its name, ID, type (send and receive, send only, receive only), what happens to old versions, and who it's shared with. The other device is asked to add it, and chooses where it goes there.
@@ -237,7 +237,7 @@ If two devices changed the same save, the newer one is used and the other stays 
 
 ## RomM
 
-[RomM](https://romm.app) keeps your games on your own server. **Settings > Accounts and Saves > RomM.**
+[RomM](https://romm.app) keeps your games on your own server. **Settings > Accounts > RomM.**
 
 1. Type your server's address, like `192.168.1.20:8080` or `romm.example.com`.
 2. FITA shows a QR code and a short code. Scan the QR code with a phone that's signed in to RomM, or open the link under it on a computer. Check that RomM shows the same code and approve it. You never type your password in FITA.

@@ -4,7 +4,7 @@ import android.app.Activity
 import app.mussi.fita.core.OwnSync
 import app.mussi.fita.core.Twin
 
-/** Settings > Accounts and Saves > Saves > Google Drive, once signed in: which folders are the same on every device. */
+/** Menu > Sync Saves > Google Drive, once signed in: which folders are the same on every device. */
 class DriveRoom(private val activity: Activity, private val host: SyncRoom.Host) {
     private fun <T> work(what: String?, job: () -> T, then: (Result<T>) -> Unit) {
         if (what != null) host.busy(what)

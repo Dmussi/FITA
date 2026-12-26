@@ -5,7 +5,7 @@ import app.mussi.fita.core.OwnSync
 import java.util.concurrent.Executors
 
 /**
- * Settings > Accounts and Saves > Saves > Device to Device: folders that go
+ * Menu > Sync Saves > Device to Device: folders that go
  * straight from one of the player's devices to another, with no account. It
  * is FITA's own Syncthing (SyncEngine), with only what is needed on the page;
  * SyncRoom has the rest, for the same folders and devices.

@@ -8,7 +8,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import java.util.concurrent.Executors
 
-/** Settings > Accounts and Saves > Saves > Syncthing: FITA's own, from turning it on to who gets which folder. */
+/** Menu > Sync Saves > Syncthing: FITA's own, from turning it on to who gets which folder. */
 class SyncRoom(private val activity: Activity, private val saves: Saves, private val host: Host) {
     interface Host {
         /** Shows that something takes a moment; null: it is done. */

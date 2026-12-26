@@ -229,7 +229,7 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        SyncEngine.asked = { s -> if (!isDestroyed) toast("$s. Look in Settings > Accounts and Saves > Saves > ${if (SyncEngine.simple(this)) "Device to Device" else "Syncthing"}.") }
+        SyncEngine.asked = { s -> if (!isDestroyed) toast("$s. Look in Menu > Sync Saves > ${if (SyncEngine.simple(this)) "Device to Device" else "Syncthing"}.") }
         SyncEngine.wake(this)
         val news = android.content.IntentFilter().apply {
             for (a in listOf(Intent.ACTION_MEDIA_MOUNTED, Intent.ACTION_MEDIA_UNMOUNTED, Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_REMOVED, Intent.ACTION_MEDIA_BAD_REMOVAL)) addAction(a)
@@ -527,7 +527,7 @@ class MainActivity : Activity() {
             if (Trophies.player(this) == null) account() else if (!second.on || second.other() == null || !SecondView.trophies()) TrophyWindow(this, game).show()
         }
         // Copies from when FITA made them for everyone can still be put back.
-        if (game != null && (saves.active || saves.copies(game).isNotEmpty())) menu.row("Saves") { copies(game) }
+        if (game != null && (saves.active || saves.copies(game).isNotEmpty())) menu.row("Older Saves") { copies(game) }
         if (game != null && Scraper.ready(this) && Scraper.player(this) != null) menu.row("Get Artwork") { artwork(game) }
         if (game != null && manualHere(game)) menu.row("Manual", if (game.art["manuals"] != null) "Kept" else null) { manual(game) }
         if (game != null) menu.row("Status", marks.of(game)?.label ?: "None") { ProfileWindow.pick(this, marks, game) { toast("${game.title}: ${marks.of(game)?.label ?: "No status"}") } }.row("Collections") { collections() }
@@ -539,6 +539,7 @@ class MainActivity : Activity() {
         menu.row("Quick Settings", "L3") { QuickPanel(this, second).show() }
         if (at != null) menu.row("Emulator for ${at.name}", Emulators.chosen(this, at.id)?.name ?: "None") { emulator(at) }
         if (game == null && collections.names.isNotEmpty()) menu.row("Collections") { collections() }
+        menu.row("Sync Saves", saved()) { saveSettings() }
         menu.row("Settings") { settings() }
         menu.open()
     }
@@ -546,7 +547,7 @@ class MainActivity : Activity() {
     private fun settings() {
         val menu = GlassMenu(this, "Settings")
         menu.row("Games and Artwork") { files() }
-        menu.row("Accounts and Saves") { accounts() }
+        menu.row("Accounts") { accounts() }
         menu.row("Look and Sound", Look.room(this).name) { looks() }
         menu.row("Guide Button in Games", if (!GuideButton.wanted(this)) "Off" else if (GuideButton.allowed(this)) "On" else "Not Allowed Yet") { if (GuideButton.wanted(this) && GuideButton.allowed(this)) { GuideButton.want(this, false); settings() } else guideButton() }
         if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings() }
@@ -608,10 +609,9 @@ class MainActivity : Activity() {
 
     private fun saved() = listOfNotNull(if (DriveSync.on(this)) "Google Drive" else null, if (SyncEngine.on(this) && SyncEngine.simple(this)) "Device to Device" else if (saves.linked) "Syncthing" else null, if (RommHome.savesOn(this)) "RomM" else null).joinToString(", ").ifEmpty { "Off" }
     private fun accounts() {
-        GlassMenu(this, "Accounts and Saves")
+        GlassMenu(this, "Accounts")
             .row("RetroAchievements", Trophies.player(this) ?: "Sign In") { account() }
             .row("RomM", if (RommHome.on(this)) RommHome.host(this) else "Sign In") { romm() }
-            .row("Saves", saved()) { saveSettings() }
             .row("Back") { settings() }.open()
     }
 
@@ -737,7 +737,7 @@ class MainActivity : Activity() {
     // ---- Saves ----------------------------------------------------------
 
     private fun saveSettings() {
-        val menu = GlassMenu(this, "Saves", "Keep your saves the same on all your devices. One of these is enough.")
+        val menu = GlassMenu(this, "Sync Saves", "Keep your saves the same on all your devices. One of these is enough.")
         if (DriveSync.ready(this)) menu.row("Google Drive", if (!DriveSync.signed(this)) "Sign In" else DriveSync.folders(this).size.let { if (it == 0) "Add a Folder" else if (it == 1) "1 Folder" else "$it Folders" }) { drive() }
         if (SyncEngine.can(this)) menu.row("Device to Device", if (SyncEngine.on(this)) "On" else "No Account") { pairRoom.open() }
         menu.row("Syncthing", if (SyncEngine.on(this)) "On" else if (saves.app) "Connected" else "Off") { syncRoom.open() }
@@ -750,7 +750,7 @@ class MainActivity : Activity() {
     private fun rommSaves() {
         val on = RommHome.savesOn(this)
         val menu = GlassMenu(this, "Saves in RomM", if (!on) "FITA gets a game's newest save from your RomM server before you play it, and sends yours there after." else if (saves.folders.isEmpty()) "Now add the folders where your emulators keep their saves, like RetroArch's saves."
-            else "FITA looks for each game's save in these folders. Before RomM's replaces one, it's copied: that copy is under Saves in the game's menu.")
+            else "FITA looks for each game's save in these folders. Before RomM's replaces one, it's copied: that copy is under Older Saves in the game's menu.")
         if (on) {
             for (t in saves.folders) menu.row(saves.name(t), "Remove") {
                 GlassMenu(this, "Stop looking in it?", "${saves.name(t)} stays as it is, and so do the saves in RomM.", R.drawable.capy_thinking).row("Keep It") { rommSaves() }.row("Stop") { saves.drop(t); rommSaves() }.open()
