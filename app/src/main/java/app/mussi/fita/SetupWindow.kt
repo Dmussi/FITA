@@ -97,7 +97,7 @@ class SetupWindow(private val activity: Activity, private val with: Host, from: 
                 val ready = all.count { Emulators.chosen(activity, it.id) != null }; says = "$ready of ${all.size} systems are ready"
                 rows = listOf(on()) + all.map { s -> val e = Emulators.chosen(activity, s.id); Row(s.name, e?.name ?: "Get One", e == null) { with.emulator(s) } } }
             Step.MORE -> { title.text = "A little more, if you like"; words.text = "None of this is needed. You'll find it later in Settings too."
-                rows = listOf(on(), Row("RetroAchievements", Trophies.player(activity) ?: "Sign In") { with.trophies() }, Row("RomM Server", if (RommHome.on(activity)) RommHome.host(activity) else "Sign In") { with.romm() }, Row("Look After My Saves", with.savesSay()) { with.saves() }) }
+                rows = listOf(on(), Row("RetroAchievements", Trophies.player(activity) ?: "Sign In") { with.trophies() }, Row("RomM Server", if (RommHome.on(activity)) RommHome.host(activity) else "Sign In") { with.romm() }, Row("Sync My Saves", with.savesSay()) { with.saves() }) }
             Step.LOOK -> { title.text = "Make it yours"; words.text = "Press A to change one."
                 fun turn(does: () -> Unit): () -> Unit = { does(); Sounds.play(Sounds.Of.TICK); look(); with.looked(); fill() }
                 val rooms = Looks.rooms.filter { it.id != "own" || Look.hasOwn(activity) }
