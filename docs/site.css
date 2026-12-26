@@ -1,0 +1,43 @@
+@font-face{font-family:Lilita;src:url(fonts/lilita-one-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Atkinson;src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Atkinson;font-weight:700;src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2");font-display:swap}
+:root{--wall:#1b5a5e;--deep:#123f45;--wood:#8a4527;--card:#dfbd8c;--ink:#2a1a3e;--lamp:#ffbf3f;--grape:#54258f}
+*{box-sizing:border-box}
+html{color-scheme:light;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--wall);color:#f2faf6;font:1.125rem/1.6 Atkinson,system-ui,sans-serif}
+img{display:block;max-width:100%;height:auto}
+h1,h2{font-family:Lilita,Atkinson,sans-serif;font-weight:400;line-height:1.08;margin:0;text-wrap:balance}
+a{color:var(--lamp);text-underline-offset:.18em}
+a:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:4px}
+.wide{width:min(70rem,100% - 2.5rem);margin-inline:auto}
+/* The box stands on the shelf. */
+.stand{padding-top:clamp(1.25rem,4vw,3.5rem)}
+.stand img{border-radius:6px 6px 0 0;box-shadow:0 -1px 0 #ffffff40}
+.shelf{height:clamp(1.5rem,3vw,2.5rem);background:linear-gradient(#c0714380,#0000 18%),repeating-linear-gradient(91deg,#0000 0 3.1rem,#00000018 3.2rem 3.4rem),var(--wood);box-shadow:0 1.1rem 1.4rem -.6rem #0008}
+.tell{display:grid;gap:1.5rem 4rem;padding-block:clamp(2.5rem,6vw,5rem)}
+.tell h1{font-size:clamp(2.3rem,6vw,4rem)}
+.tell p{margin:0 0 1.4rem;max-width:36rem}
+.get{display:inline-block;background:var(--lamp);color:var(--ink);font:400 1.4rem/1 Lilita,sans-serif;padding:1rem 1.6rem;border-radius:.5rem;text-decoration:none;box-shadow:0 .3rem 0 #b06f0a}
+.get:active{transform:translateY(.2rem);box-shadow:0 .1rem 0 #b06f0a}
+.more{display:block;margin-top:1.1rem;font-size:1rem}
+@media(min-width:52rem){.tell{grid-template-columns:1.1fr 1fr;align-items:center}}
+/* The back of the box. */
+.back{background:var(--card);color:var(--ink);border-radius:4px;padding:clamp(1.4rem,4vw,3.2rem);border-left:clamp(.6rem,1.6vw,1.2rem) solid var(--grape)}
+.back a{color:var(--grape)}
+.back h2{font-size:clamp(1.8rem,4vw,2.7rem)}
+.shots{display:grid;gap:1.8rem 1.6rem;margin:1.8rem 0 0;padding:0;list-style:none}
+.shots img{width:100%;aspect-ratio:16/9;object-fit:cover;border:3px solid var(--ink)}
+.shots p{margin:.6rem 0 0;line-height:1.45}
+@media(min-width:46rem){.shots{grid-template-columns:repeat(6,1fr)}.shots li{grid-column:span 2}.shots li:nth-child(-n+2){grid-column:span 3}}
+.saves{padding-block:clamp(3rem,7vw,5.5rem)}
+.saves h2{font-size:clamp(1.8rem,4vw,2.7rem);margin-bottom:1rem}
+.saves p{max-width:42rem;margin:0 0 1rem}
+footer{background:var(--deep);padding-block:1.6rem;font-size:1rem}
+footer .wide{display:flex;flex-wrap:wrap;gap:.6rem 1.8rem}
+footer span{margin-right:auto}
+/* The privacy page: words, and nothing in their way. */
+.paper{width:min(46rem,100% - 2.5rem);margin:clamp(1.5rem,5vw,4rem) auto;background:var(--card);color:var(--ink);padding:clamp(1.4rem,5vw,3.5rem);border-radius:4px;border-left:clamp(.6rem,1.6vw,1.2rem) solid var(--grape)}
+.paper a{color:var(--grape)}
+.paper h1{font-size:clamp(2.1rem,6vw,3.2rem);margin:.6rem 0 .4rem}
+.paper h2{font-size:1.5rem;margin:2.2rem 0 .5rem}
+.paper p{margin:0 0 1rem}.paper ul{margin:0 0 1rem;padding-left:1.2rem}.paper li{margin-bottom:.5rem}
