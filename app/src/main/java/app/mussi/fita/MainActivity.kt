@@ -357,6 +357,8 @@ class MainActivity : Activity() {
         if (problem == null) {
             playing = true; played = game
             if (both) second.close()
+            // Without a second screen the guide goes over the game.
+            if (both || !second.on || second.other() == null) GuideButton.show(this, game)
         } else {
             plays.forget(); second.alone(); second.start(); shelf.returned()
             if (Emulators.choices(this, game.system.id).isEmpty()) missing(game.system.name) else toast(problem)
@@ -366,6 +368,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         shelf.onResume()
+        GuideButton.hide()
         if (playing) { playing = false; shelf.returned() }
         if (plays.finish()) label()
         settle()
@@ -474,7 +477,7 @@ class MainActivity : Activity() {
         val game = games.getOrNull(index); val at = system()
         val menu = GlassMenu(this, "FITA")
         if (game != null) menu.row("Guide", if (GuideShelf(this, game).any()) "Kept" else "Find One") {
-            if (!second.on || second.other() == null || !SecondView.guide()) GuideDialog(this, game).show()
+            if (!second.on || second.other() == null || !SecondView.guide()) GuideDialog(this, game) { offer() }.show()
         }
         if (game != null && Trophies.has(game)) menu.row("Achievements", if (Trophies.player(this) == null) "Sign In" else null) {
             if (Trophies.player(this) == null) account() else if (!second.on || second.other() == null || !SecondView.trophies()) TrophyWindow(this, game).show()
@@ -500,6 +503,7 @@ class MainActivity : Activity() {
         menu.row("Games and Artwork") { files() }
         menu.row("Accounts and Saves") { accounts() }
         menu.row("Look and Sound", Look.room(this).name) { looks() }
+        menu.row("Guide Button in Games", if (!GuideButton.wanted(this)) "Off" else if (GuideButton.allowed(this)) "On" else "Not Allowed Yet") { if (GuideButton.wanted(this) && GuideButton.allowed(this)) { GuideButton.want(this, false); settings() } else guideButton() }
         if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings() }
         if (second.other() != null && second.on) menu.row("Cappy While You Play", if (second.cappy) "On" else "Off") { second.cappy = !second.cappy; settings() }
         menu.row("Check for a New FITA", packageManager.getPackageInfo(packageName, 0).versionName?.substringAfter("-")) {
@@ -1002,6 +1006,22 @@ class MainActivity : Activity() {
     private fun cappy() {
         if (busy.visibility == View.VISIBLE || waiting != null || playing) return
         PetWindow(this, plays.total()).show()
+    }
+
+    /** Once, after the first guide that was read here. */
+    private fun offer() {
+        val g = games.getOrNull(index)
+        if (GuideButton.wanted(this) || prefs.getBoolean("guide offered", false) || g == null || !GuideShelf(this, g).any() || isFinishing) return
+        prefs.edit().putBoolean("guide offered", true).apply(); guideButton()
+    }
+    private fun guideButton() {
+        GlassMenu(this, "Read it while you play?", "A small Cappy waits at the edge of your game. Tap her for the guide, and close it to play on. Android asks you to let FITA show over other apps. You can change this in Settings.", R.drawable.capy_thinking)
+            .row("Turn It On") {
+                GuideButton.want(this, true)
+                if (GuideButton.allowed(this)) toast("She'll be there in your next game.")
+                else runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
+                    .onFailure { toast("Allow it in Android's settings: Apps > FITA > Display over other apps.") }
+            }.row("Not Now") {}.open()
     }
 
     private fun search() {

@@ -7,6 +7,8 @@
     <!-- Quick Settings: quiet, and the brightness everywhere. Both only once the player allows it. -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions"/>
+    <!-- The guide over a game, on a handheld with one screen. Only once the player allows it. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
     <!-- The emulators FITA can start (Emulators.kt). -->

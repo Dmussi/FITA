@@ -451,8 +451,8 @@ private class Keys(context: Context) : LinearLayout(context) {
 }
 
 /** The guide over the shelf, on a handheld with one screen. */
-class GuideDialog(activity: Activity, game: Game) : GlassDialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen) {
+class GuideDialog(activity: Activity, game: Game, then: () -> Unit = {}) : GlassDialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen) {
     private val view = GuideView(activity, game) { dismiss() }
-    init { setContentView(view, ViewGroup.LayoutParams(-1, -1)); setOnDismissListener { view.end() } }
+    init { setContentView(view, ViewGroup.LayoutParams(-1, -1)); setOnDismissListener { view.end(); then() } }
     override fun pressed(e: KeyEvent, down: Boolean, first: Boolean) = view.button(e)
 }

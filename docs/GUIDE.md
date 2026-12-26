@@ -146,6 +146,8 @@ Turn it off or on in **Settings > Second Screen**.
 
 Stuck? Choose **Guide** in the menu, or the Guide page on the second screen. Find a walkthrough on the web, open it, and keep it. FITA saves a copy for reading without internet, in a clean page with your text size, and remembers where you left off.
 
+**With one screen** you can read it during a game too. Turn on **Settings > Guide Button in Games** and let FITA show over other apps when Android asks. A small Cappy then waits at the edge of every game you start from FITA. Tap her for the guide, and press **B** or close it to play on. Drag her where she's not in the way, or onto the ✕ to put her away until the next game. Some emulators keep running while the guide is open, so pause first if you're in danger.
+
 ## Favorites, collections and play time
 
 - **X** makes a game a favorite. Cappy approves.
