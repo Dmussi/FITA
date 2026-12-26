@@ -184,19 +184,17 @@ To carry saves between devices, use **one** of these:
 - **Syncthing**, inside FITA, with no server, no account and no other app. FITA waits for your newest save before a game starts and sends the new one after.
 - **RomM**, if you have a server.
 
-### Connecting two devices
+### Syncthing
 
-1. On both: **Saves > Syncthing > Turn It On**, and allow FITA to reach your files. Your save folders are added by themselves.
-2. On one: **Connect a Device**. On the same Wi-Fi the other one shows up by the first seven letters of its code. Choose it. Anywhere else, use **Type the Other One's Code**.
-3. On the other one, say yes.
+It's the real [Syncthing](https://syncthing.net), so it works with the one on a computer or phone. FITA adds nothing by itself: you choose the folders and the devices. **Saves > Syncthing > Turn It On**, and allow FITA to reach your files.
 
-If both have the same folder, like `RetroArch/saves`, that's all. If not, the page offers the other device's folder, and you choose where it goes here.
-
-- A computer or phone with [Syncthing](https://syncthing.net) works too: **Show This Device's Code** has a picture a phone can read.
-- **Sync Another Folder** is for anything else, like a folder of ROMs.
-- It runs while FITA or a game is open, and for ten minutes after. **When It Syncs** makes it run always.
-- Saves that were replaced or deleted are kept for two weeks in a folder called `.stversions`.
-- You have the Syncthing app already? Keep it with **Use the Syncthing App Instead**, or take your save folders out of it before you turn on FITA's own.
+- **Add Device** lists the devices on the same Wi-Fi that have Syncthing on, by the start of their ID. Or type the ID. Then say yes on the other device. **Show This Device's ID** has a picture a phone can read.
+- **Add Folder**: choose any folder, its name, ID, type (send and receive, send only, receive only), what happens to old versions, and who it's shared with. The other device is asked to add it, and chooses where it goes there.
+- Choose a folder or a device to share, pause, rename or remove it.
+- **Open Syncthing's Own Page** has everything else, as on a computer: ignore patterns, addresses, limits. Touch works best there. **L1** and **R1** scroll, **B** closes it.
+- **Games Wait for It**, on a folder's page: before a game, FITA waits a moment for the newest files, and sends yours after. It's on by itself only for folders that look like saves.
+- It runs while FITA or a game is open, and for ten minutes after. **When It Runs** makes it run always.
+- Don't sync the same folder with FITA and a Syncthing app on one device. To stay with the app, choose **Use the Syncthing App Instead**.
 - It needs a 64-bit device. Android keeps `Android/data` closed, so an emulator has to save somewhere else.
 
 If two devices changed the same save, FITA asks which one to keep, and stores a copy of the other. It never chooses for you.

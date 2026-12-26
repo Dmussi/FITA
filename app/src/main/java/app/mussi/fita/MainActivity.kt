@@ -726,7 +726,7 @@ class MainActivity : Activity() {
         val menu = GlassMenu(this, "Saves", if (saves.folders.isEmpty()) "Choose where your emulators keep their saves, like RetroArch's saves and states folders. FITA copies a game's saves before and after you play it."
             else "FITA copies a game's saves before and after you play it, and keeps the last ones.")
         for (t in saves.folders) menu.row(saves.name(t), "Remove") {
-            GlassMenu(this, "Stop looking after it?", "${saves.name(t)} stays as it is, and so do the copies FITA has.", R.drawable.capy_thinking).row("Keep It") { saveSettings() }.row("Stop") { unsync(t); saves.drop(t); saveSettings() }.open()
+            GlassMenu(this, "Stop looking after it?", "${saves.name(t)} stays as it is, and so do the copies FITA has.", R.drawable.capy_thinking).row("Keep It") { saveSettings() }.row("Stop") { saves.drop(t); saveSettings() }.open()
         }
         menu.row("Add a Save Folder") { pick(SAVES) }
         if (RommHome.may(this)) menu.row("Keep Saves in RomM", if (RommHome.savesOn(this)) "On" else "Off") {
@@ -824,17 +824,14 @@ class MainActivity : Activity() {
     }
 
     private var folderFor: ((String) -> Unit)? = null
+    private var folderNone: (() -> Unit)? = null
     private val syncRoom by lazy { SyncRoom(this, saves, object : SyncRoom.Host {
         override fun busy(what: String?) { if (what != null) { busyTitle.text = what; busyLine.text = "" }; busy.visibility = if (what != null) View.VISIBLE else View.GONE }
         override fun toast(what: String) = this@MainActivity.toast(what)
-        override fun folder(then: (String) -> Unit) { folderFor = then; pick(SYNC) }
+        override fun folder(none: () -> Unit, then: (String) -> Unit) { folderFor = then; folderNone = none; pick(SYNC) }
         override fun app() = syncthing()
         override fun back() = saveSettings()
     }) }
-    /** A folder FITA no longer looks after isn't synced either. */
-    private fun unsync(t: Uri) { if (SyncEngine.on(this)) { val path = Library.pathOf(t, DocumentsContract.getTreeDocumentId(t)) ?: return
-        keeper.execute { runCatching { SyncEngine.ask(this).folders().firstOrNull { it.path.trimEnd('/') == path.trimEnd('/') }?.let { SyncEngine.ask(this).drop(it) } } } } }
-
     /** The Syncthing app on this device, for those who have it. */
     private fun syncthing() {
         if (saves.app) {
@@ -1155,6 +1152,13 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(what: Int, result: Int, data: Intent?) {
         val tree = data?.data
+        if (what == SYNC) {
+            val then = folderFor; val none = folderNone; folderFor = null; folderNone = null
+            if (result != RESULT_OK || tree == null) { none?.invoke(); return }
+            val path = runCatching { Library.pathOf(tree, DocumentsContract.getTreeDocumentId(tree)) }.getOrNull()
+            if (path == null) { toast("FITA can't reach that folder. Choose one on the device or its card."); none?.invoke() } else then?.invoke(path)
+            return
+        }
         if (result != RESULT_OK || tree == null) return
         if (what == PICTURE) {
             worker.execute {
@@ -1168,13 +1172,8 @@ class MainActivity : Activity() {
             worker.execute { val why = bars.choose(tree); runOnUiThread { if (!isDestroyed) { if (why != null) { toast(why); bars() } else fill(true) } } }
             return
         }
-        if (what == SYNC) {
-            val path = runCatching { Library.pathOf(tree, DocumentsContract.getTreeDocumentId(tree)) }.getOrNull()
-            folderFor?.let { f -> folderFor = null; if (path == null) toast("FITA can't reach that folder. Choose one on the device or its card.") else f(path) }
-            return
-        }
         if (what == SAVES) {
-            runCatching { contentResolver.takePersistableUriPermission(tree, Saves.RIGHTS) }.onSuccess { saves.add(tree); if (SyncEngine.on(this)) keeper.execute { runCatching { SyncEngine.mind(this, saves.paths()) } } }.onFailure { toast("Android didn't let FITA have that folder.") }
+            runCatching { contentResolver.takePersistableUriPermission(tree, Saves.RIGHTS) }.onSuccess { saves.add(tree) }.onFailure { toast("Android didn't let FITA have that folder.") }
             saveSettings(); return
         }
         // Writing is only for games the player downloads. A folder that can't be written still plays.

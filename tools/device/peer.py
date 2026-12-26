@@ -15,6 +15,6 @@ try:
     ask('config/options', 'PATCH', {'listenAddresses': ['tcp://:22099'], 'urAccepted': -1, 'globalAnnounceEnabled': False, 'relaysEnabled': False})
     ask(f'config/devices/{me}', 'PATCH', {'name': 'My PC'})
     ask('config/devices', 'POST', {'deviceID': sys.argv[1], 'name': 'FITA', 'addresses': ['tcp://127.0.0.1:22070']})
-    ask('config/folders', 'POST', {'id': 'retroarch-saves', 'label': 'RetroArch/saves', 'path': R + '/saves', 'fsWatcherDelayS': 1, 'devices': [{'deviceID': sys.argv[1]}]})
+    ask('config/folders', 'POST', {'id': 'abcde-12345', 'label': 'My saves', 'path': R + '/saves', 'fsWatcherDelayS': 1, 'devices': [{'deviceID': sys.argv[1]}]})
     p.wait()
 finally: p.terminate()

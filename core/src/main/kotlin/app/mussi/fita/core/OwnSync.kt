@@ -8,11 +8,8 @@ object OwnSync {
     /** "RetroArch/saves": enough to know it by. */
     fun label(path: String): String = inside(path).split('/').takeLast(2).joinToString("/")
 
-    /** The number devices share a folder by. The same folder gets the same one everywhere, so two FITAs agree without being told. */
-    fun id(path: String, taken: Set<String> = emptySet()): String {
-        val own = Titles.fold(label(path)).replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "folder" }
-        return if (own !in taken) own else generateSequence(2) { it + 1 }.map { "$own-$it" }.first { it !in taken }
-    }
+    /** True for a folder that by its name holds saves. */
+    fun saves(path: String): Boolean = Regex("save|state|memcard|memory ?card|sram|battery", RegexOption.IGNORE_CASE).containsMatchIn(inside(path))
 
     /** Why a folder can't be synced, or null. */
     fun refused(path: String): String? = when {
