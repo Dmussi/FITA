@@ -590,6 +590,7 @@ class MainActivity : Activity() {
             menu.row("Reflection", bars.light.label) { bars.light = next(app.mussi.fita.core.Mirror.Light.entries, bars.light); fill(true, 1) }
             menu.row("Dark Line", bars.line.label) { bars.line = next(app.mussi.fita.core.Mirror.Line.entries, bars.line); fill(true, 2) }
             menu.row("Game Position", bars.place.label) { bars.place = next(app.mussi.fita.core.Mirror.Place.entries, bars.place); fill(true, 3) }
+            menu.row("Integer Scale", if (bars.whole) "On" else "Off") { bars.whole = !bars.whole; fill(true, 4) }
             menu.row("Screen Looks", "Dots, LCD, CRT") { screens() }
         }
         menu.row("Back") { menu() }
@@ -610,7 +611,7 @@ class MainActivity : Activity() {
         for (s in small + tv) line(s.name, listOf(s.id))
         val last = n
         menu.row("Strength", bars.strength.label) { val all = app.mussi.fita.core.Mirror.Strength.entries; bars.strength = all[(bars.strength.ordinal + 1) % all.size]; fill(true) { screens(last) } }
-        menu.row("Back") { bars(4) }
+        menu.row("Back") { bars(5) }
         menu.open(at)
     }
     private fun look(name: String, ids: List<String>, at: Int) {

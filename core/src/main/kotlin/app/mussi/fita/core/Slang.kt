@@ -86,8 +86,9 @@ object Slang {
         return null
     }
 
-    /** How large FITA's shader draws a game of this [shape] on a screen of [wide] by [tall]. The same sum as in the shader. */
-    fun size(wide: Int, tall: Int, shape: Float): Pair<Int, Int> { val h = min(tall.toFloat(), wide / shape); return floor(h * shape + .5f).toInt() to floor(h + .5f).toInt() }
+    /** How large FITA's shader draws a game of this [shape] on a screen of [wide] by [tall]. The same sum as in the shader.
+     *  With [lines], only whole times that many. */
+    fun size(wide: Int, tall: Int, shape: Float, lines: Int = 0): Pair<Int, Int> { var h = min(tall.toFloat(), wide / shape); if (lines > 0) h = maxOf(1f, floor(h / lines + .001f)) * lines; return floor(h * shape + .5f).toInt() to floor(h + .5f).toInt() }
 
     /** One of the chosen shaders: its preset (flat), and the folder its files are in. */
     class Part(val path: String, val flat: Map<String, String>, val home: String)

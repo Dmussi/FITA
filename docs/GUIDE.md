@@ -226,7 +226,7 @@ A Game Boy Advance game doesn't fill a wide screen. FITA can fill the rest with 
 2. Choose RetroArch's folder. It's called **RetroArch**, in the device's own storage.
 3. Start a game.
 
-**Reflection** and **Dark Line** change how it looks, from the next game you start. **Game Position** moves the game to the top or the bottom of the screen, with the whole reflection on the other side. It matters on squarer screens, where the bars are above and below.
+**Reflection** and **Dark Line** change how it looks, from the next game you start. **Game Position** moves the game to the top or the bottom of the screen, with the whole reflection on the other side. It matters on squarer screens, where the bars are above and below. **Integer Scale** draws every pixel of the game equally large. The game gets a little smaller, and the reflection fills the rest.
 
 **Screen Looks** makes games look like the screen they were made for. Choose one for all handhelds, one for all TV consoles, or one for each system:
 

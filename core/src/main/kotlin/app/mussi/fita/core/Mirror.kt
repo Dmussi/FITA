@@ -34,6 +34,8 @@ object Mirror {
     val handhelds = setOf("gb", "gbc", "gba", "gamegear", "lynx", "ngp", "wonderswan")
     /** Width by height of what a system's games are drawn as, in the end. */
     fun shape(system: String): Float = when (system) { "gba" -> 1.5f; "gb", "gbc", "gamegear" -> 160f / 144; "lynx" -> 160f / 102; "ngp" -> 160f / 152; "wonderswan" -> 224f / 144; else -> 4f / 3 }
+    /** How many lines its games usually have. */
+    fun lines(system: String): Int = when (system) { "gba" -> 160; "gb", "gbc", "gamegear", "wonderswan" -> 144; "lynx" -> 102; "ngp" -> 152; "mastersystem" -> 192; "psx" -> 240; "atari2600" -> 210; else -> 224 }
     /** RetroArch's cores, from the names of their files to those of their folders. */
     private val folders = mapOf(
         "mgba" to "mGBA", "gpsp" to "gpSP", "vbam" to "VBA-M", "gambatte" to "Gambatte", "sameboy" to "SameBoy", "fceumm" to "FCEUmm", "nestopia" to "Nestopia", "mesen" to "Mesen",
@@ -48,16 +50,16 @@ object Mirror {
     /** Whose look a core has until a game of another system starts: the one it is the usual core of. */
     fun mainOf(folder: String): GameSystem = systems.firstOrNull { foldersOf(it).first() == folder } ?: systems.first { folder in foldersOf(it) }
 
-    fun preset(core: String, kind: String, light: Light, line: Line, place: Place, look: Look, strength: Strength) =
-        "#reference \"../$HOME/fita-mirror.$kind\"\n" + settings(core, light, line, place, look, strength).joinToString("\n", postfix = "\n")
-    private fun settings(core: String, light: Light, line: Line, place: Place, look: Look, strength: Strength) = listOf("FM_LIGHT = \"${light.value}\"", "FM_LINE = \"${line.value}\"", "FM_PLACE = \"${place.value}\"",
+    fun preset(core: String, kind: String, light: Light, line: Line, place: Place, whole: Boolean, look: Look, strength: Strength) =
+        "#reference \"../$HOME/fita-mirror.$kind\"\n" + settings(core, light, line, place, whole, look, strength).joinToString("\n", postfix = "\n")
+    private fun settings(core: String, light: Light, line: Line, place: Place, whole: Boolean, look: Look, strength: Strength) = listOf("FM_LIGHT = \"${light.value}\"", "FM_LINE = \"${line.value}\"", "FM_PLACE = \"${place.value}\"", "FM_WHOLE = \"${if (whole) "1.0" else "0.0"}\"",
         "FM_LOOK = \"${maxOf(1, look.value)}.0\"", "FM_GRID = \"${if (look == Look.NONE) "0.0" else strength.value}\"", "FM_SHAPE = \"${cores.getValue(core)}.0\"")
     /** Where RetroArch's own shaders go, in FITA's folder. */
     const val SHADERS = "slang"
     /** The same with RetroArch's own shaders on the game, and [look] on top of them. Each comes with its preset
      *  (Slang.flat) and the folder its files are in: RetroArch's own and downloaded ones aren't mixed. */
-    fun preset(core: String, light: Light, line: Line, place: Place, look: Look, strength: Strength, shaders: List<Triple<String, Map<String, String>, String>>, size: Pair<Int, Int>) =
-        Slang.before(shaders.map { (path, flat, from) -> Slang.Part(path, flat, "../$HOME/$SHADERS/$from/") }, size, "../$HOME/fita-mirror.slang", settings(core, light, line, place, look, strength))
+    fun preset(core: String, light: Light, line: Line, place: Place, whole: Boolean, look: Look, strength: Strength, shaders: List<Triple<String, Map<String, String>, String>>, size: Pair<Int, Int>) =
+        Slang.before(shaders.map { (path, flat, from) -> Slang.Part(path, flat, "../$HOME/$SHADERS/$from/") }, size, "../$HOME/fita-mirror.slang", settings(core, light, line, place, whole, look, strength))
     /** One of ours, also after the player changed and saved it in RetroArch. */
     fun ours(preset: String) = "fita-mirror" in preset
 
