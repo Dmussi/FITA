@@ -141,8 +141,8 @@ class LookPanel(private val activity: Activity, private val changed: () -> Unit,
 
     override fun pressed(e: KeyEvent, down: Boolean, first: Boolean): Boolean {
         when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> if (down && lit > 0) { lit--; fill() }
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (down && lit < rows.size - 1) { lit++; fill() }
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) { lit = Glass.step(lit, -1, rows.size, first); fill() }
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) { lit = Glass.step(lit, 1, rows.size, first); fill() }
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_BUTTON_L1 -> if (first && rows[lit].press == null) does(-1)
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_BUTTON_R1 -> if (first && rows[lit].press == null) does(1)
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (first) does(1)
