@@ -4,7 +4,9 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import app.mussi.fita.core.Exchange
+import app.mussi.fita.core.Mirror
 import app.mussi.fita.core.SaveNames
+import app.mussi.fita.core.Systems
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -50,7 +52,7 @@ class Saves(context: Context) {
         // Where this system's saves lie: one that comes from elsewhere goes there too.
         for (f in all) if (SaveNames.conflict(f.name) == null) prefs.edit().putString(homeOf(game, f.name), JSONArray().put(f.tree.toString()).put(f.parent).toString()).apply()
     }
-    private fun homeOf(game: Game, name: String) = "home:${game.system.id}:${if (Exchange.state(name)) "state" else name.substringAfterLast('.').lowercase()}"
+    private fun homeOf(game: Game, name: String) = "home:${game.system.id}:${name.substringAfterLast('.').lowercase()}"
 
     private fun read(doc: Uri) = context.contentResolver.openInputStream(doc)?.use { it.readBytes() } ?: error("A save can't be read.")
     private fun print(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
@@ -124,7 +126,7 @@ class Saves(context: Context) {
     fun clashes(game: Game, found: List<Found>): List<Clash> = found.mapNotNull { f ->
         val c = SaveNames.conflict(f.name) ?: return@mapNotNull null
         val ours = found.firstOrNull { it.name == c.original && it.parent == f.parent && it.tree == f.tree } ?: return@mapNotNull null
-        Clash(ours.name, ours.time, ours.size, f.time, f.size, "From Syncthing") { other ->
+        Clash(ours.name, ours.time, ours.size, f.time, f.size, "From Another Device") { other ->
             copy(game)
             val now = copies(game).firstOrNull()?.files.orEmpty().map { it.name }
             check(ours.name in now && f.name in now) { "The saves couldn't be copied, so nothing was changed." }
@@ -136,21 +138,14 @@ class Saves(context: Context) {
     // ---- The cloud ------------------------------------------------------------------
 
     private val marks = this.context.getSharedPreferences("saves-exchanged", Context.MODE_PRIVATE)
-    private val google get() = Drive.App(context.getString(R.string.drive_id), context.getString(R.string.drive_secret))
-    /** This build knows its name at Google. */
-    val driveReady get() = google.id.isNotBlank()
-    val driveOn get() = prefs.contains("drive")
-    private var made: Drive? = null
-    @Synchronized fun drive(): Drive = made ?: Drive(google, keep = { r -> prefs.edit().apply { if (r == null) remove("drive") else putString("drive", r) }.apply() }, refresh = prefs.getString("drive", null)).also { made = it }
-    fun driveOff() { drive().leave(); marks.edit().clear().apply() }
-    /** RomM when the player chose it, else Drive: one place, so nobody has to ask which is right. */
-    private fun cloud(): Cloud? = RommHome.saves(context) ?: if (driveReady && driveOn) drive() else null
+    /** RomM, for each game by itself. Google Drive carries whole folders: DriveSync.kt. */
+    private fun cloud(): Cloud? = RommHome.saves(context)
     fun forget(cloud: String) = marks.edit().apply { for (k in marks.all.keys) if (k.startsWith("$cloud:")) remove(k) }.apply()
 
     private fun mark(c: Cloud, game: Game, name: String) = "${c.name}:${game.system.id}/${name.lowercase()}"
     private val by get() = android.os.Build.MODEL ?: "Android"
     /** This device's save of each name: the one written last, should there be two. */
-    private fun ours(found: List<Found>) = found.filter { Exchange.travels(it.name, states) }.sortedByDescending { it.time }.distinctBy { it.name.lowercase() }
+    private fun ours(found: List<Found>) = found.filter { Exchange.travels(it.name) }.sortedByDescending { it.time }.distinctBy { it.name.lowercase() }
 
     /** Brings in what is newer there. Gives back what only the player can decide. */
     private fun fetch(c: Cloud, game: Game, found: List<Found>, skip: () -> Boolean): List<Clash> {
@@ -159,7 +154,7 @@ class Saves(context: Context) {
         class Here(val f: Found, val print: String)
         val here = mine.associate { it.name.lowercase() to Here(it, c.print(read(it.doc))) }
         val job = java.util.concurrent.FutureTask {
-            c.list(game.system.id, stem).filter { SaveNames.ofGame(it.name, game.file, game.system.extensions) && Exchange.travels(it.name, states) }.mapNotNull { i ->
+            c.list(game.system.id, stem).filter { SaveNames.ofGame(it.name, game.file, game.system.extensions) && Exchange.travels(it.name) }.mapNotNull { i ->
                 val h = here[i.name.lowercase()]
                 when (Exchange.decide(h?.print, i.print, marks.getString(mark(c, game, i.name), null))) {
                     Exchange.Do.NOTHING -> { marks.edit().putString(mark(c, game, i.name), i.print).apply(); null }
@@ -180,47 +175,34 @@ class Saves(context: Context) {
             fun done(p: String) = marks.edit().putString(mark(c, game, i.name), p).apply()
             if (!ask) {
                 // What is here was copied by whoever called this.
-                val (tree, parent) = h?.let { it.tree to it.parent } ?: place(game, i) ?: continue
+                val (tree, parent) = h?.let { it.tree to it.parent } ?: place(game, i.name)
                 write(tree, parent, h?.name ?: i.name, bytes); done(print)
             } else asks += Clash(h!!.name, h.time, h.size, i.time, i.size, "${c.name}${if (i.by.isBlank()) "" else ", ${i.by}"}") { other ->
                 copy(game)
                 if (other) { write(h.tree, h.parent, h.name, bytes); done(print) }
                 else {
                     store(game, listOf(Piece(h.name, bytes, h.tree, h.parent, i.time)))
-                    val b = read(h.doc); c.put(game.system.id, stem, h.name, b, i, by, way(game, h)); done(c.print(b))
+                    val b = read(h.doc); c.put(game.system.id, stem, h.name, b, i, by); done(c.print(b))
                 }
             }
         }
         return asks
     }
 
-    /** Save states go along too. Off by itself: they only load in the same emulator. */
-    var states: Boolean get() = prefs.getBoolean("states", false); set(on) = prefs.edit().putBoolean("states", on).apply()
-
     /** The ROM's own folder, as RetroArch calls the one it sorts saves into. */
     private fun rom(game: Game) = (game.path ?: runCatching { DocumentsContract.getDocumentId(game.rom) }.getOrDefault("")).trimEnd('/').substringBeforeLast('/', "").substringAfterLast('/').substringAfterLast(':')
-    private fun core(game: Game) = Emulators.chosen(context, game.system.id)?.core?.let(app.mussi.fita.core.Mirror::folder)
-    private fun way(game: Game, f: Found): String {
-        val dir = f.parent.substringAfterLast('/').substringAfterLast(':')
-        return if (f.parent == DocumentsContract.getTreeDocumentId(f.tree)) "" else if (dir.equals(rom(game), true)) SaveNames.ROM else if (dir.equals(core(game), true)) SaveNames.CORE else ""
-    }
 
     private fun inside(tree: Uri, dir: String): Map<String, String> = LinkedHashMap<String, String>().also { all ->
         context.contentResolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, dir), arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE), null, null, null)
             ?.use { q -> while (q.moveToNext()) if (q.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR && !q.getString(1).startsWith(".")) all[q.getString(1)] = q.getString(0) }
     }
 
-    /** Where a save goes that this device never had. Null: there is no folder for its kind. */
-    private fun place(game: Game, i: Cloud.Item): Pair<Uri, String>? {
-        val state = Exchange.state(i.name); val word = if (state) "states" else "saves"
-        fun isState(t: Uri) = name(t).substringAfterLast('/').contains("state", true)
-        // A folder of its kind, or one that holds both.
-        var t = folders.firstOrNull { isState(it) == state }; var dir = t?.let(DocumentsContract::getTreeDocumentId)
-        for (x in folders) { val root = DocumentsContract.getTreeDocumentId(x); val own = inside(x, root).entries.firstOrNull { it.key.equals(word, true) }?.value; if (own != null) { t = x; dir = own; break } }
-        val tree = t ?: return null; val base = dir ?: return null
+    /** Where a save goes that this device never had: with this system's others, else where RetroArch would look. */
+    private fun place(game: Game, name: String): Pair<Uri, String> {
+        prefs.getString(homeOf(game, name), null)?.let { s -> runCatching { JSONArray(s).let { Uri.parse(it.getString(0)) to it.getString(1) } }.getOrNull() }?.takeIf { it.first in folders }?.let { return it }
+        val tree = folders.firstOrNull { !name(it).contains("state", true) } ?: folders.first(); val base = DocumentsContract.getTreeDocumentId(tree)
         val there = inside(tree, base)
-        val sub = SaveNames.place(there.keys.toList(), rom(game), core(game), app.mussi.fita.core.Systems.all.flatMapTo(HashSet()) { it.folders }, app.mussi.fita.core.Mirror.coreFolders, i.way)
-        if (sub == null) return prefs.getString(homeOf(game, i.name), null)?.let { s -> runCatching { JSONArray(s).let { Uri.parse(it.getString(0)) to it.getString(1) } }.getOrNull() }?.takeIf { it.first in folders } ?: (tree to base)
+        val sub = SaveNames.place(there.keys.toList(), rom(game), Emulators.chosen(context, game.system.id)?.core?.let(Mirror::folder), Systems.all.flatMapTo(HashSet()) { it.folders }, Mirror.coreFolders) ?: return tree to base
         there[sub]?.let { return tree to it }
         val made = DocumentsContract.createDocument(context.contentResolver, DocumentsContract.buildDocumentUriUsingTree(tree, base), DocumentsContract.Document.MIME_TYPE_DIR, sub) ?: error("The folder $sub couldn't be made.")
         return tree to DocumentsContract.getDocumentId(made)
@@ -235,7 +217,7 @@ class Saves(context: Context) {
             for (f in ours(of(game))) {
                 val b = read(f.doc); val p = c.print(b); val i = there[f.name.lowercase()]; val m = mark(c, game, f.name)
                 when (Exchange.decide(p, i?.print, marks.getString(m, null))) {
-                    Exchange.Do.SEND -> { c.put(game.system.id, stem, f.name, b, i, by, way(game, f)); marks.edit().putString(m, p).apply(); sent++ }
+                    Exchange.Do.SEND -> { c.put(game.system.id, stem, f.name, b, i, by); marks.edit().putString(m, p).apply(); sent++ }
                     Exchange.Do.NOTHING -> marks.edit().putString(m, p).apply()
                     // Changed there while you played: you choose when you play it next.
                     Exchange.Do.ASK -> both = true

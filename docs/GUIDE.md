@@ -189,15 +189,20 @@ To carry saves between devices, use **one** of these:
 
 **Saves > Google Drive.** FITA shows an address and a short code. Open the address on your phone or computer, type the code and sign in. If Google shows a box for Drive, tick it. Do the same on your other devices, with the same Google account.
 
-- After a game, its save goes to a folder called **FITA Saves** in your Drive. Before a game, FITA gets the newest one.
-- FITA can only see the files it made. Everything else in your Drive stays closed to it. No password is typed in FITA.
-- A game is known by its system and its file's name, so the file is called the same on each device.
-- RetroArch may sort saves into folders by ROM folder or by core: FITA finds them, and puts a new device's first save in the right one. Sort them the same way on each device.
-- **Send Save States Too** is off by itself: a state only loads in the emulator that made it. Turn it on, on each device, if you use the same emulator everywhere, and add your `states` folder.
-- It works for emulators that name a save after the game's file, like RetroArch, melonDS and Pizza Boy. PPSSPP, Dolphin, Azahar, the Switch and PlayStation 2 emulators keep theirs under a number or on a shared memory card: for those, sync their save folder with Syncthing.
-- It's for saves only. For ROMs and other folders, use Syncthing.
-- If RomM looks after your saves, Google Drive rests.
-- **Sign Out** is in the same place. The saves in your Drive stay there.
+Then choose your folders, as in Syncthing:
+
+1. On the first device, **Add Folder**: RetroArch's `saves`, its `states`, another emulator's folder, any you like. FITA copies all of it to **FITA Saves** in your Drive.
+2. On the next device the folder is in the list as **In Drive, Not Here**. Choose it, and the folder it belongs in there.
+
+From then on they are the same on every device: new, changed and deleted files go both ways, subfolders too. FITA looks when it opens, before a game and after it. **Sync Now** does it at once.
+
+- It works with every emulator whose save folder you can choose, and with save states. A state only loads in the emulator that made it, often the same version, so use the same one on each device.
+- RetroArch may sort saves by content folder or by core. Have it do the same on each device.
+- When two devices changed the same file, the newer one is used and the other stays beside it, with `sync-conflict` in its name.
+- What was replaced or deleted by a sync is kept for 30 days in `.fita-old` in that folder, and in Drive's trash.
+- FITA can only see the files it made. Everything else in your Drive stays closed to it, and a file you put in FITA Saves by hand isn't seen either. No password is typed in FITA.
+- Android keeps `Android/data` closed to other apps. Have the emulator save somewhere else.
+- **Sign Out** and **Remove** delete nothing, here or in your Drive.
 
 ### Syncthing
 
@@ -324,6 +329,6 @@ FITA has no account of its own, no ads and no tracking. Your library, play time 
 - **The libretro project**, for covers.
 - **ScreenScraper** and its community, for artwork and descriptions.
 - **RetroAchievements** and your **RomM** server, if you connect them.
-- **Google Drive**, if you sign in. Your saves go straight to your own Drive.
+- **Google Drive**, if you sign in. The folders you choose go straight to your own Drive.
 - **Your other devices**, if you turn on Syncthing. Syncthing's own servers help them find each other, and pass your saves on, locked, when they can't meet directly. FITA has turned off its usage and crash reports.
 - **The websites you open** to find a guide.

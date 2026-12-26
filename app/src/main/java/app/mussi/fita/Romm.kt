@@ -118,7 +118,7 @@ class Romm(val base: String, private val key: String, private val known: (String
     override fun get(item: Cloud.Item) = bytes(item.id).also { if (md5(it) != item.print) throw Sorry("The save didn't arrive whole.") }
 
     /** Always beside the ones there: RomM keeps the older saves. */
-    override fun put(system: String, stem: String, file: String, bytes: ByteArray, over: Cloud.Item?, by: String, way: String) {
+    override fun put(system: String, stem: String, file: String, bytes: ByteArray, over: Cloud.Item?, by: String) {
         val (id, _) = match(system, stem) ?: throw Sorry("RomM doesn't have this game.")
         val line = "fita-" + java.util.UUID.randomUUID()
         val body = java.io.ByteArrayOutputStream().apply {

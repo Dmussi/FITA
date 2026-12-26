@@ -31,10 +31,9 @@ object SaveNames {
      * The folder inside a save folder where a game's first save goes: RetroArch
      * sorts them by the ROM's own folder, or by core, if the player wants.
      * [there]: the folders in it now. [rom]: the ROM's folder. [core]: the
-     * core's, when one plays it. [way]: how the device the save comes from
-     * sorts them. Null: right in the save folder.
+     * core's, when one plays it. Null: right in the save folder.
      */
-    fun place(there: List<String>, rom: String, core: String?, systems: Set<String>, cores: Set<String>, way: String): String? {
+    fun place(there: List<String>, rom: String, core: String?, systems: Set<String>, cores: Set<String>): String? {
         fun has(name: String?) = there.firstOrNull { !name.isNullOrEmpty() && it.equals(name, true) }
         fun any(names: Set<String>) = there.any { t -> names.any { it.equals(t, true) } }
         has(rom)?.let { return it }
@@ -42,12 +41,9 @@ object SaveNames {
         return when {
             any(systems) -> rom
             any(cores) -> core
-            way == ROM -> rom
-            way == CORE -> core
             else -> null
         }?.ifEmpty { null }
     }
-    const val ROM = "rom"; const val CORE = "core"
 
     /** Of the times snapshots were taken, those to let go: the oldest past [keep]. */
     fun old(times: List<Long>, keep: Int): List<Long> = times.sortedDescending().drop(keep)

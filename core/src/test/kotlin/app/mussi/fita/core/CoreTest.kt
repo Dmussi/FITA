@@ -768,13 +768,76 @@ wide screen and wraps early.
     }
 
     @Test fun aNewDevicesFirstSaveGoesWhereRetroArchLooks() {
-        val systems = setOf("gba", "snes", "megadrive"); val cores = Mirror.coreFolders
-        fun at(there: List<String>, core: String? = "mGBA", way: String = "") = SaveNames.place(there, "gba", core, systems, cores, way)
+        val systems = setOf("gba", "snes", "megadrive")
+        fun at(there: List<String>, core: String? = "mGBA") = SaveNames.place(there, "gba", core, systems, Mirror.coreFolders)
         assertEquals("GBA", at(listOf("snes", "GBA"))); assertEquals("mGBA", at(listOf("Snes9x", "mGBA")))
         // This system has none yet, but others show how they are sorted.
         assertEquals("gba", at(listOf("snes"))); assertEquals("mGBA", at(listOf("Snes9x")))
-        // Nothing here yet: as on the device it comes from.
-        assertEquals("gba", at(emptyList(), way = SaveNames.ROM)); assertEquals("mGBA", at(emptyList(), way = SaveNames.CORE)); assertNull(at(emptyList())); assertNull(at(emptyList(), core = null, way = SaveNames.CORE))
-        assertTrue(Exchange.travels("Orbit.state1", states = true) && Exchange.travels("Orbit.srm", states = true) && !Exchange.travels("Orbit.sync-conflict-20261223-101500-ABCDEF2.state", states = true))
+        assertNull(at(emptyList())); assertNull(at(listOf("Snes9x"), core = null))
+    }
+
+    // ---- A folder in the cloud and on two devices ------------------------------
+
+    private class Sky : Twin.Far {
+        class F(val path: String, var bytes: ByteArray, var time: Long, var there: Boolean = true)
+        val files = java.util.concurrent.ConcurrentHashMap<String, F>(); var late = false; var full = false; private val n = java.util.concurrent.atomic.AtomicInteger()
+        private fun sum(b: ByteArray) = java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+        private fun node(id: String, f: F) = Twin.Node(id, f.path, sum(f.bytes), f.time, f.bytes.size.toLong())
+        override fun all() = if (late) emptyList() else files.filter { it.value.there }.map { node(it.key, it.value) }
+        override fun get(node: Twin.Node, to: java.io.File): String { val b = files[node.id]!!.bytes; to.writeBytes(b); return sum(b) }
+        override fun put(path: String, from: java.io.File, print: String, time: Long, over: Twin.Node?): Twin.Node {
+            if (full) throw Twin.Trouble("Full.")
+            val id = over?.id ?: "f${n.incrementAndGet()}"; val f = F(path, from.readBytes(), time); files[id] = f; return node(id, f)
+        }
+        override fun drop(node: Twin.Node) { files[node.id]!!.there = false }
+        override fun gone(id: String) = files[id]?.there != true
+        fun say() = files.values.filter { it.there }.associate { it.path to String(it.bytes) }.toSortedMap()
+    }
+    private class Handheld(val sky: Sky, name: String) {
+        val base = java.nio.file.Files.createTempDirectory("twin").toFile(); val dir = java.io.File(base, "saves").apply { mkdirs() }
+        private val twin = Twin(dir, java.io.File(base, "record"), sky, name)
+        fun sync(receive: Boolean = false) = twin.run(receive)
+        fun file(path: String) = java.io.File(dir, path)
+        fun put(path: String, what: String, ago: Long = 60) { file(path).apply { parentFile!!.mkdirs(); writeText(what); setLastModified((System.currentTimeMillis() / 1000 - ago) * 1000) } }
+        fun say() = dir.walk().filter { it.isFile && !it.path.contains("/.") }.associate { it.relativeTo(dir).path to it.readText() }.toSortedMap()
+        fun old() = java.io.File(dir, Twin.OLD).walk().filter { it.isFile }.map { it.readText() }.toList()
+    }
+
+    @Test fun aFolderIsTheSameOnEveryDevice() {
+        val sky = Sky(); val a = Handheld(sky, "A"); val b = Handheld(sky, "B")
+        a.put("gba/Orbit.srm", "one", 500); a.put("snes/Comet.state3", "state", 500); a.put(".stfolder/x", "mine")
+        assertEquals(2, a.sync().sent); assertEquals(2, b.sync().got); assertEquals(a.say(), b.say()); assertEquals(sky.say(), b.say())
+        assertTrue(a.sync().quiet && b.sync().quiet)
+        // Played on: it goes over, and what was there is kept aside.
+        b.put("gba/Orbit.srm", "two", 100); assertEquals(0, b.sync(receive = true).sent); assertEquals(1, b.sync().sent); a.sync()
+        assertEquals("two", a.file("gba/Orbit.srm").readText()); assertEquals(listOf("one"), a.old())
+        // Deleted on one: on the other too, but not lost.
+        a.file("snes/Comet.state3").delete(); assertEquals(1, a.sync().dropped); assertEquals(1, b.sync().dropped)
+        assertEquals(setOf("gba/Orbit.srm"), b.say().keys); assertTrue("state" in b.old()); assertTrue(a.sync().quiet)
+    }
+
+    @Test fun nothingIsLostWhenBothChangedOrOneWasWiped() {
+        val sky = Sky(); val a = Handheld(sky, "A"); val b = Handheld(sky, "B")
+        a.put("Orbit.srm", "one", 500); a.put("Comet.srm", "c", 500); a.sync(); b.sync()
+        a.put("Orbit.srm", "older", 200); b.put("Orbit.srm", "newer", 100); a.sync(); assertEquals(listOf("Orbit.srm"), b.sync().both); b.sync(); a.sync()
+        assertEquals("newer", a.file("Orbit.srm").readText()); assertEquals(a.say(), b.say()); assertEquals(3, a.say().size)
+        val other = a.say().keys.first { it != "Orbit.srm" && it != "Comet.srm" }; assertEquals("Orbit.srm", SaveNames.conflict(other)!!.original); assertEquals("older", a.say()[other])
+        // The other way about: the newer one was sent first.
+        val c = Handheld(sky, "C"); c.put("Comet.srm", "ancient", 9000); c.sync(); assertEquals("c", c.file("Comet.srm").readText()); assertTrue("ancient" in c.say().values)
+        // A new card: it all comes back, and no other device loses anything.
+        c.sync(); a.sync(); val all = a.say(); a.dir.listFiles()!!.forEach { it.deleteRecursively() }; a.sync(); assertEquals(all, a.say()); assertEquals(all, sky.say())
+        // A list that is behind deletes nothing.
+        sky.late = true; b.sync(receive = true); sky.late = false; b.sync(); assertEquals(all, b.say())
+        // Deleted there, changed here: it stays.
+        a.put("Comet.srm", "c2", 50); sky.files.values.first { it.path == "Comet.srm" }.there = false; a.sync(); assertEquals("c2", sky.say()["Comet.srm"])
+    }
+
+    @Test fun aFolderInTheCloudCantReachOutOfItself() {
+        for (x in listOf("../x", "a/../../x", "a//b", ".hidden/x", "a\\b", "", "a/.stfolder")) assertFalse(x, Twin.safe(x)); assertTrue(Twin.safe("PSP/SAVEDATA/ULUS10101/DATA.BIN"))
+        assertFalse(Twin.wiped(setOf("a", "b", "c"), setOf("a"))); assertTrue(Twin.wiped(setOf("a"), emptySet())); assertFalse(Twin.wiped(emptySet(), emptySet()))
+        // Capitals: one file on Android.
+        val sky = Sky(); val a = Handheld(sky, "A"); val b = Handheld(sky, "B"); a.put("GBA/Orbit.srm", "one", 500); a.sync(); b.put("gba/orbit.srm", "one", 500); assertTrue(b.sync().quiet); assertEquals(1, sky.say().size)
+        // What couldn't be sent is sent the next time.
+        sky.full = true; a.put("GBA/Orbit.srm", "two", 90); assertThrows(Twin.Trouble::class.java) { a.sync() }; sky.full = false; assertEquals(1, a.sync().sent)
     }
 }
