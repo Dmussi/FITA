@@ -648,7 +648,7 @@ wide screen and wraps early.
             "crt/b.slangp" to "#reference \"../crt/a.slangp\"\nSHARP = 0.5 // softer\n",
             "crt/a.slangp" to "shaders = 2\nshader0 = \"../blurs/x.slang\" # first\nscale_type0 = source\nscale0 = 2.0\nalias0 = One\nshader1 = shaders/y.slang\nfilter_linear1 = true\ntextures = \"MASK;T2\"\nMASK = shaders/mask.png\nMASK_linear = true\nT2 = ../t.png\nSHARP = 1.0\nfeedback_pass = 0\n",
             "crt/c.slangp" to "shaders = \"1\"\nshader0 = \"y.slang\"\nscale_type_x0 = \"viewport\"\nscale_x0 = \"0.5\"\nscale_type_y0 = \"absolute\"\nscale_y0 = \"300\"\n")
-        val out = Mirror.preset("mGBA", Mirror.Light.MEDIUM, Mirror.Line.THIN, Mirror.Look.NONE, Mirror.Strength.SOFT, listOf(Triple("crt/b.slangp", Slang.flat("crt/b.slangp", files::getValue), "web")), Slang.size(1920, 1080, Mirror.shape("gba"))).lines()
+        val out = Mirror.preset("mGBA", Mirror.Light.MEDIUM, Mirror.Line.THIN, Mirror.Place.TOP, Mirror.Look.NONE, Mirror.Strength.SOFT, listOf(Triple("crt/b.slangp", Slang.flat("crt/b.slangp", files::getValue), "web")), Slang.size(1920, 1080, Mirror.shape("gba"))).lines()
         for (l in listOf("shaders = \"3\"", "shader0 = \"../fita/slang/web/blurs/x.slang\"", "alias0 = \"One\"", "scale_type_x0 = \"source\"", "scale_y0 = \"2.0\"", "shader1 = \"../fita/slang/web/crt/shaders/y.slang\"",
             "scale_type_x1 = \"absolute\"", "scale_x1 = \"1620\"", "scale_y1 = \"1080\"", "shader2 = \"../fita/fita-mirror.slang\"", "scale_type2 = \"viewport\"", "MASK = \"../fita/slang/web/crt/shaders/mask.png\"", "T2 = \"../fita/slang/web/t.png\"",
             "MASK_linear = \"true\"", "SHARP = \"0.5\"", "FM_LIGHT = \"0.55\"")) assertTrue(l, l in out)
@@ -682,11 +682,11 @@ wide screen and wraps early.
         assertEquals(null, Mirror.without(Mirror.with(null), null))
         val gl = "video_driver = \"gl\"\n"; val vulkan = Mirror.with(gl, Mirror.Driver.VULKAN)
         assertTrue("video_driver = \"vulkan\"" in vulkan && "\"gl\"" !in vulkan); assertEquals(gl, Mirror.without(vulkan, gl)); assertEquals(null, Mirror.without(Mirror.with(null, Mirror.Driver.GLCORE), null))
-        for (c in Mirror.cores.keys) for (k in Mirror.kinds) assertTrue(Mirror.ours(Mirror.preset(c, k, Mirror.Light.MEDIUM, Mirror.Line.THIN, Mirror.Look.DOTS, Mirror.Strength.SOFT)))
+        for (c in Mirror.cores.keys) for (k in Mirror.kinds) assertTrue(Mirror.ours(Mirror.preset(c, k, Mirror.Light.MEDIUM, Mirror.Line.THIN, Mirror.Place.TOP, Mirror.Look.DOTS, Mirror.Strength.SOFT)))
         // Every core of the mirror is one a system here can start, and the other way around.
         assertEquals(Mirror.cores.keys, Mirror.systems.flatMap(Mirror::foldersOf).toSet())
         assertEquals("gba", Mirror.mainOf("mGBA").id); assertEquals("gb", Mirror.mainOf("Gambatte").id); assertTrue(Mirror.systems.map { it.id }.containsAll(Mirror.handhelds))
-        assertTrue("FM_GRID = \"0.0\"" in Mirror.preset("mGBA", "slangp", Mirror.Light.DIM, Mirror.Line.NONE, Mirror.Look.NONE, Mirror.Strength.STRONG))
+        assertTrue("FM_GRID = \"0.0\"" in Mirror.preset("mGBA", "slangp", Mirror.Light.DIM, Mirror.Line.NONE, Mirror.Place.TOP, Mirror.Look.NONE, Mirror.Strength.STRONG))
         assertTrue(!Mirror.ours("shaders = 1\nshader0 = crt.slang"))
         val assets = generateSequence(java.io.File(".").absoluteFile) { it.parentFile }.map { java.io.File(it, "app/src/main/assets") }.first { it.isDirectory }
         for (f in Mirror.files) assertTrue(f, java.io.File(assets, "mirror/$f").isFile)

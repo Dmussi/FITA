@@ -22,6 +22,8 @@ object Mirror {
 
     enum class Light(val label: String, val value: String) { DIM("Dim", "0.40"), MEDIUM("Medium", "0.55"), BRIGHT("Bright", "0.80"), OFF("Off", "0.0") }
     enum class Line(val label: String, val value: String) { NONE("None", "0.0"), THIN("Thin", "4.0"), WIDE("Wide", "8.0") }
+    /** Where the game is when it isn't as tall as the screen. */
+    enum class Place(val label: String, val value: String) { MIDDLE("Middle", "0.5"), TOP("Top", "0.0"), BOTTOM("Bottom", "1.0") }
     enum class Strength(val label: String, val value: String) { SOFT("Soft", "0.40"), MEDIUM("Medium", "0.65"), STRONG("Strong", "0.90") }
     /** The screen a system's games are seen on. */
     enum class Look(val label: String, val about: String, val value: Int) {
@@ -46,16 +48,16 @@ object Mirror {
     /** Whose look a core has until a game of another system starts: the one it is the usual core of. */
     fun mainOf(folder: String): GameSystem = systems.firstOrNull { foldersOf(it).first() == folder } ?: systems.first { folder in foldersOf(it) }
 
-    fun preset(core: String, kind: String, light: Light, line: Line, look: Look, strength: Strength) =
-        "#reference \"../$HOME/fita-mirror.$kind\"\n" + settings(core, light, line, look, strength).joinToString("\n", postfix = "\n")
-    private fun settings(core: String, light: Light, line: Line, look: Look, strength: Strength) = listOf("FM_LIGHT = \"${light.value}\"", "FM_LINE = \"${line.value}\"",
+    fun preset(core: String, kind: String, light: Light, line: Line, place: Place, look: Look, strength: Strength) =
+        "#reference \"../$HOME/fita-mirror.$kind\"\n" + settings(core, light, line, place, look, strength).joinToString("\n", postfix = "\n")
+    private fun settings(core: String, light: Light, line: Line, place: Place, look: Look, strength: Strength) = listOf("FM_LIGHT = \"${light.value}\"", "FM_LINE = \"${line.value}\"", "FM_PLACE = \"${place.value}\"",
         "FM_LOOK = \"${maxOf(1, look.value)}.0\"", "FM_GRID = \"${if (look == Look.NONE) "0.0" else strength.value}\"", "FM_SHAPE = \"${cores.getValue(core)}.0\"")
     /** Where RetroArch's own shaders go, in FITA's folder. */
     const val SHADERS = "slang"
     /** The same with RetroArch's own shaders on the game, and [look] on top of them. Each comes with its preset
      *  (Slang.flat) and the folder its files are in: RetroArch's own and downloaded ones aren't mixed. */
-    fun preset(core: String, light: Light, line: Line, look: Look, strength: Strength, shaders: List<Triple<String, Map<String, String>, String>>, size: Pair<Int, Int>) =
-        Slang.before(shaders.map { (path, flat, from) -> Slang.Part(path, flat, "../$HOME/$SHADERS/$from/") }, size, "../$HOME/fita-mirror.slang", settings(core, light, line, look, strength))
+    fun preset(core: String, light: Light, line: Line, place: Place, look: Look, strength: Strength, shaders: List<Triple<String, Map<String, String>, String>>, size: Pair<Int, Int>) =
+        Slang.before(shaders.map { (path, flat, from) -> Slang.Part(path, flat, "../$HOME/$SHADERS/$from/") }, size, "../$HOME/fita-mirror.slang", settings(core, light, line, place, look, strength))
     /** One of ours, also after the player changed and saved it in RetroArch. */
     fun ours(preset: String) = "fita-mirror" in preset
 

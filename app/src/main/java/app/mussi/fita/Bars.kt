@@ -24,6 +24,7 @@ class Bars(context: Context) {
     val on get() = prefs.getBoolean("on", false)
     var light: Mirror.Light get() = Mirror.Light.entries[prefs.getInt("light", 1).coerceIn(0, 3)]; set(v) = prefs.edit().putInt("light", v.ordinal).apply()
     var line: Mirror.Line get() = Mirror.Line.entries[prefs.getInt("line", 1).coerceIn(0, 2)]; set(v) = prefs.edit().putInt("line", v.ordinal).apply()
+    var place: Mirror.Place get() = Mirror.Place.entries[prefs.getInt("place", 0).coerceIn(0, 2)]; set(v) = prefs.edit().putInt("place", v.ordinal).apply()
     // Before there were looks, "grid" was one switch for every system: 0 off, 1 soft, 2 strong.
     var strength: Mirror.Strength get() = Mirror.Strength.entries[prefs.getInt("strength", if (prefs.getInt("grid", 0) == 0) 1 else prefs.getInt("grid", 0).coerceIn(1, 2) * 2 - 2)]; set(v) = prefs.edit().putInt("strength", v.ordinal).apply()
     /** The name of one of FITA's looks, or the paths of RetroArch's shaders in their order with | between them, and at the end a look on top if there is one. */
@@ -180,13 +181,13 @@ class Bars(context: Context) {
     private val room: Pair<Int, Int> get() { val p = android.graphics.Point()
         @Suppress("DEPRECATION") (context.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealSize(p); return p.x to p.y }
     /** Changes when a core's preset has to be written again. */
-    private fun mark(system: String) = look(system).let { l -> "$light $line $l " + (if (top(l) != Mirror.Look.NONE) "$strength " else "") + if (simple(l) != null) "" else "$room ${Slang.VERSION} $driver" }
+    private fun mark(system: String) = look(system).let { l -> "$light $line $place $l " + (if (top(l) != Mirror.Look.NONE) "$strength " else "") + if (simple(l) != null) "" else "$room ${Slang.VERSION} $driver" }
     private fun preset(core: String, kind: String, system: String): String {
         val l = look(system)
         // The gl driver can't use these: there only the look is left.
-        if (simple(l) != null || kind != "slangp") return Mirror.preset(core, kind, light, line, top(l), strength)
+        if (simple(l) != null || kind != "slangp") return Mirror.preset(core, kind, light, line, place, top(l), strength)
         val (w, h) = room
-        return Mirror.preset(core, light, line, top(l), strength, stack(l).map { p -> val cache = home(p); Triple(p, Slang.flat(p, { File(cache, it).readText() }), if (cache == web) "web" else cache.name) }, Slang.size(w, h, Mirror.shape(system)))
+        return Mirror.preset(core, light, line, place, top(l), strength, stack(l).map { p -> val cache = home(p); Triple(p, Slang.flat(p, { File(cache, it).readText() }), if (cache == web) "web" else cache.name) }, Slang.size(w, h, Mirror.shape(system)))
     }
     /** The core's own settings, from what they were without FITA. */
     private fun tune(core: String, system: String, dir: String, there: Map<String, Doc>) {

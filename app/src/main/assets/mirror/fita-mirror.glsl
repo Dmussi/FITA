@@ -16,6 +16,7 @@
 #pragma parameter FM_LOOK "Screen (1 grid, 2 dots, 3 LCD, 4 scanlines, 5 CRT)" 1.0 1.0 5.0 1.0
 #pragma parameter FM_GRID "Screen, strength" 0.0 0.0 1.0 0.05
 #pragma parameter FM_WHOLE "Whole pixels only (smaller, sharper game)" 0.0 0.0 1.0 1.0
+#pragma parameter FM_PLACE "Place (0 = top, 0.5 = middle, 1 = bottom)" 0.5 0.0 1.0 0.05
 #pragma parameter FM_SHAPE "Shape (0 = automatic, 1 = 4:3, 2 = square pixels)" 0.0 0.0 2.0 1.0
 
 #ifdef GL_ES
@@ -53,6 +54,7 @@ uniform float FM_BLUR;
 uniform float FM_LOOK;
 uniform float FM_GRID;
 uniform float FM_WHOLE;
+uniform float FM_PLACE;
 uniform float FM_SHAPE;
 #else
 #define FM_LINE 4.0
@@ -63,6 +65,7 @@ uniform float FM_SHAPE;
 #define FM_LOOK 1.0
 #define FM_GRID 0.0
 #define FM_WHOLE 0.0
+#define FM_PLACE 0.5
 #define FM_SHAPE 0.0
 #endif
 
@@ -197,7 +200,7 @@ vec2 fold(vec2 uv) { return 1.0 - abs(1.0 - mod(uv, 2.0)); }
 void main() {
     vec2 room = OutputSize;
     vec2 at = vTexCoord * room;
-    vec2 from = floor((room - vSize) * 0.5);
+    vec2 from = floor((room - vSize) * vec2(0.5, FM_PLACE));
     vec2 uv = (at - from) / vSize;
     vec2 each = vSize * (1.0 / InputSize);
     vec2 off = max(max(from - at, at - (from + vSize)), 0.0);
@@ -220,7 +223,8 @@ void main() {
     }
     vec3 c = sum / weight;
 
-    vec2 bar = max((room - vSize) * 0.5, vec2(1.0));
+    // The two bars can be of different sizes.
+    vec2 bar = max(mix(room - vSize - from, from, vec2(lessThan(at, from))), vec2(1.0));
     float far = clamp(max(off.x / bar.x, off.y / bar.y), 0.0, 1.0);
     c *= FM_LIGHT * (1.0 - FM_FADE * far);
     float past = away - FM_LINE;
