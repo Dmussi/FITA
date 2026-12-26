@@ -130,6 +130,8 @@ It knows RetroArch, and these on their own:
 | PlayStation 2 | NetherSX2 / AetherSX2, NetherSX2 Turnip, ARMSX2, ARMSX2 Nightly |
 | PSP | PPSSPP |
 
+**Peanuts Native** makes Switch games into Android ones. Choose it as the Switch's emulator and FITA hands it every Switch game: it plays the ones it has built, and offers to build the others. With another emulator chosen, only the games it built (`.nup` and `.nutshell`) go to it. Boxes it plays have a golden **N**. To see games it keeps in its own storage, open Peanuts Native's **Settings > Library > Add folder > Frontend**, pick your `switch` folder, and scan for games again in FITA. A Switch game's updates and add-ons aren't boxes of their own.
+
 RetroArch cores are all listed, since Android doesn't let FITA see which ones you have. If one doesn't start, download that core inside RetroArch first.
 
 ## The second screen

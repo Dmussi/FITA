@@ -1109,7 +1109,11 @@ class MainActivity : Activity() {
         if (all.isEmpty()) return missing(system.name)
         val now = Emulators.chosen(this, system.id)?.id
         val menu = GlassMenu(this, system.name, "What plays every ${system.name} game.", R.drawable.capy_thinking)
-        for (c in all) menu.row(c.name, if (c.id == now) "Current" else null) { Emulators.choose(this, system.id, c.id) }
+        for (c in all) menu.row(c.name, if (c.id == now) "Current" else null) {
+            Emulators.choose(this, system.id, c.id)
+            // The golden N comes and goes with Peanuts Native.
+            if (system.id == "switch") games.forEachIndexed { i, g -> if (g.system === system) shelf.again(i, g) }
+        }
         menu.row("Get More", "Opens Get Apps") { AppsWindow(this, AppsWindow.EMULATORS).show() }
         menu.open(all.indexOfFirst { it.id == now })
     }

@@ -59,7 +59,7 @@ object Systems {
             Box.KEEP, Triple(135f, 190f, 15f), Media.MINI_DISC, 0x1F2126, 0x9FA3AA, listOf("dolphin")),
         GameSystem("wii", "Wii", s("wii"), s("iso", "rvz", "gcz", "ciso", "wia", "wbfs", "wad", "m3u"),
             Box.KEEP, Triple(135f, 190f, 15f), Media.DISC, 0xEDEFF2, 0xB4B8BF, listOf("dolphin")),
-        GameSystem("switch", "Nintendo Switch", s("switch", "nsw", "ns"), s("nsp", "xci", "nro", "nsz", "xcz", "nup"),
+        GameSystem("switch", "Nintendo Switch", s("switch", "nsw", "ns", "nx", "peanutsnative", "banananative"), s("nsp", "xci", "nro", "nsz", "xcz", "nup", "nutshell"),
             Box.KEEP, Triple(105f, 170f, 11f), Media.CHIP, 0xD8DADF, 0x2A2C31, emptyList()),
         GameSystem("mastersystem", "Master System", s("mastersystem", "sms"), s("sms") + ZIP,
             Box.KEEP, Triple(133f, 183f, 26f), Media.WIDE_CART, 0xEDEFF2, 0x26282C, listOf("genesis_plus_gx", "picodrive")),

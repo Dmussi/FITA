@@ -52,9 +52,18 @@ object Art {
         val glow = Bitmap.createScaledBitmap(front, 16, 16, true).let { soften(it) }
         val mean = average(glow)
         return BoxArt(front, mapOf(
-            Picture.FRONT to front,
+            Picture.FRONT to (if (Emulators.native(context, game)) sealed(context, front) else front),
             Picture.SPINE to (load(context, game.art["spines"])?.let(::upright) ?: spine(game, front, depth / h)),
             Picture.TOP to top(game, w / depth, mean)), glow, aspect, w, h, mean)
+    }
+
+    /** The golden N in a corner of the cover: this one runs natively. */
+    private fun sealed(context: Context, front: Bitmap): Bitmap = canvas(front.width, front.height) { c ->
+        c.drawBitmap(front, 0f, 0f, null)
+        val o = BitmapFactory.Options().apply { inScaled = false }
+        val seal = BitmapFactory.decodeResource(context.resources, R.drawable.native_seal, o) ?: return@canvas
+        val d = c.width * .27f; val m = c.width * .035f
+        c.drawBitmap(seal, null, RectF(c.width - m - d, c.height - m - d, c.width - m, c.height - m), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
     }
 
     fun inner(context: Context, game: Game, box: BoxArt, label: Pair<Float, Float>, round: Boolean): InnerArt {

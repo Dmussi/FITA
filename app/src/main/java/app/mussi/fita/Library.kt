@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import app.mussi.fita.core.Folders
 import app.mussi.fita.core.GameSystem
+import app.mussi.fita.core.SwitchFiles
 import app.mussi.fita.core.Systems
 import app.mussi.fita.core.Titles
 import org.json.JSONArray
@@ -35,16 +36,16 @@ object Library {
     val ART = listOf("covers", "backcovers", "spines", "screenshots", "titlescreens", "physicalmedia", "marquees", "fanart")
     private val PICTURES = setOf("png", "jpg", "jpeg", "webp")
 
-    private class Entry(val name: String, val id: String, val folder: Boolean)
+    private class Entry(val name: String, val id: String, val folder: Boolean, val size: Long)
 
     private fun list(context: Context, tree: Uri, id: String): List<Entry> {
         val doc = DocumentsContract.Document.COLUMN_DOCUMENT_ID
         val name = DocumentsContract.Document.COLUMN_DISPLAY_NAME
         val type = DocumentsContract.Document.COLUMN_MIME_TYPE
         val found = ArrayList<Entry>()
-        context.contentResolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, id), arrayOf(doc, name, type), null, null, null)?.use {
+        context.contentResolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, id), arrayOf(doc, name, type, DocumentsContract.Document.COLUMN_SIZE), null, null, null)?.use {
             while (it.moveToNext()) found += Entry(it.getString(1) ?: continue, it.getString(0),
-                it.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR)
+                it.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR, if (it.isNull(3)) -1 else it.getLong(3))
         } ?: error("The folder can't be read")
         return found
     }
@@ -136,7 +137,9 @@ object Library {
                 }
                 read(tree, folder)
                 listFolders[system.id]?.let { read(media!!, it) }
-                collect(context, tree, folder, system, pictures, facts, Covers.told(context, system.id), games, 0)
+                val own = ArrayList<Game>(); val sizes = HashMap<String, Long>()
+                collect(context, tree, folder, "", system, pictures, facts, Covers.told(context, system.id), own, sizes, 0)
+                games += if (system.id != "switch") own else SwitchFiles.boxes(own.map { it.file to (sizes[it.id] ?: -1L) }).let { box -> own.filterIndexed { i, _ -> i in box } }
                 tell(system.name, sofar + games.size)
             }
             found += games
@@ -182,15 +185,19 @@ object Library {
         return list(context, roms, root).firstOrNull { it.folder && Systems.ofFolder(it.name) === system }?.id ?: folder(context, roms, root, system.id)
     }
 
-    private fun collect(context: Context, roms: Uri, folder: String, system: GameSystem,
-                        pictures: Map<String, Map<String, Uri>>, facts: Map<String, Gamelist.Entry>, told: Map<String, Pair<String, String>>, into: MutableList<Game>, depth: Int) {
+    private fun collect(context: Context, roms: Uri, folder: String, called: String, system: GameSystem,
+                        pictures: Map<String, Map<String, Uri>>, facts: Map<String, Gamelist.Entry>, told: Map<String, Pair<String, String>>, into: MutableList<Game>, sizes: MutableMap<String, Long>, depth: Int) {
+        val switch = system.id == "switch"
         for (e in runCatching { list(context, roms, folder) }.getOrDefault(emptyList())) {
-            if (e.folder) { if (depth < 2 && !e.name.startsWith(".")) collect(context, roms, e.id, system, pictures, facts, told, into, depth + 1); continue }
+            if (e.folder) { if (depth < 2 && !e.name.startsWith(".") && !(switch && SwitchFiles.parts(called, e.name))) collect(context, roms, e.id, e.name, system, pictures, facts, told, into, sizes, depth + 1); continue }
             if (!Systems.accepts(system, e.name)) continue
             val key = Titles.key(e.name)
+            // A game's pictures are its native build's too, though the files aren't called the same.
+            val same = if (switch) SwitchFiles.key(key) else ""
             into += Game(system, e.name, DocumentsContract.buildDocumentUriUsingTree(roms, e.id), pathOf(roms, e.id),
-                pictures.mapNotNull { (kind, all) -> all[key]?.let { kind to it } }.toMap(),
+                pictures.mapNotNull { (kind, all) -> (all[key] ?: if (same.isEmpty()) null else all.entries.firstOrNull { SwitchFiles.key(it.key) == same }?.value)?.let { kind to it } }.toMap(),
                 facts[e.name.lowercase()]?.about.orEmpty().ifEmpty { told[key]?.first.orEmpty() }, facts[e.name.lowercase()]?.facts.orEmpty().ifEmpty { told[key]?.second.orEmpty() })
+            sizes[into.last().id] = e.size
         }
     }
 

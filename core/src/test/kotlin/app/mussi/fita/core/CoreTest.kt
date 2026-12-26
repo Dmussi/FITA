@@ -728,4 +728,18 @@ wide screen and wraps early.
         val assets = generateSequence(java.io.File(".").absoluteFile) { it.parentFile }.map { java.io.File(it, "app/src/main/assets") }.first { it.isDirectory }
         for (f in Mirror.files) assertTrue(f, java.io.File(assets, "mirror/$f").isFile)
     }
+
+    @Test fun aSwitchGameIsOneBoxAndItsNativeBuildAnother() {
+        fun shown(vararg f: Pair<String, Long>) = SwitchFiles.boxes(f.toList()).map { f[it].first }.toSet()
+        val game = "Star Orbit [010055D009F78000][v0].nsp"; val nup = "Star Orbit [010055D009F78000][v131072].nup"
+        // An update can be bigger than its game.
+        assertEquals(setOf(game, nup), shown(game to 10L, "Star Orbit [010055D009F78800][v131072].nsp" to 30L, "Star Orbit Extra Moon [010055D009F79001][v0].nsp" to 2L, nup to 40L,
+            "Star Orbit [010055D009F78000].nutshell" to 1L, "010055D009F78000.nup" to 40L))
+        assertEquals(setOf("Moon Kart.xci"), shown("Moon Kart (UPD) [v65536].nsp" to 5L, "Moon Kart.xci" to 9L, "Moon Kart [DLC].nsp" to 1L))
+        assertEquals(setOf("Orbit 2.nsp", "Orbit 3.nsp", "tool.nro"), shown("Orbit 2.nsp" to -1L, "Orbit 3.nsp" to -1L, "tool.nro" to -1L))
+        assertEquals(setOf("Moon Kart.nutshell"), shown("Moon Kart.nutshell" to 1L))
+        assertEquals(SwitchFiles.key("Star Orbit [010055D009F78000][v0]"), SwitchFiles.key("star orbit"))
+        assertTrue(SwitchFiles.parts("010055D009F78000", "pack") && SwitchFiles.parts("switch", "010055d009f78000-work") && !SwitchFiles.parts("switch", "pack"))
+        assertTrue(!SwitchFiles.extra("Updated Classics (USA).nsp") && !SwitchFiles.extra("Orbit [v196608].xci"))
+    }
 }

@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import app.mussi.fita.core.SwitchFiles
 import app.mussi.fita.core.Systems
 
 /** FITA plays nothing itself: it hands a game to the player's own emulators. */
@@ -25,6 +26,9 @@ object Emulators {
 
     private val RETROARCH = listOf("com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32")
     private const val SWITCH = "android.nfc.action.TECH_DISCOVERED"
+
+    /** Makes Switch games into Android ones. What it built opens only there; any other Switch game it plays, or offers to build. */
+    private val native = App("Peanuts Native", listOf("dev.nxnative.android.peanuts", "dev.bananative.android"), setOf("switch"), "Launch", By.DATA)
 
     private val apps = listOf(
         App("melonDS", listOf("me.magnum.melonds"), setOf("nds"), "me.magnum.melonds.ui.emulator.EmulatorActivity", By.URI, "uri", "me.magnum.melonds.LAUNCH_ROM"),
@@ -61,9 +65,8 @@ object Emulators {
         App("NetherSX2 Turnip", listOf("xyz.aethersx2.tturnip"), setOf("ps2"), "xyz.aethersx2.android.EmulationActivity", By.TEXT, "bootPath", Intent.ACTION_MAIN),
         App("ARMSX2", listOf("com.armsx2"), setOf("ps2"), "com.armsx2.BootSplashActivity", By.DATA),
         App("ARMSX2 Nightly", listOf("com.armsx2.nightly"), setOf("ps2"), "com.armsx2.BootSplashActivity", By.DATA),
+        native,
     )
-    /** Peanuts Native's own games (.nup) open only there. */
-    private val native = App("Peanuts Native", listOf("dev.nxnative.android.peanuts", "dev.bananative.android"), setOf("switch"), "Launch", By.DATA)
 
     /** RetroArch does these well enough to come first when it is here. */
     private val coreFirst = setOf("gb", "gbc", "gba", "nes", "snes", "n64", "mastersystem", "megadrive", "gamegear", "psx",
@@ -110,10 +113,12 @@ object Emulators {
         all.firstOrNull { it.id == prefs(context).getString(system, null) } ?: all.firstOrNull()
     }
 
+    /** True for a game Peanuts Native plays: its box has the golden N. */
+    fun native(context: Context, game: Game) = game.system.id == "switch" && (SwitchFiles.native(game.file) || chosen(context, "switch")?.app === native)
+
     /** Starts the game. Null when it is on its way, else what to tell the player. */
     fun play(activity: Activity, game: Game): String? {
-        val nup = game.file.endsWith(".nup", true)
-        val choice = if (nup) here(activity, native.packages)?.let { Choice(it, native.name, it, native, null) }
+        val choice = if (SwitchFiles.native(game.file)) here(activity, native.packages)?.let { Choice(it, native.name, it, native, null) }
                 ?: return "This game needs Peanuts Native, which isn't installed."
             else chosen(activity, game.system.id) ?: return "No emulator for ${game.system.name} is installed."
         val intent = if (choice.core != null) retroArch(choice.pkg, choice.core, game.path ?: return "RetroArch can't reach this folder. Pick ROMs on the device or its card.")
