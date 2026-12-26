@@ -758,4 +758,12 @@ wide screen and wraps early.
         assertNull(OwnSync.answer("HTTP/1.0 200 OK\r\nContent-Length: 9\r\n\r\n{}".toByteArray())); assertNull(OwnSync.answer(ByteArray(0)))
         assertTrue(String(OwnSync.question("POST", "/rest/x", "k", "{}".toByteArray())).endsWith("Content-Length: 2\r\n\r\n{}"))
     }
+
+    @Test fun aSlowDeviceIsToldFromAStumble() {
+        fun run(every: Float, dt: (Int) -> Float): Boolean { val p = Pace(every); return (0 until 100).map { p.slow(dt(it)) }.any { it } }
+        assertFalse(run(1 / 60f) { 1 / 60f }); assertTrue(run(1 / 60f) { 1 / 30f })
+        // Now and then a long frame, and a fast screen at seventy: both fine.
+        assertFalse(run(1 / 60f) { if (it % 4 == 0) .09f else 1 / 60f }); assertFalse(run(1 / 120f) { 1 / 70f }); assertTrue(run(1 / 120f) { 1 / 45f })
+        for (s in listOf(Shaders.ROOM_FRAGMENT, Shaders.SOLID_FRAGMENT)) { assertTrue(Shaders.light(s).startsWith("#version 300 es\n#define LIGHT\n")); assertEquals(Regex("#if").findAll(s).count(), Regex("#endif").findAll(s).count()) }
+    }
 }

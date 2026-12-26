@@ -601,7 +601,7 @@ class MainActivity : Activity() {
             .row("Back") { settings() }.open()
     }
 
-    private fun looked() { shelf.look(); SecondView.look() }
+    private fun looked() { shelf.effort(); shelf.look(); SecondView.look() }
     private fun looks() {
         LookPanel(this, ::looked, Pair({ prefs.getBoolean("capy", true) }, { on: Boolean -> prefs.edit().putBoolean("capy", on).apply(); shelf.capy(on) })) {
             runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), PICTURE) }.onFailure { toast("This device has no picture picker.") }

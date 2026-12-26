@@ -133,6 +133,8 @@ object SyncEngine {
     internal fun launch(c: Context): Process = ProcessBuilder(binary(c).path, "serve").directory(home(c)).redirectErrorStream(true).redirectOutput(log(c)).apply {
         environment().putAll(mapOf("HOME" to home(c).path, "TMPDIR" to c.cacheDir.path, "STHOMEDIR" to home(c).path, "STGUIADDRESS" to "unix://${socket(c).path}", "STGUIAPIKEY" to key(c),
             "STNORESTART" to "1", "STNOUPGRADE" to "1", "STNOBROWSER" to "1", "STLOGLEVEL" to "WARN"))
+        // On a small device it takes two of the processor's cores at most, and little memory: the shelf and the game come first.
+        if (Speed.small(c)) environment().putAll(mapOf("GOMAXPROCS" to "2", "GOMEMLIMIT" to "128MiB"))
     }.start()
 
     /** The first time: its name, and nothing sent to anyone about how it is used. Its ports are its own, so a Syncthing app keeps the usual ones. */

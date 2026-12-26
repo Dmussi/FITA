@@ -31,10 +31,11 @@ class BoxArt(val front: Bitmap, val pictures: Map<Picture, Bitmap>, val glow: Bi
 class InnerArt(val pictures: Map<Picture, Bitmap>, val play: Float)
 
 object Art {
-    private const val EDGE = 720
+    /** A cover's longer side: smaller on a device with little memory. */
+    @Volatile var edge = 720
     private val bold: Typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
 
-    fun load(context: Context, uri: Uri?, edge: Int = EDGE): Bitmap? = uri?.let {
+    fun load(context: Context, uri: Uri?, edge: Int = this.edge): Bitmap? = uri?.let {
         runCatching {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, it)) { d, info, _ ->
                 d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -48,7 +49,7 @@ object Art {
         val scan = load(context, game.art["covers"])
         val aspect = scan?.let { it.width / it.height.toFloat() }
         val (w, h) = boxOf(aspect)
-        val tall = EDGE
+        val tall = edge
         val front = scan ?: printed(game, (tall * w / max(w, h)).toInt(), (tall * h / max(w, h)).toInt())
         val glow = Bitmap.createScaledBitmap(front, 16, 16, true).let { soften(it) }
         val mean = average(glow)
