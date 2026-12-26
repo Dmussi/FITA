@@ -282,7 +282,7 @@ Still stuck? [Open an issue](https://github.com/Dmussi/FITA/issues) with a photo
 
 FITA has no account of its own, no ads and no tracking. Your library, play time and Cappy stay on your device. It goes online only for these, and only when you use them:
 
-- **GitHub**, to look for a new FITA and the list for Get Apps, and the makers' own pages for the apps you install.
+- **GitHub**, to look for a new FITA, the list for Get Apps, the games of the month and RetroArch's shaders, and the makers' own pages for the apps you install.
 - **The libretro project**, for covers.
 - **ScreenScraper** and its community, for artwork and descriptions.
 - **RetroAchievements**, your **RomM** server and **Syncthing** on your device, if you connect them.
