@@ -10,19 +10,19 @@ android {
         applicationId = "app.mussi.fita.launcher"
         minSdk = 28
         targetSdk = 35
-        versionCode = 134
-        versionName = "1.6.1"
+        versionCode = 135
+        versionName = "1.7.0"
         resValue("string", "app_name", "FITA")
         // FITA's name at Google, for saves in Google Drive. An app on a device
         // can't hide it, and Google doesn't count on that. Without it the
         // Google Drive row isn't there.
-        resValue("string", "drive_id", System.getenv("FITA_DRIVE_ID").orEmpty())
+        resValue("string", "drive_id", System.getenv("FITA_DRIVE_ID").orEmpty().trim())
         // FITA's key at ScreenScraper, not in plain sight: they ask for that.
         fun veiled(name: String) = System.getenv(name).orEmpty().trim().toByteArray().withIndex().joinToString("") { (i, b) -> "%02x".format((b.toInt() xor (i * 7 + 41)) and 255) }
         resValue("string", "scraper_id", veiled("SCREENSCRAPER_DEV_ID"))
         resValue("string", "scraper_key", veiled("SCREENSCRAPER_DEV_PASSWORD"))
         resValue("string", "scraper_name", System.getenv("SCREENSCRAPER_SOFTNAME").orEmpty().trim().ifBlank { "FITA" })
-        resValue("string", "drive_secret", System.getenv("FITA_DRIVE_SECRET").orEmpty())
+        resValue("string", "drive_secret", System.getenv("FITA_DRIVE_SECRET").orEmpty().trim())
     }
     // The previews' one key (android.yml). Named here because Android's build
     // looks for its debug key in another folder on GitHub's machines, and made

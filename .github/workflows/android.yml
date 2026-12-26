@@ -54,12 +54,35 @@ jobs:
       - run: gradle :core:test :app:assembleDebug :app:assembleRelease
         env:
           FITA_PREVIEW_KEY: /home/runner/.android/debug.keystore
-          FITA_DRIVE_ID: ${{ secrets.FITA_DRIVE_ID }}
-          FITA_DRIVE_SECRET: ${{ secrets.FITA_DRIVE_SECRET }}
+          # Previews only, until Google lets everyone sign in and not just FITA's testers.
+          FITA_DRIVE_ID: ${{ !startsWith(github.ref, 'refs/tags/') && secrets.FITA_DRIVE_ID || '' }}
+          FITA_DRIVE_SECRET: ${{ !startsWith(github.ref, 'refs/tags/') && secrets.FITA_DRIVE_SECRET || '' }}
           SCREENSCRAPER_DEV_ID: ${{ secrets.SCREENSCRAPER_DEV_ID }}
           SCREENSCRAPER_DEV_PASSWORD: ${{ secrets.SCREENSCRAPER_DEV_PASSWORD }}
           SCREENSCRAPER_SOFTNAME: ${{ secrets.SCREENSCRAPER_SOFTNAME }}
           THEGAMESDB_API_KEY: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.THEGAMESDB_API_KEY || '' }}
+      # Asks Google whether it knows them. Only its answer's name is shown.
+      - name: Google Drive's codes
+        if: github.event_name != 'pull_request'
+        env:
+          ID: ${{ secrets.FITA_DRIVE_ID }}
+          KEY: ${{ secrets.FITA_DRIVE_SECRET }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.error, urllib.parse, urllib.request
+          i, k = os.environ['ID'].strip(), os.environ['KEY'].strip()
+          print('ID there:', bool(i), '- looks right:', i.endswith('.apps.googleusercontent.com'), '- secret there:', bool(k))
+          def ask(path, **form):
+              try: return json.load(urllib.request.urlopen('https://oauth2.googleapis.com/' + path, urllib.parse.urlencode(form).encode(), timeout=20)), 200
+              except urllib.error.HTTPError as e: return json.loads(e.read() or b'{}'), e.code
+              except OSError as e: return {'error': type(e).__name__}, 0
+          if i:
+              a, c = ask('device/code', client_id=i, scope='https://www.googleapis.com/auth/drive.file')
+              print('Signing in:', c, a.get('error', 'gives a code'), '-', a.get('error_description', ''))
+              if 'device_code' in a:
+                  b, c = ask('token', client_id=i, client_secret=k, device_code=a['device_code'], grant_type='urn:ietf:params:oauth:grant-type:device_code')
+                  print('Secret:', c, b.get('error'), '(authorization_pending is right)')
+          PY
       - name: Syncthing is in both
         run: for a in debug/app-debug release/app-release-unsigned; do unzip -l app/build/outputs/apk/$a.apk | grep "lib/arm64-v8a/libsyncthing.so"; ls -l app/build/outputs/apk/$a.apk; done
       - name: Preview's key
