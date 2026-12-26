@@ -136,7 +136,7 @@ RetroArch cores are all listed, since Android doesn't let FITA see which ones yo
 
 On a dual-screen handheld the second screen opens by itself. It shows the box, screenshots, logo, description, guide and achievements of the game in front. Tap or swipe to turn the page. During a game it keeps showing that game's guide and achievements.
 
-**Cappy keeps you company there while you play.** She has a game of her own, eats, plays and naps. Tap her to pet her, or tap the floor and she comes to you. Swipe for the other pages. If you'd rather not have her there, turn off **Settings > Cappy While You Play**.
+**Cappy keeps you company there while you play.** She has a game of her own, eats, plays and naps. When you unlock an achievement she jumps for joy, usually within a minute, and gets coins for it. You need to be signed in to RetroAchievements in FITA and in your emulator. Tap her to pet her, or tap the floor and she comes to you. Swipe for the other pages. If you'd rather not have her there, turn off **Settings > Cappy While You Play**.
 
 ![The second screen](pictures/second.jpg)
 
@@ -162,6 +162,8 @@ All of it stays on your device.
 ### Games of the month
 
 **Menu > Community** shows what the [Retro Handhelds](https://retrohandhelds.gg) Discord is playing this month. GotX is its game club: a few games each month, picked by its members. FITA shows which of them are on your shelf, and **A** takes you there. The list is read once a day from the club's own post.
+
+**Cappy's challenge:** beat one of them and set it to Beaten (**X** on the Community page, or **Menu > Status**). You get the month's badge on your profile, and Cappy gets coins: 30 for a game of the month, 50 for a game of the quarter, 10 for a short one.
 
 ![Play time](pictures/time.jpg)
 

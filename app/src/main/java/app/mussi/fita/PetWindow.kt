@@ -222,10 +222,10 @@ class PetWindow(private val activity: Activity, played: Long) : GlassDialog(acti
 
         val before = pet.at
         pet.pass(System.currentTimeMillis())
-        val earned = pet.earn(played); val gift = pet.gift(today())
+        val earned = pet.earn(played); val gift = pet.gift(today()); val won = Rewards.collect(activity); pet.coins += won.coins
         PetHome.keep(activity, pet)
-        val news = listOfNotNull(if (earned > 0) "+$earned ${if (earned == 1) "coin" else "coins"} for playing" else null, if (gift > 0) "+$gift from today's present" else null).joinToString("  ·  ")
-        if (!pet.asleep) { pose(Pet.Pose.WAVE, 2.4f) }
+        val news = listOfNotNull(if (earned > 0) "+$earned ${if (earned == 1) "coin" else "coins"} for playing" else null, if (gift > 0) "+$gift from today's present" else null).plus(won.news).joinToString("  ·  ")
+        if (!pet.asleep) { pose(if (won.coins > 0) Pet.Pose.HURRAY else Pet.Pose.WAVE, 2.4f) }
         if (news.isNotEmpty()) { say(news, 4.5f); room.post { room.float(if (gift > 0) Pet.Item.GIFT else Pet.Item.COIN, 3); Sounds.play(Sounds.Of.COIN) } } else if (pet.at - before > 20 * 3_600_000L) say("Cappy is so happy to see you!", 3f)
         to(Row.HOME)
     }

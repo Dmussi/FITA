@@ -663,6 +663,7 @@ wide screen and wraps early.
         val c = Company("Tetris", kotlin.random.Random(3)); repeat(200) { c.step(.05f) }
         assertTrue(c.touch(c.x, .1f)); assertTrue(c.pose == Pet.Pose.LOVED || c.pose == Pet.Pose.HUG)
         assertTrue(!c.touch(.8f, .1f)); assertTrue(c.running); repeat(60) { c.step(.05f) }; assertEquals(.8f, c.x, .001f)
+        c.cheer("You got it!"); assertEquals(Pet.Pose.HURRAY, c.pose); assertEquals("You got it!", c.says); assertEquals(1, c.cheers); repeat(80) { c.step(.05f) }; assertEquals(Pet.Pose.HURRAY, c.pose); repeat(40) { c.step(.05f) }; assertTrue(c.pose != Pet.Pose.HURRAY)
         // Late at night she mostly sleeps.
         val n = Company("Tetris", kotlin.random.Random(5)).apply { late = true }; var z = 0; repeat(36000) { n.step(.1f); if (n.asleep) z++ }; assertTrue("$z", z > 15000)
     }

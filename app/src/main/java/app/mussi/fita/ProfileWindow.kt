@@ -34,7 +34,7 @@ import java.util.concurrent.Executors
  */
 object Community {
     class Pick(val kind: String, val label: String, val title: String, val consoles: List<String>, val hours: Int)
-    class Month(val name: String, val theme: String, val post: String, val discord: String, val picks: List<Pick>)
+    class Month(/** "2026-12" */ val id: String, val name: String, val theme: String, val post: String, val discord: String, val picks: List<Pick>)
 
     private const val FROM = "https://raw.githubusercontent.com/Dmussi/FITA/community/gotx.json"
     private const val ABOUT = "https://retrohandhelds.gg/gotx-what-is-it/"
@@ -49,8 +49,11 @@ object Community {
             Pick(p.optString("kind"), p.optString("label").take(40), p.getString("title").take(90), p.optJSONArray("consoles")?.let { c -> (0 until c.length()).map { c.getString(it) } }.orEmpty(), p.optInt("hours"))
         }
         val month = runCatching { YearMonth.parse(o.optString("month")).let { "${it.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.ENGLISH)} ${it.year}" } }.getOrDefault("This month")
-        Month(month, o.optString("headline").take(90), web("article", ABOUT), web("discord", DISCORD), picks).takeIf { picks.isNotEmpty() }
+        Month(o.optString("month"), month, o.optString("headline").take(90), web("article", ABOUT), web("discord", DISCORD), picks).takeIf { picks.isNotEmpty() }
     }.getOrNull()
+
+    /** The list as it is here. */
+    fun kept(c: Context): Month? = file(c).let { if (it.isFile) read(it.readText()) else null }
 
     /** Never on the main thread. What is here already when it is new enough or there is no internet. */
     fun month(c: Context): Month? {
@@ -59,7 +62,7 @@ object Community {
             val b = Store.bytes(FROM, 1 shl 18)
             if (read(b.toString(Charsets.UTF_8)) != null) { val next = File(c.filesDir, "gotx.new"); next.writeBytes(b); next.renameTo(f) }
         }
-        return if (f.isFile) read(f.readText()) else null
+        return kept(c)
     }
 }
 
@@ -182,6 +185,7 @@ class ProfileWindow(private val activity: Activity, private val library: List<Ga
         fact("Play time", Played.time(plays.total()).ifEmpty { "Nothing yet" }); fact("Games played", "$played of ${library.size}")
         fact("Streak", days(now)); fact("Best streak", days(best))
         fact("Beaten", "${library.count { marks.of(it).let { m -> m == Mark.BEATEN || m == Mark.COMPLETED } }}")
+        Rewards.badges(activity).size.let { if (it > 0) fact("Club badges", "★ $it") }
         fact("Cappy", "Level ${PetHome.load(activity).level}")
         if (Trophies.player(activity) != null) score?.let { (p, r) -> fact("RetroAchievements", "%,d points".format(p)); if (r > 0) fact("Rank", "#%,d".format(r)) } ?: fact("RetroAchievements", "…")
         val top = library.mapNotNull { g -> plays.of(g)?.let { g to it } }.filter { it.second.seconds >= 60 }.sortedByDescending { it.second.seconds }.take(20)
@@ -251,7 +255,8 @@ class ProfileWindow(private val activity: Activity, private val library: List<Ga
         body.addView(LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL; background = Glass.panel(activity); setPadding(dp(14), dp(12), dp(14), dp(10))
             addView(Glass.text(activity, 17f, bold = true).apply { text = "${m.name}  ·  ${m.theme}"; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(8), 0, dp(8), 0) })
-            addView(Glass.text(activity, 13f, Glass.MUTED).apply { text = "GotX, the game club of the Retro Handhelds Discord. $here of ${games.size} on your shelf."; setPadding(dp(8), dp(3), dp(8), dp(10)) })
+            addView(Glass.text(activity, 13f, Glass.MUTED).apply { text = "GotX, the game club of the Retro Handhelds Discord. $here of ${games.size} on your shelf."; setPadding(dp(8), dp(3), dp(8), dp(4)) })
+            addView(Glass.text(activity, 14f, Glass.MINT, bold = true).apply { text = if (m.id in Rewards.badges(activity)) "★ This month's badge is yours. Each game you beat brings Cappy more coins." else "Cappy's challenge: beat one of them for this month's badge and coins for her."; setPadding(dp(8), 0, dp(8), dp(10)) })
             addView(rolls(list(all)), LinearLayout.LayoutParams(-1, 0, 1f))
         }, FrameLayout.LayoutParams(-1, -1))
     }
@@ -286,7 +291,11 @@ class ProfileWindow(private val activity: Activity, private val library: List<Ga
         fun pick(activity: Activity, marks: Marks, game: Game, then: () -> Unit) {
             val now = marks.of(game)
             val menu = GlassMenu(activity, game.title, "Where are you with it?")
-            for (m in Mark.entries) menu.row(if (m == now) "✓  ${m.label}" else m.label) { marks.set(game, m); then() }
+            for (m in Mark.entries) menu.row(if (m == now) "✓  ${m.label}" else m.label) {
+                marks.set(game, m); then()
+                val won = if (m == Mark.BEATEN || m == Mark.COMPLETED) Rewards.beaten(activity, game) else null
+                if (won != null) { Sounds.play(Sounds.Of.COIN); GlassMenu(activity, "You beat a game of the month!", "${game.title} is done." + (if (won.badge != null) " The badge of ${won.badge} is yours." else "") + " Cappy gets ${won.coins} coins for it: they wait in her room.", R.drawable.capy_excited).row("Hooray!") {}.open() }
+            }
             menu.row("No Status") { marks.set(game, null); then() }
             menu.open(now?.ordinal ?: 0)
         }

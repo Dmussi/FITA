@@ -62,6 +62,9 @@ object Trophies {
         return points
     }
 
+    /** Never on the main thread. What the player unlocked in the last [minutes]; nothing signed out or offline. */
+    fun recent(context: Context, minutes: Int): List<Unlocks.Unlock> { val p = prefs(context); return runCatching { TrophyData.recent(ask(p.getString("user", null)!!, p.getString("key", null)!!, "API_GetUserRecentAchievements", "&m=$minutes")) }.getOrDefault(emptyList()) }
+
     /** Never on the main thread. Points and rank, or null signed out or offline. */
     fun score(context: Context): Pair<Int, Int>? { val p = prefs(context); return runCatching { TrophyData.score(ask(p.getString("user", null)!!, p.getString("key", null)!!, "API_GetUserSummary", "&g=0&a=0")) }.getOrNull() }
 

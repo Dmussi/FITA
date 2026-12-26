@@ -33,6 +33,10 @@ object TrophyData {
     fun games(body: String): List<Pair<Int, String>> = runCatching { JSONArray(body).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } }.getOrDefault(emptyList())
         .filter { it.optInt("ID") > 0 && it.optInt("NumAchievements", 1) > 0 }.map { it.getInt("ID") to it.words("Title") }
 
+    /** What was unlocked lately. The same one twice, once in each mode, is one. */
+    fun recent(body: String): List<Unlocks.Unlock> = runCatching { JSONArray(body).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } }.getOrDefault(emptyList())
+        .filter { it.optInt("AchievementID") > 0 }.map { Unlocks.Unlock(it.getInt("AchievementID"), it.words("Title"), it.optInt("Points")) }
+
     /** Points and place among all players; 0 when the site gives none. */
     fun score(body: String): Pair<Int, Int>? = player(body)?.let { it.second to JSONObject(body).optInt("Rank") }
 

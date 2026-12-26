@@ -359,7 +359,9 @@ class MainActivity : Activity() {
             playing = true; played = game
             if (both) second.close()
             // Without a second screen the guide goes over the game.
-            if (both || !second.on || second.other() == null) GuideButton.show(this, game)
+            val alone = both || !second.on || second.other() == null
+            if (alone) GuideButton.show(this, game)
+            Unlocks.start(this, game, if (alone) null else SecondView::cheer)
         } else {
             plays.forget(); second.alone(); second.start(); shelf.returned()
             if (Emulators.choices(this, game.system.id).isEmpty()) missing(game.system.name) else toast(problem)
@@ -372,6 +374,7 @@ class MainActivity : Activity() {
         GuideButton.hide()
         if (playing) { playing = false; shelf.returned() }
         if (plays.finish()) label()
+        Unlocks.finish(this) { n, coins -> if (!isDestroyed) toast("$n new ${if (n == 1) "achievement" else "achievements"}! $coins ${if (coins == 1) "coin waits" else "coins wait"} for Cappy") }
         settle()
         reach()
         shelf.look()

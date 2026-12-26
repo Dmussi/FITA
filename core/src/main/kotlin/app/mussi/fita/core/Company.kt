@@ -52,6 +52,11 @@ class Company(private val title: String, private val chance: Random = Random.Def
         } else if (time > lasts) next()
     }
 
+    /** How often there was something to celebrate: stars go up each time. */
+    var cheers = 0; private set
+    /** The player did something great. She drops whatever she is doing. */
+    fun cheer(what: String) { x = x.coerceIn(.14f, .86f); begin(Pet.Pose.HURRAY); lasts = 5f; say(what); cheers++ }
+
     private fun words(half: Int): String = when {
         late -> "It's late. One more level, then bed?"
         half == 1 -> "Half an hour already! Going well?"

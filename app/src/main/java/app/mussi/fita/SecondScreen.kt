@@ -400,6 +400,11 @@ class SecondView(context: Context) : FrameLayout(context) {
         fun play(with: Boolean) { wanted = with; here = with; company = null; up?.render() }
         /** Opens the guide of the game shown. False with no second screen up. */
         fun note() { up?.guide?.note() }
+        /** Something was unlocked: Cappy is as happy about it as the player. */
+        fun cheer(new: List<Unlocks.Unlock>) {
+            val c = company?.second ?: return
+            c.cheer(if (new.size == 1) "You got “${new[0].title}”! +${new[0].coins}" else "${new.size} achievements at once! +${new.sumOf { it.coins }}"); up?.cappy?.getChildAt(0)?.invalidate()
+        }
         /** Turns to the game's achievements. False with no second screen up. */
         fun trophies(): Boolean { val v = up ?: return false; v.page = Page.TROPHIES; here = false; reading = null; v.render(); return true }
         /** Another room or colour. */

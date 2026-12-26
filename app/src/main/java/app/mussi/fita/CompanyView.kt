@@ -35,7 +35,9 @@ class CompanyView(context: Context, private val company: Company, private val sa
     private fun <T> asset(name: String, use: (java.io.InputStream) -> T): T? = runCatching { context.assets.open(name).use(use) }.getOrNull()
     private val room = runCatching { Look.open(context, false).use { BitmapFactory.decodeStream(it) } }.getOrNull()
     private val steps: Bitmap? = asset("steps.webp") { BitmapFactory.decodeStream(it) }
-    private val heart: Bitmap? = asset("petitems.webp") { s -> BitmapFactory.decodeStream(s)?.let { all -> val c = all.width / 8; val i = Pet.Item.HEART.ordinal; Bitmap.createBitmap(all, i % 8 * c, i / 8 * c, c, c) } }
+    private val items: Bitmap? = asset("petitems.webp") { BitmapFactory.decodeStream(it) }
+    private fun item(i: Pet.Item): Bitmap? = items?.let { all -> val c = all.width / 8; Bitmap.createBitmap(all, i.ordinal % 8 * c, i.ordinal / 8 * c, c, c) }
+    private val heart = item(Pet.Item.HEART); private val star = item(Pet.Item.STAR); private val coin = item(Pet.Item.COIN)
     /** The pose she is in; the ones before it are let go. */
     private var pose: Pet.Pose? = null
     private var picture: Bitmap? = null
@@ -46,6 +48,7 @@ class CompanyView(context: Context, private val company: Company, private val sa
     private var last = 0L
     private var night = 0f
     private var hearts = 0L
+    private var stars = 0L; private var cheered = company.cheers
     private var line: String? = null
     private val ground get() = height * .86f
     private val tall get() = min(height * .50f, width * .46f)
@@ -63,6 +66,7 @@ class CompanyView(context: Context, private val company: Company, private val sa
         val now = SystemClock.uptimeMillis(); val dt = if (last == 0L) 0f else min(.5f, (now - last) / 1000f); last = now
         company.step(dt)
         if (company.says != line) { line = company.says; val l = line; post { said(l) } }
+        if (company.cheers != cheered) { cheered = company.cheers; stars = now }
         val w = width.toFloat(); val h = height.toFloat()
         room?.let { r -> val k = max(w / r.width, h / r.height); to.set((w - r.width * k) / 2, h - r.height * k, (w + r.width * k) / 2, h); c.drawBitmap(r, null, to, paint) }
         night += ((if (company.asleep) 1f else 0f) - night) * min(1f, dt * 1.5f)
@@ -94,6 +98,14 @@ class CompanyView(context: Context, private val company: Company, private val sa
             val s = tall * (.13f + .03f * k); val hx = x + (k - 1) * tall * .3f + sin(f * 8f) * s * .15f; val hy = ground - tall * (.8f + .4f * f)
             paint.alpha = (255 * min(1f, f * 8f) * (1f - max(0f, f - .6f) / .4f)).toInt(); to.set(hx - s / 2, hy - s / 2, hx + s / 2, hy + s / 2); c.drawBitmap(b, null, to, paint); paint.alpha = 255
         } }
+        // Stars and coins go up around her when something was unlocked.
+        val lit = (now - stars) / 1000f
+        if (stars != 0L && lit < 4.6f) for (k in 0 until 14) {
+            val f = (lit - k * .2f) / 1.9f; if (f <= 0f || f >= 1f) continue
+            val b = (if (k % 3 == 2) coin else star) ?: continue
+            val side = (k * 5 % 14) / 13f * 2 - 1; val s = tall * (.11f + .03f * (k % 3)); val sx = x + side * tall * (.45f + .2f * f); val sy = ground - tall * (.25f + .15f * (k % 4) + .75f * f)
+            paint.alpha = (255 * min(1f, f * 8f) * (1f - max(0f, f - .6f) / .4f)).toInt(); c.save(); c.rotate(side * 40f * f, sx, sy); to.set(sx - s / 2, sy - s / 2, sx + s / 2, sy + s / 2); c.drawBitmap(b, null, to, paint); c.restore(); paint.alpha = 255
+        }
         if (isShown) postDelayed(again, (company.pace * 1000).toLong()) else last = 0L
     }
 
