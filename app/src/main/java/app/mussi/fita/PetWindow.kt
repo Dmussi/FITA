@@ -41,12 +41,15 @@ object PetHome {
     private fun file(c: Context) = File(c.filesDir, "cappy.json")
     fun load(c: Context): Pet = runCatching {
         val o = JSONObject(file(c).readText()); fun f(n: String) = o.getDouble(n).toFloat()
-        Pet(f("food"), f("joy"), f("rest"), f("clean"), o.getInt("coins"), f("love"), o.getLong("at"), o.getBoolean("asleep"), o.getLong("paid"), o.getLong("gift"), o.optLong("gameDay"), o.optInt("gameCoins"))
+        Pet(f("food"), f("joy"), f("rest"), f("clean"), o.getInt("coins"), f("love"), o.getLong("at"), o.getBoolean("asleep"), o.getLong("paid"), o.getLong("gift"), o.optLong("gameDay"), o.optInt("gameCoins"),
+            o.optString("wardrobe").split(' ').mapNotNull(::outfit).toMutableSet(), outfit(o.optString("wears")))
     }.getOrElse { Pet(at = System.currentTimeMillis()) }
+    private fun outfit(name: String) = Pet.Outfit.entries.firstOrNull { it.name == name }
     fun keep(c: Context, p: Pet) { runCatching {
         val next = File(c.filesDir, "cappy.new")
         next.writeText(JSONObject().put("food", p.food).put("joy", p.joy).put("rest", p.rest).put("clean", p.clean).put("coins", p.coins).put("love", p.love).put("at", p.at).put("asleep", p.asleep)
-            .put("paid", p.paid).put("gift", p.giftDay).put("gameDay", p.gameDay).put("gameCoins", p.gameCoins).toString())
+            .put("paid", p.paid).put("gift", p.giftDay).put("gameDay", p.gameDay).put("gameCoins", p.gameCoins)
+            .put("wardrobe", p.wardrobe.joinToString(" ") { it.name }).put("wears", p.wears?.name ?: "").toString())
         next.renameTo(file(c))
     } }
 }
@@ -62,6 +65,8 @@ class CapyRoom(context: Context) : View(context) {
     @Suppress("DEPRECATION") private val poses = asset("pet.webp") { BitmapRegionDecoder.newInstance(it, false) }
     private val steps: Bitmap? = asset("steps.webp") { BitmapFactory.decodeStream(it) }
     private val ready = HashMap<Pet.Pose, Bitmap>()
+    /** A small one of her, for a button. */
+    fun small(p: Pet.Pose): Bitmap? = picture(p)?.let { Bitmap.createScaledBitmap(it, 144, 144, true) }
     private fun picture(p: Pet.Pose): Bitmap? = ready[p] ?: runCatching { val c = poses!!.width / 4; val x = p.ordinal % 4 * c; val y = p.ordinal / 4 * c; poses.decodeRegion(Rect(x, y, x + c, y + c), null) }.getOrNull()?.also { ready[p] = it }
 
     /** How far up from the lower edge she sits, in pixels. */
@@ -131,7 +136,7 @@ class CapyRoom(context: Context) : View(context) {
         val land = if (t < .35f) sin(t / .35f * PI.toFloat()) * .07f else 0f
         val lively = pose in JUMPY
         val up = if (lively) abs(sin(t * 6f)) * tall * .06f else 0f
-        val turn = when (pose) { Pet.Pose.WAVE, Pet.Pose.LOVED, Pet.Pose.HUG, Pet.Pose.THUMB -> sin(t * 5f) * 1.8f; Pet.Pose.MELON, Pet.Pose.GAME, Pet.Pose.BALL -> sin(t * 9f) * 1.1f; else -> 0f }
+        val turn = when (pose) { Pet.Pose.WAVE, Pet.Pose.LOVED, Pet.Pose.HUG, Pet.Pose.THUMB, Pet.Pose.TROPHY -> sin(t * 5f) * 1.8f; Pet.Pose.DANCE -> sin(t * 8f) * 7f; Pet.Pose.MELON, Pet.Pose.GAME, Pet.Pose.BALL -> sin(t * 9f) * 1.1f; else -> 0f }
         val breath = 1f + sin(now % 100_000 / 1000f * if (pose == Pet.Pose.SLEEP) 1.6f else 2.6f) * .010f
         shadow(c, w / 2, ground - tall * .012f, tall * .46f * (1f - up / tall * 2), 1f)
         c.save(); c.translate(w / 2, ground - up); c.rotate(turn); c.scale(1f + land, breath * (1f - land))
@@ -161,14 +166,14 @@ class CapyRoom(context: Context) : View(context) {
     private companion object {
         /** Where the ground is in a pose's cell. */
         const val FEET = 424f / 448f
-        val JUMPY = setOf(Pet.Pose.HURRAY, Pet.Pose.KICK)
+        val JUMPY = setOf(Pet.Pose.HURRAY, Pet.Pose.KICK, Pet.Pose.JUMP, Pet.Pose.DANCE)
     }
 }
 
 /** A visit to Cappy: feed her, play, bathe her, let her sleep. */
 class PetWindow(private val activity: Activity, played: Long) : GlassDialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen) {
-    private class Tile(val item: Pet.Item, val name: String, val note: String, val dull: Boolean, val does: () -> Unit)
-    private enum class Row { HOME, FOOD, PLAY }
+    private class Tile(val item: Pet.Item, val name: String, val note: String, val dull: Boolean, val pose: Pet.Pose? = null, val does: () -> Unit)
+    private enum class Row { HOME, FOOD, PLAY, DRESS }
 
     private val dp = { v: Int -> Glass.dp(activity, v) }
     private val pet = PetHome.load(activity)
@@ -223,9 +228,10 @@ class PetWindow(private val activity: Activity, played: Long) : GlassDialog(acti
         val before = pet.at
         pet.pass(System.currentTimeMillis())
         val earned = pet.earn(played); val gift = pet.gift(today()); val won = Rewards.collect(activity); pet.coins += won.coins
+        if (Rewards.badges(activity).isNotEmpty()) pet.wardrobe += Pet.Outfit.MEDAL
         PetHome.keep(activity, pet)
         val news = listOfNotNull(if (earned > 0) "+$earned ${if (earned == 1) "coin" else "coins"} for playing" else null, if (gift > 0) "+$gift from today's present" else null).plus(won.news).joinToString("  ·  ")
-        if (!pet.asleep) { pose(if (won.coins > 0) Pet.Pose.HURRAY else Pet.Pose.WAVE, 2.4f) }
+        if (!pet.asleep) { pose(if (won.coins > 0) Pet.Pose.TROPHY else Pet.Pose.WAVE, 2.4f) }
         if (news.isNotEmpty()) { say(news, 4.5f); room.post { room.float(if (gift > 0) Pet.Item.GIFT else Pet.Item.COIN, 3); Sounds.play(Sounds.Of.COIN) } } else if (pet.at - before > 20 * 3_600_000L) say("Cappy is so happy to see you!", 3f)
         to(Row.HOME)
     }
@@ -269,18 +275,20 @@ class PetWindow(private val activity: Activity, played: Long) : GlassDialog(acti
         fun act(a: Pet.Act) = Tile(a.item, a.label, if (a.level > pet.level) "Level ${a.level}" else if (a.price > 0) "${a.price} coins" else if (Pet.Need.FOOD in a.gives) "Free" else "", a.level > pet.level || a.price > pet.coins) { does(a) }
         tiles = when (where) {
             Row.HOME -> listOf(Tile(Pet.Item.BOWL, "Feed", "", pet.asleep) { if (awake()) to(Row.FOOD) }, Tile(Pet.Item.PAD, "Play", "", pet.asleep) { if (awake()) to(Row.PLAY) }, Tile(Pet.Item.SOAP, "Bath", "", pet.asleep) { does(Pet.Act.BATH) },
-                Tile(Pet.Item.PILLOW, if (pet.asleep) "Wake Up" else "Sleep", "", false) { sleep() }, Tile(Pet.Item.HEART, "Cuddle", "", pet.asleep) { does(Pet.Act.CUDDLE) })
+                Tile(Pet.Item.PILLOW, if (pet.asleep) "Wake Up" else "Sleep", "", false) { sleep() }, Tile(Pet.Item.HEART, "Cuddle", "", pet.asleep) { does(Pet.Act.CUDDLE) }, Tile(Pet.Item.GIFT, "Dress Up", "", pet.asleep, pet.wears?.pose ?: Pet.Pose.KING) { if (awake()) to(Row.DRESS) })
             Row.FOOD -> listOf(Pet.Act.MELON, Pet.Act.DRINK, Pet.Act.POPCORN, Pet.Act.BURGER).map(::act)
-            Row.PLAY -> listOf(Tile(Pet.Item.STAR, "Catch Treats", "Earn coins", pet.rest < 15f) { start() }) + listOf(Pet.Act.BALL, Pet.Act.FOOTBALL, Pet.Act.VIDEO, Pet.Act.SUN).map { a -> act(a).let { if (a == Pet.Act.SUN) Tile(Pet.Item.MUSIC, it.name, it.note, it.dull, it.does) else it } }
+            Row.PLAY -> listOf(Tile(Pet.Item.STAR, "Catch Treats", "Earn coins", pet.rest < 15f) { start() }) + listOf(Pet.Act.BALL, Pet.Act.FOOTBALL, Pet.Act.VIDEO, Pet.Act.SUN).map { a -> act(a).let { if (a == Pet.Act.SUN) Tile(Pet.Item.MUSIC, it.name, it.note, it.dull, null, it.does) else it } }
+            Row.DRESS -> listOf(Tile(Pet.Item.HEART, "Just Cappy", if (pet.wears == null) "On" else "Yours", false, Pet.Pose.STAND) { wear(null) }) + Pet.Outfit.entries.map { o ->
+                Tile(Pet.Item.HEART, o.label, if (pet.wears == o) "On" else if (o in pet.wardrobe) "Yours" else if (o.price == 0) "Club badge" else "${o.price} coins", o !in pet.wardrobe && (o.price == 0 || o.price > pet.coins), o.pose) { wear(o) } }
         }
         strip.removeAllViews()
         for ((i, t) in tiles.withIndex()) strip.addView(LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(6), dp(8), dp(6), dp(8)); alpha = if (t.dull) .5f else 1f
-            addView(ImageView(activity).apply { setImageBitmap(icon(t.item)) }, LinearLayout.LayoutParams(dp(40), dp(40)))
+            addView(ImageView(activity).apply { setImageBitmap(t.pose?.let(room::small) ?: icon(t.item)) }, LinearLayout.LayoutParams(dp(if (where == Row.DRESS) 54 else 40), dp(if (where == Row.DRESS) 54 else 40)))
             addView(Glass.text(activity, 13f, bold = true).apply { text = t.name; maxLines = 1; gravity = Gravity.CENTER; setPadding(0, dp(5), 0, 0) })
             if (where != Row.HOME) addView(Glass.text(activity, 11f, Glass.MUTED).apply { text = t.note.ifEmpty { " " }; maxLines = 1; gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) })
             setOnClickListener { lit = i; light(); t.does() }
-        }, LinearLayout.LayoutParams(dp(94), -2).apply { setMargins(dp(4), 0, dp(4), 0) })
+        }, LinearLayout.LayoutParams(min(dp(94), (activity.resources.displayMetrics.widthPixels - dp(24)) / tiles.size - dp(8)), -2).apply { setMargins(dp(4), 0, dp(4), 0) })
         hints.text = if (where == Row.HOME) "A  Choose     Y  Cuddle     B  Back to the shelf" else "A  Choose     B  Back"
         light()
     }
@@ -302,10 +310,23 @@ class PetWindow(private val activity: Activity, played: Long) : GlassDialog(acti
         grown(up, a.seconds); settle(); to(row, lit)
     }
 
+    /** What she tries on: once more, and it's bought. */
+    private var tried: Pet.Outfit? = null
+    private fun wear(o: Pet.Outfit?) {
+        if (SystemClock.uptimeMillis() < acting && tried == null) return
+        if (o == null || o in pet.wardrobe) {
+            tried = null; pet.wears = o; PetHome.keep(activity, pet); room.show(o?.pose ?: Pet.Pose.STAND); acting = 0; Sounds.play(Sounds.Of.SQUEAK); say(if (o == null) "Just Cappy!" else "${o.label}! Looking good.", 2.5f)
+        } else if (o.price == 0) { pose(o.pose, 3f); say("Beat a game of the month to win this one. See Menu > Community.", 4f) }
+        else if (o.price > pet.coins) { tried = null; pose(o.pose, 3f); say("${o.label}: ${o.price} coins. Play and unlock achievements to earn some.", 4f) }
+        else if (tried != o) { tried = o; pose(o.pose, 6f); say("${o.label} for ${o.price} coins? Press again to buy it.", 6f); return }
+        else { tried = null; pet.buy(o); PetHome.keep(activity, pet); acting = 0; room.show(o.pose); room.float(Pet.Item.STAR, 6); Sounds.play(Sounds.Of.COIN); say("It's hers! She loves it.", 3.5f) }
+        settle(); to(Row.DRESS, lit)
+    }
+
     private fun grown(up: Boolean, after: Float) {
         if (!up) return
         val new = Pet.Act.entries.filter { it.level == pet.level }.joinToString { it.label }
-        room.postDelayed({ if (isShowing && room.game == null) { pose(Pet.Pose.HURRAY, 3f); Sounds.play(Sounds.Of.LEVEL); room.float(Pet.Item.STAR, 7); say("Level ${pet.level}!" + if (new.isEmpty()) "" else "  New: $new", 4.5f); to(row, lit) } }, (after * 1000).toLong() + 100)
+        room.postDelayed({ if (isShowing && room.game == null) { pose(Pet.Pose.TROPHY, 3f); Sounds.play(Sounds.Of.LEVEL); room.float(Pet.Item.STAR, 7); say("Level ${pet.level}!" + if (new.isEmpty()) "" else "  New: $new", 4.5f); to(row, lit) } }, (after * 1000).toLong() + 100)
     }
 
     private fun sleep() {
@@ -338,7 +359,7 @@ class PetWindow(private val activity: Activity, played: Long) : GlassDialog(acti
         room.floor = foot.height + dp(6).toFloat()
         if (g.score > 0) {
             val (n, up) = pet.caught(g.score, today()); PetHome.keep(activity, pet)
-            pose(Pet.Pose.HURRAY, 2.6f); if (n > 0) { room.float(Pet.Item.COIN, n); Sounds.play(Sounds.Of.COIN) }
+            pose(if (g.score >= 15) Pet.Pose.DANCE else Pet.Pose.JUMP, 2.6f); if (n > 0) { room.float(Pet.Item.COIN, n); Sounds.play(Sounds.Of.COIN) }
             say("${g.score} points!  " + if (n > 0) "+$n ${if (n == 1) "coin" else "coins"}" else if (g.score >= 5) "No more coins today, but so much fun" else "", 4f); grown(up, 2.6f)
         }
         settle(); to(Row.PLAY)
@@ -359,7 +380,7 @@ class PetWindow(private val activity: Activity, played: Long) : GlassDialog(acti
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {}
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (first && g == null) tiles.getOrNull(lit)?.does?.invoke()
             KeyEvent.KEYCODE_BUTTON_Y -> if (first && g == null) does(Pet.Act.CUDDLE)
-            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (!down) { if (g != null) end(g) else if (row != Row.HOME) to(Row.HOME, if (row == Row.FOOD) 0 else 1) else dismiss() }
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (!down) { if (g != null) end(g) else if (row != Row.HOME) to(Row.HOME, when (row) { Row.FOOD -> 0; Row.DRESS -> 5; else -> 1 }.also { tried = null }) else dismiss() }
             else -> return false
         }
         return true

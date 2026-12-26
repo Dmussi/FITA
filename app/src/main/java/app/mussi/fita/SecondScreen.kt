@@ -305,7 +305,7 @@ class SecondView(context: Context) : FrameLayout(context) {
 
     /** She comes in, or goes on with what she was doing. */
     private fun visit(game: Game, dots: String) {
-        val on = company?.takeIf { it.first == game.id }?.second ?: app.mussi.fita.core.Company(game.title).also { company = game.id to it }
+        val on = company?.takeIf { it.first == game.id }?.second ?: app.mussi.fita.core.Company(game.title, PetHome.load(context).wears?.pose).also { company = game.id to it }
         on.late = java.time.LocalTime.now().hour.let { it >= 23 || it < 6 }
         if (cappy != null) return
         val dp = { v: Int -> Glass.dp(context, v) }

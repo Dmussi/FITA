@@ -14,11 +14,15 @@ class Pet(var food: Float = 60f, var joy: Float = 60f, var rest: Float = 85f, va
           /** When the needs were last counted, in milliseconds. */
           var at: Long = 0, var asleep: Boolean = false,
           /** Seconds of play already turned into coins; -1 before the first visit. */
-          var paid: Long = -1, var giftDay: Long = 0, var gameDay: Long = 0, var gameCoins: Int = 0) {
+          var paid: Long = -1, var giftDay: Long = 0, var gameDay: Long = 0, var gameCoins: Int = 0,
+          /** What hangs in her wardrobe, and what she wears. */
+          val wardrobe: MutableSet<Outfit> = mutableSetOf(), var wears: Outfit? = null) {
 
     enum class Need(val label: String) { FOOD("Food"), JOY("Fun"), REST("Rest"), CLEAN("Bath") }
     /** The order of assets/pet.webp and assets/petitems.webp (tools/capy/pet.py). */
-    enum class Pose { STAND, WAVE, MELON, DRINK, BATH, KICK, GAME, SLEEP, BALL, SUN, LOVED, HURRAY, THUMB, WONDER, HUG, SIT }
+    enum class Pose { STAND, WAVE, MELON, DRINK, BATH, KICK, GAME, SLEEP, BALL, SUN, LOVED, HURRAY, THUMB, WONDER, HUG, SIT, TROPHY, JUMP, DANCE, PARTY, MEDAL, KING, MUSIC, WIZARD }
+    /** Something to wear. The medal can't be bought: the club gives it. */
+    enum class Outfit(val label: String, val pose: Pose, val price: Int) { PARTY("Party Hat", Pose.PARTY, 25), MUSIC("Headphones", Pose.MUSIC, 40), WIZARD("Wizard", Pose.WIZARD, 80), KING("Crown and Cape", Pose.KING, 150), MEDAL("Gold Medal", Pose.MEDAL, 0) }
     enum class Item { BOWL, PAD, SOAP, PILLOW, HEART, MELON, DRINK, POPCORN, BURGER, BALL, FOOTBALL, REDPAD, STAR, COIN, GIFT, MUSIC }
 
     /** Something to do with her: what it costs, what it gives, and from which level. */
@@ -68,6 +72,9 @@ class Pet(var food: Float = 60f, var joy: Float = 60f, var rest: Float = 85f, va
         else -> null
     }
 
+    /** Pays for it and puts it on. False when there aren't enough coins, or it isn't for sale. */
+    fun buy(o: Outfit): Boolean { if (o in wardrobe || o.price == 0 || coins < o.price) return false; coins -= o.price; wardrobe += o; wears = o; return true }
+
     /** Does it. True when she reached another level. */
     fun give(a: Act): Boolean {
         val before = level
@@ -110,7 +117,7 @@ class Pet(var food: Float = 60f, var joy: Float = 60f, var rest: Float = 85f, va
         null -> if (Need.entries.all { of(it) > 85f }) "Cappy couldn't be happier." else "Cappy is glad you're here."
     }
     /** How she stands about when nothing is going on. */
-    fun mood(): Pose = if (asleep) Pose.SLEEP else if (food < 50f) Pose.WONDER else if (Need.entries.all { of(it) > 85f }) Pose.HUG else Pose.STAND
+    fun mood(): Pose = if (asleep) Pose.SLEEP else if (food < 50f) Pose.WONDER else if (wears != null) wears!!.pose else if (Need.entries.all { of(it) > 85f }) Pose.HUG else Pose.STAND
 
     companion object {
         /** She is never worse than this for being left alone. */

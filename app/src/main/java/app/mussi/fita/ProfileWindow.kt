@@ -185,7 +185,12 @@ class ProfileWindow(private val activity: Activity, private val library: List<Ga
         fact("Play time", Played.time(plays.total()).ifEmpty { "Nothing yet" }); fact("Games played", "$played of ${library.size}")
         fact("Streak", days(now)); fact("Best streak", days(best))
         fact("Beaten", "${library.count { marks.of(it).let { m -> m == Mark.BEATEN || m == Mark.COMPLETED } }}")
-        Rewards.badges(activity).size.let { if (it > 0) fact("Club badges", "★ $it") }
+        val won = Rewards.badges(activity)
+        if (won.isNotEmpty()) { facts.addView(Glass.text(activity, 15f, Glass.MUTED).apply { text = "Club badges"; setPadding(0, dp(4), 0, dp(4)) })
+            for (some in won.entries.take(24).chunked(5)) facts.addView(LinearLayout(activity).apply { for ((m, picture) in some) addView(LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; addView(ImageView(activity).apply { setImageResource(picture) }, LinearLayout.LayoutParams(dp(44), dp(44)))
+                addView(Glass.text(activity, 11f, Glass.MUTED).apply { text = runCatching { YearMonth.parse(m).month.getDisplayName(TextStyle.SHORT_STANDALONE, Locale.ENGLISH) }.getOrDefault("") })
+            }, LinearLayout.LayoutParams(dp(52), -2)) }) }
         fact("Cappy", "Level ${PetHome.load(activity).level}")
         if (Trophies.player(activity) != null) score?.let { (p, r) -> fact("RetroAchievements", "%,d points".format(p)); if (r > 0) fact("Rank", "#%,d".format(r)) } ?: fact("RetroAchievements", "…")
         val top = library.mapNotNull { g -> plays.of(g)?.let { g to it } }.filter { it.second.seconds >= 60 }.sortedByDescending { it.second.seconds }.take(20)
@@ -256,7 +261,7 @@ class ProfileWindow(private val activity: Activity, private val library: List<Ga
             orientation = LinearLayout.VERTICAL; background = Glass.panel(activity); setPadding(dp(14), dp(12), dp(14), dp(10))
             addView(Glass.text(activity, 17f, bold = true).apply { text = "${m.name}  ·  ${m.theme}"; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(8), 0, dp(8), 0) })
             addView(Glass.text(activity, 13f, Glass.MUTED).apply { text = "GotX, the game club of the Retro Handhelds Discord. $here of ${games.size} on your shelf."; setPadding(dp(8), dp(3), dp(8), dp(4)) })
-            addView(Glass.text(activity, 14f, Glass.MINT, bold = true).apply { text = if (m.id in Rewards.badges(activity)) "★ This month's badge is yours. Each game you beat brings Cappy more coins." else "Cappy's challenge: beat one of them for this month's badge and coins for her."; setPadding(dp(8), 0, dp(8), dp(10)) })
+            addView(Glass.text(activity, 14f, Glass.MINT, bold = true).apply { text = if (m.id in Rewards.badges(activity)) "This month's badge is yours! Beat more of them for silver and gold, and coins for Cappy." else "Cappy's challenge: beat one of them for this month's badge and coins for her."; setPadding(dp(8), 0, dp(8), dp(10)) })
             addView(rolls(list(all)), LinearLayout.LayoutParams(-1, 0, 1f))
         }, FrameLayout.LayoutParams(-1, -1))
     }
@@ -294,7 +299,7 @@ class ProfileWindow(private val activity: Activity, private val library: List<Ga
             for (m in Mark.entries) menu.row(if (m == now) "✓  ${m.label}" else m.label) {
                 marks.set(game, m); then()
                 val won = if (m == Mark.BEATEN || m == Mark.COMPLETED) Rewards.beaten(activity, game) else null
-                if (won != null) { Sounds.play(Sounds.Of.COIN); GlassMenu(activity, "You beat a game of the month!", "${game.title} is done." + (if (won.badge != null) " The badge of ${won.badge} is yours." else "") + " Cappy gets ${won.coins} coins for it: they wait in her room.", R.drawable.capy_excited).row("Hooray!") {}.open() }
+                if (won != null) { Sounds.play(Sounds.Of.COIN); GlassMenu(activity, "You beat a game of the month!", "${game.title} is done." + " This is your badge for ${won.month}. Cappy gets ${won.coins} coins, and a gold medal to wear: they wait in her room.", won.badge).row("Hooray!") {}.open() }
             }
             menu.row("No Status") { marks.set(game, null); then() }
             menu.open(now?.ordinal ?: 0)

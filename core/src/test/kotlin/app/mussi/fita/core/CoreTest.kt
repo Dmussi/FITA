@@ -653,19 +653,21 @@ wide screen and wraps early.
 
     @Test fun cappyKeepsCompany() {
         for (seed in 1..20) {
-            val c = Company("Tetris", kotlin.random.Random(seed)); val seen = HashSet<Pet.Pose>(); val said = ArrayList<String>()
+            val c = Company("Tetris", null, kotlin.random.Random(seed)); val seen = HashSet<Pet.Pose>(); val said = ArrayList<String>()
             assertEquals(null, c.pose); assertTrue(c.x < 0)
             repeat(12 * 3600) { val was = c.says; c.step(.0834f * 2); c.pose?.let(seen::add); if (c.says != null && c.says != was) said += c.says!!; if (it > 100) assertTrue(c.x in .1f..(.9f)) }
             assertTrue(Pet.Pose.GAME in seen && Pet.Pose.WAVE in seen && seen.size > 6)
             // She says hello, and a word each half hour. No more.
             assertEquals("Tetris! Have fun!", said.first()); assertEquals("$said", 5, said.size)
         }
-        val c = Company("Tetris", kotlin.random.Random(3)); repeat(200) { c.step(.05f) }
+        val c = Company("Tetris", null, kotlin.random.Random(3)); repeat(200) { c.step(.05f) }
         assertTrue(c.touch(c.x, .1f)); assertTrue(c.pose == Pet.Pose.LOVED || c.pose == Pet.Pose.HUG)
         assertTrue(!c.touch(.8f, .1f)); assertTrue(c.running); repeat(60) { c.step(.05f) }; assertEquals(.8f, c.x, .001f)
-        c.cheer("You got it!"); assertEquals(Pet.Pose.HURRAY, c.pose); assertEquals("You got it!", c.says); assertEquals(1, c.cheers); repeat(80) { c.step(.05f) }; assertEquals(Pet.Pose.HURRAY, c.pose); repeat(40) { c.step(.05f) }; assertTrue(c.pose != Pet.Pose.HURRAY)
+        c.cheer("You got it!"); assertEquals(Pet.Pose.TROPHY, c.pose); assertEquals("You got it!", c.says); assertEquals(1, c.cheers); repeat(80) { c.step(.05f) }; assertEquals(Pet.Pose.TROPHY, c.pose); repeat(40) { c.step(.05f) }; assertTrue(c.pose != Pet.Pose.TROPHY)
+        val d = Company("Tetris", Pet.Pose.KING, kotlin.random.Random(4)); val worn = HashSet<Pet.Pose>(); repeat(36000) { d.step(.1f); d.pose?.let(worn::add) }; assertTrue(Pet.Pose.KING in worn && Pet.Pose.STAND !in worn && Pet.Pose.SIT !in worn)
+        val p = Pet(coins = 30); assertFalse(p.buy(Pet.Outfit.KING)); assertFalse(p.buy(Pet.Outfit.MEDAL)); assertTrue(p.buy(Pet.Outfit.PARTY)); assertEquals(5, p.coins); assertEquals(Pet.Pose.PARTY, p.mood()); assertFalse(p.buy(Pet.Outfit.PARTY))
         // Late at night she mostly sleeps.
-        val n = Company("Tetris", kotlin.random.Random(5)).apply { late = true }; var z = 0; repeat(36000) { n.step(.1f); if (n.asleep) z++ }; assertTrue("$z", z > 15000)
+        val n = Company("Tetris", null, kotlin.random.Random(5)).apply { late = true }; var z = 0; repeat(36000) { n.step(.1f); if (n.asleep) z++ }; assertTrue("$z", z > 15000)
     }
 
     @Test fun aShaderOfRetroArchGoesBeforeTheMirror() {

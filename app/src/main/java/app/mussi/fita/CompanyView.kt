@@ -83,12 +83,12 @@ class CompanyView(context: Context, private val company: Company, private val sa
         } else picture(p)?.let { b ->
             val s = tall / FEET
             val land = if (t < .35f) sin(t / .35f * PI.toFloat()) * .07f else 0f
-            val up = if (p == Pet.Pose.HURRAY || p == Pet.Pose.KICK) abs(sin(t * 6f)) * tall * .06f else 0f
-            val turn = when (p) { Pet.Pose.WAVE, Pet.Pose.LOVED, Pet.Pose.HUG, Pet.Pose.THUMB -> sin(t * 5f) * 1.8f; Pet.Pose.GAME, Pet.Pose.BALL, Pet.Pose.MELON -> sin(t * 3f) * 1.1f; else -> 0f }
+            val up = if (p == Pet.Pose.HURRAY || p == Pet.Pose.KICK || p == Pet.Pose.JUMP || p == Pet.Pose.DANCE) abs(sin(t * 6f)) * tall * .06f else 0f
+            val turn = when (p) { Pet.Pose.WAVE, Pet.Pose.LOVED, Pet.Pose.HUG, Pet.Pose.THUMB, Pet.Pose.TROPHY -> sin(t * 5f) * 1.8f; Pet.Pose.DANCE -> sin(t * 8f) * 7f; Pet.Pose.GAME, Pet.Pose.BALL, Pet.Pose.MELON -> sin(t * 3f) * 1.1f; else -> 0f }
             val breath = 1f + sin(now % 100_000 / 1000f * if (company.asleep) 1.6f else 2.6f) * .012f
             c.save(); c.translate(x, ground - up); c.rotate(turn)
             // Her Zs are letters: they never read backwards.
-            c.scale((1f + land) * if (p == Pet.Pose.SLEEP) 1f else company.facing, breath * (1f - land))
+            c.scale((1f + land) * if (p == Pet.Pose.SLEEP) 1f else if (p == Pet.Pose.DANCE && t % 1.6f > .8f) -company.facing else company.facing, breath * (1f - land))
             to.set(-s / 2, -s * FEET, s / 2, s * (1 - FEET)); c.drawBitmap(b, null, to, paint); c.restore()
         }
         // Hearts for a while after she was petted.

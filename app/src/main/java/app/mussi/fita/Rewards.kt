@@ -23,10 +23,13 @@ object Rewards {
         return Waiting(a + b, listOfNotNull(if (a > 0) "+$a for $n ${if (n == 1) "achievement" else "achievements"}" else null, if (b > 0) "+$b from the club" else null))
     }
 
-    /** The months in which the player beat one of the club's games. */
-    fun badges(c: Context): Set<String> = prefs(c).getStringSet("badges", null).orEmpty()
+    /** Each month's badge, the newest first: bronze for one of the club's games, silver for two, gold for more, and the paw for the quarter's long one. */
+    fun badges(c: Context): Map<String, Int> {
+        val p = prefs(c); val beaten = p.getStringSet("beaten", null).orEmpty().groupBy { it.substringBefore('|') }; val paws = p.getStringSet("paws", null).orEmpty()
+        return beaten.toSortedMap(reverseOrder()).mapValues { (m, all) -> if (m in paws) R.drawable.badge_paw else when (all.size) { 1 -> R.drawable.badge_bronze; 2 -> R.drawable.badge_silver; else -> R.drawable.badge_gold } }
+    }
 
-    class Won(val coins: Int, val badge: String?)
+    class Won(val coins: Int, val month: String, val badge: Int)
     /** [game] was just beaten. What that brings when it is one of this month's, once for each. */
     fun beaten(c: Context, game: Game): Won? {
         val m = Community.kept(c) ?: return null
@@ -34,10 +37,9 @@ object Rewards {
         val p = prefs(c); val done = p.getStringSet("beaten", null).orEmpty(); val id = "${m.id}|${pick.title}"
         if (id in done) return null
         val coins = when (pick.kind) { "GotQ" -> 50; "GotW" -> 10; else -> 30 }
-        val first = m.id !in badges(c)
-        p.edit().putStringSet("beaten", done + id).putStringSet("badges", badges(c) + m.id).apply()
+        p.edit().putStringSet("beaten", done + id).apply { if (pick.kind == "GotQ") putStringSet("paws", p.getStringSet("paws", null).orEmpty() + m.id) }.apply()
         owe(c, coins, false)
-        return Won(coins, if (first) m.name else null)
+        return Won(coins, m.name, badges(c).getValue(m.id))
     }
 }
 

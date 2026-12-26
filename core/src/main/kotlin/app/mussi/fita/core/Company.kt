@@ -8,7 +8,7 @@ import kotlin.random.Random
  * passes the time her own way, mostly with a game of hers. She is company and
  * no distraction: she stays with a thing for a while, and says little.
  */
-class Company(private val title: String, private val chance: Random = Random.Default) {
+class Company(private val title: String, /** What she stands about in, or null. */ private val dress: Pet.Pose? = null, private val chance: Random = Random.Default) {
     /** How long she stays with it in seconds, and how often she picks it. */
     private class Pastime(val pose: Pet.Pose, val from: Float, val to: Float, val often: Int)
 
@@ -38,7 +38,7 @@ class Company(private val title: String, private val chance: Random = Random.Def
     val asleep get() = pose == Pet.Pose.SLEEP
 
     /** Seconds until something moves enough to be drawn again. */
-    val pace: Float get() = when (pose) { null, Pet.Pose.KICK, Pet.Pose.HURRAY, Pet.Pose.LOVED, Pet.Pose.WAVE -> 1f / 30; Pet.Pose.SLEEP -> 1f / 8; else -> if (time < .5f) 1f / 30 else 1f / 12 }
+    val pace: Float get() = when (pose) { null, Pet.Pose.KICK, Pet.Pose.HURRAY, Pet.Pose.TROPHY, Pet.Pose.JUMP, Pet.Pose.DANCE, Pet.Pose.LOVED, Pet.Pose.WAVE -> 1f / 30; Pet.Pose.SLEEP -> 1f / 8; else -> if (time < .5f) 1f / 30 else 1f / 12 }
 
     fun step(seconds: Float) {
         val dt = seconds.coerceIn(0f, .5f)
@@ -55,7 +55,7 @@ class Company(private val title: String, private val chance: Random = Random.Def
     /** How often there was something to celebrate: stars go up each time. */
     var cheers = 0; private set
     /** The player did something great. She drops whatever she is doing. */
-    fun cheer(what: String) { x = x.coerceIn(.14f, .86f); begin(Pet.Pose.HURRAY); lasts = 5f; say(what); cheers++ }
+    fun cheer(what: String) { x = x.coerceIn(.14f, .86f); begin(CHEERS[cheers % CHEERS.size]); lasts = 5f; say(what); cheers++ }
 
     private fun words(half: Int): String = when {
         late -> "It's late. One more level, then bed?"
@@ -83,7 +83,7 @@ class Company(private val title: String, private val chance: Random = Random.Def
     }
 
     private fun begin(p: Pet.Pose) {
-        pose = p; time = 0f; running = false; last = p
+        pose = if (dress != null && (p == Pet.Pose.STAND || p == Pet.Pose.SIT)) dress else p; time = 0f; running = false; last = p
         val t = PASTIMES.firstOrNull { it.pose == p }
         lasts = if (t == null) 2.6f else t.from + chance.nextFloat() * (t.to - t.from)
         // She faces the middle.
@@ -98,6 +98,7 @@ class Company(private val title: String, private val chance: Random = Random.Def
     }
 
     private companion object {
+        val CHEERS = arrayOf(Pet.Pose.TROPHY, Pet.Pose.DANCE, Pet.Pose.JUMP, Pet.Pose.HURRAY)
         val PASTIMES = listOf(
             Pastime(Pet.Pose.GAME, 30f, 70f, 7), Pastime(Pet.Pose.SIT, 12f, 25f, 3), Pastime(Pet.Pose.STAND, 6f, 12f, 2), Pastime(Pet.Pose.MELON, 15f, 25f, 2), Pastime(Pet.Pose.DRINK, 12f, 22f, 2),
             Pastime(Pet.Pose.BALL, 12f, 20f, 1), Pastime(Pet.Pose.KICK, 5f, 8f, 1), Pastime(Pet.Pose.SUN, 25f, 45f, 1), Pastime(Pet.Pose.BATH, 20f, 35f, 1), Pastime(Pet.Pose.WONDER, 6f, 10f, 1), Pastime(Pet.Pose.SLEEP, 90f, 180f, 0),

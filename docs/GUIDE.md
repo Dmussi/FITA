@@ -163,7 +163,7 @@ All of it stays on your device.
 
 **Menu > Community** shows what the [Retro Handhelds](https://retrohandhelds.gg) Discord is playing this month. GotX is its game club: a few games each month, picked by its members. FITA shows which of them are on your shelf, and **A** takes you there. The list is read once a day from the club's own post.
 
-**Cappy's challenge:** beat one of them and set it to Beaten (**X** on the Community page, or **Menu > Status**). You get the month's badge on your profile, and Cappy gets coins: 30 for a game of the month, 50 for a game of the quarter, 10 for a short one.
+**Cappy's challenge:** beat one of them and set it to Beaten (**X** on the Community page, or **Menu > Status**). You get the month's badge on your profile: bronze for one game, silver for two, gold for three, and the paw for the quarter's long one. Cappy gets a gold medal to wear, and coins: 30 for a game of the month, 50 for a game of the quarter, 10 for a short one.
 
 ![Play time](pictures/time.jpg)
 
@@ -232,6 +232,8 @@ Cappy the capybara lives on your shelf. Tap her for a cuddle. Hold her for a mom
 She never gets sick or sad, and she never costs real money. After a long time away she's just a little hungry, and happy to see you.
 
 ![Cappy's room](pictures/cappy.jpg)
+
+**Dress Up:** buy her a party hat, headphones, a wizard's hat or a crown and cape with her coins. Choose one to see it on her, and press again to buy it. She wears it in her room and on the second screen while you play. The gold medal can't be bought: beat a [game of the month](#games-of-the-month) to win it.
 
 ## Fill the black bars
 

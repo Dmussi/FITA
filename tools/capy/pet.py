@@ -2,7 +2,7 @@
 
     python3 tools/capy/pet.py
 
-assets/pet.webp: sixteen poses, twice as big as the shelf's, four in a row on
+assets/pet.webp: twenty-four poses, twice as big as the shelf's, four in a row on
 the same ground. assets/petitems.webp: the things in her room, eight in a row.
 The order of both is the one core's Pet.kt gives.
 """
@@ -40,7 +40,11 @@ def poses():
         (one(assets, (672, 836, 250, 500)), 1.68), (one(stickers, (1036, 1226, 62, 338)), 1.30),  # thumbs up, wondering
         (one(assets, (16, 190, 524, 726)), 1.75), (one(stickers, (322, 542, 88, 332)), 1.42),      # hugging a heart, sitting
     ]
-    out = Image.new("RGBA", (CELL * 4, CELL * 4))
+    # Celebrations and outfits, all of one size so she never grows with a hat.
+    party = load("party")
+    all += [(one(party, b), 1.18) for b in ((60, 360, 20, 355), (398, 692, 12, 335), (768, 1035, 18, 355), (1134, 1412, 2, 355),  # a trophy, a jump, a dance, a party
+        (64, 320, 375, 716), (384, 702, 352, 716), (770, 1028, 368, 716), (1106, 1420, 367, 716))]                             # a medal, a crown, headphones, a wizard
+    out = Image.new("RGBA", (CELL * 4, CELL * 6))
     for i, (cut, k) in enumerate(all):
         im = shrink(cut, min(k, (CELL - 6) / cut.shape[1], (FEET - 4) / cut.shape[0])); print("pose", i, im.size, round(k, 2))
         out.paste(im, (i % 4 * CELL + (CELL - im.width) // 2, i // 4 * CELL + FEET - im.height))
@@ -86,6 +90,13 @@ def items():
         im = shrink(cut, (ITEM - 8) / max(cut.shape[:2])); out.paste(im, (i % 8 * ITEM + (ITEM - im.width) // 2, i // 8 * ITEM + (ITEM - im.height) // 2))
     return out
 
+def badges():
+    party = load("party")
+    for name, b in dict(gold=(78, 284, 756, 1066), silver=(440, 646, 756, 1066), bronze=(801, 1007, 756, 1066), paw=(1116, 1406, 768, 1062)).items():
+        cut = one(party, b); im = shrink(cut, 168 / max(cut.shape[:2])); box = Image.new("RGBA", (176, 176))
+        box.paste(im, ((176 - im.width) // 2, (176 - im.height) // 2)); box.save(ROOT / f"app/src/main/res/drawable-nodpi/badge_{name}.png")
+
 if __name__ == "__main__":
+    badges()
     poses().save(ROOT / "app/src/main/assets/pet.webp", quality=88, alpha_quality=95)
     items().save(ROOT / "app/src/main/assets/petitems.webp", quality=92, alpha_quality=100)
