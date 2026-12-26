@@ -3,6 +3,7 @@
 <p align="center">
   <a href="https://github.com/Dmussi/FITA/releases/latest/download/FITA.apk"><b>Download FITA</b></a> ·
   <a href="docs/GUIDE.md"><b>Read the guide</b></a> ·
+  <a href="https://fita.mussi.app"><b>Website</b></a> ·
   <a href="https://github.com/Dmussi/FITA/issues"><b>Tell us what broke</b></a>
 </p>
 
@@ -26,7 +27,7 @@ In Brazil, a game cartridge is a *fita*.
 - **Your emulators.** RetroArch and more than 25 others. Choose one per system.
 - **Two screens.** On a dual-screen handheld the lower one shows screenshots, the game's story, achievements, and a guide that stays open while you play.
 - **Guides that work offline.** Find a walkthrough once, keep it, and pick up where you left off.
-- **Saves that are looked after.** Copied before and after every game, and carried between your devices with the Syncthing inside FITA, or RomM.
+- **Saves that are looked after.** Copied before and after every game, and carried between your devices with Google Drive, the Syncthing inside FITA, or RomM.
 - **Your RomM server.** Browse it and download games straight to the shelf. No password typed in FITA.
 - **Get Apps.** Emulators and tools for handhelds, installed and updated from their own makers.
 - **Your room.** Morning, day, sunset, night or rain, following the clock if you like. Five woods, six colors, or a picture of your own.

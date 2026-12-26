@@ -182,7 +182,19 @@ From then on FITA **copies a game's saves before and after you play it**, and ke
 To carry saves between devices, use **one** of these:
 
 - **Syncthing**, inside FITA, with no server, no account and no other app. FITA waits for your newest save before a game starts and sends the new one after.
+- **Google Drive**, the simplest: sign in once on each device.
 - **RomM**, if you have a server.
+
+### Google Drive
+
+**Saves > Google Drive.** FITA shows an address and a short code. Open the address on your phone or computer, type the code and sign in. If Google shows a box for Drive, tick it. Do the same on your other devices, with the same Google account.
+
+- After a game, its save goes to a folder called **FITA Saves** in your Drive. Before a game, FITA gets the newest one.
+- FITA can only see the files it made. Everything else in your Drive stays closed to it. No password is typed in FITA.
+- A game is known by its system and its file's name, so the file is called the same on each device.
+- It's for saves only. For ROMs and other folders, use Syncthing.
+- If RomM looks after your saves, Google Drive rests.
+- **Sign Out** is in the same place. The saves in your Drive stay there.
 
 ### Syncthing
 
@@ -301,11 +313,14 @@ Still stuck? [Open an issue](https://github.com/Dmussi/FITA/issues) with a photo
 
 ## What FITA sends, and where
 
+The whole [privacy policy](https://fita.mussi.app/privacy.html) is on FITA's site. In short:
+
 FITA has no account of its own, no ads and no tracking. Your library, play time and Cappy stay on your device. It goes online only for these, and only when you use them:
 
 - **GitHub**, to look for a new FITA, the list for Get Apps, the games of the month and RetroArch's shaders, and the makers' own pages for the apps you install.
 - **The libretro project**, for covers.
 - **ScreenScraper** and its community, for artwork and descriptions.
 - **RetroAchievements** and your **RomM** server, if you connect them.
+- **Google Drive**, if you sign in. Your saves go straight to your own Drive.
 - **Your other devices**, if you turn on Syncthing. Syncthing's own servers help them find each other, and pass your saves on, locked, when they can't meet directly. FITA has turned off its usage and crash reports.
 - **The websites you open** to find a guide.
