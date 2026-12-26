@@ -2,6 +2,9 @@ package app.mussi.fita.core
 
 /** FITA's own light: a bedroom at night, a warm lamp on the right, a CRT's blue on the left. */
 object Shaders {
+    /** The same for a device with less to give: what costs most and shows least is left out. */
+    fun light(shader: String) = shader.replaceFirst("#version 300 es\n", "#version 300 es\n#define LIGHT\n")
+
     const val SOLID_VERTEX = """#version 300 es
 uniform mat4 uView;
 uniform mat4 uAt;
@@ -51,19 +54,25 @@ vec3 seen(vec3 c) { return mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))) * 0.42
 vec3 linear(vec3 c) { return c * c * (c * 0.305 + 0.695); }
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
+float grain(vec2 p) {
     vec2 i = floor(p);
     vec2 f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+#ifdef LIGHT
+float noise(vec2 p) { return 0.5; }
+#else
+float noise(vec2 p) { return grain(p); }
+#endif
+
 // Long grain that wanders, pores along it, and a dark line between planks.
 vec3 wood(vec3 p, vec3 n, vec3 base) {
     float across = p.z - p.y;
     float plank = floor(across / 0.62 + 0.35);
     vec2 q = vec2(p.x * 0.55 + plank * 7.3, across * 5.5 + plank * 3.1);
-    float bend = noise(q * vec2(0.9, 0.35)) * 3.2;
+    float bend = grain(q * vec2(0.9, 0.35)) * 3.2;
     float ring = 0.5 + 0.5 * sin((q.y + bend) * 5.2);
     float fine = noise(vec2(p.x * 6.0 + plank * 5.0, across * 120.0));
     float tone = mix(0.62, 1.10, ring * 0.55 + noise(q * vec2(1.6, 9.0)) * 0.45) * mix(0.86, 1.06, fine);
@@ -258,6 +267,7 @@ void main() {
     vec3 c = textureLod(uRoom, uv, 3.0 * uBlur).rgb;
     c = mix(c, texture(uSoft, uv).rgb, smoothstep(0.0, 0.85, uBlur));
 
+#ifndef LIGHT
     // Rain runs down behind the window: near drops fast, far ones slow.
     if (uRain > 0.0) {
         float pane = max(box(uv, vec2(0.4285, 0.259), vec2(0.042, 0.236), 0.002), box(uv, vec2(0.5360, 0.259), vec2(0.0565, 0.236), 0.002));
@@ -271,6 +281,8 @@ void main() {
         }
         c += vec3(0.62, 0.74, 0.86) * fall * pane * uRain * (1.0 - uBlur);
     }
+
+#endif
 
     // The television: the game's own colours on its glass.
     float soft = mix(0.004, 0.022, uBlur);
@@ -322,6 +334,7 @@ void main() {
     vec2 l = (uv - vec2(0.909, 0.385)) * vec2(shape, 1.0);
     c += vec3(0.32, 0.15, 0.04) * uPainted * exp(-dot(l, l) * 14.0) * (0.35 + 0.10 * sin(uTime * 1.9) + 0.05 * sin(uTime * 5.3));
 
+#ifndef LIGHT
     vec2 p = vec2(vAt.x * uAspect, vAt.y);
     for (int i = 0; i < 10; i++) {
         float s = float(i);
@@ -331,11 +344,17 @@ void main() {
         c += vec3(0.95, 0.72, 0.42) * smoothstep(0.010, 0.002, length(d)) * 0.20 * (0.5 + 0.5 * sin(uTime * 0.7 + s * 2.4));
     }
 
+#endif
+
     // Under the board it is dark, so the words there read well.
     c *= mix(mix(0.22, 1.0, smoothstep(uFloor - 0.30, uFloor + 0.05, vAt.y)), 1.0, smoothstep(0.0, 0.35, uNear));
     c *= mix(1.0, 0.80, uBlur) * (1.0 - 0.28 * (1.0 - uNear) * smoothstep(0.6, 1.5, length(vAt * vec2(0.85, 0.95))));
     c *= uDim;
+#ifdef LIGHT
+    outColour = vec4(max(c, 0.0), 1.0);
+#else
     outColour = vec4(max(c, 0.0) + (hash(gl_FragCoord.xy) - 0.5) / 160.0, 1.0);
+#endif
 }
 """
 

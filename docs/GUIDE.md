@@ -235,6 +235,8 @@ Press **L3**: brightness, volume, Wi-Fi, Bluetooth, quiet mode, battery and your
 | ![Morning](pictures/room-morning.jpg) | ![Day](pictures/room-day.jpg) |
 | ![Night](pictures/room-night.jpg) | ![A rainy evening](pictures/room-rain.jpg) |
 
+**Graphics** is how much FITA draws. **Auto** finds out by itself: a small device starts with **Light** (no reflections, floating dust, falling rain or fine grain), and one that still can't keep up goes to **Lightest**, which also draws fewer pixels. Choose **Full**, **Light** or **Lightest** to decide yourself. Once things have moved for a while, the line below shows how many frames a second there are.
+
 ## Cappy
 
 Cappy the capybara lives on your shelf. Tap her for a cuddle. Hold her for a moment, or press **R3**, to visit her room.

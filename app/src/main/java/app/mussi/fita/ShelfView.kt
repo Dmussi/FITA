@@ -17,6 +17,8 @@ import app.mussi.fita.core.Surface
 import app.mussi.fita.core.Looks
 import app.mussi.fita.core.Deck
 import app.mussi.fita.core.Draw
+import app.mussi.fita.core.Effort
+import app.mussi.fita.core.Pace
 import app.mussi.fita.core.GameSystem
 import app.mussi.fita.core.Lobby
 import app.mussi.fita.core.Mesh
@@ -56,7 +58,16 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
     private val painter = Painter()
     @Volatile private var lastTouch = SystemClock.uptimeMillis()
 
+    /** Main thread: how much is drawn may have changed. */
+    fun effort() {
+        val e = Speed.now(context); Art.edge = e.edge; sized(e)
+        act { painter.lookAgain = true; painter.effort = e }
+    }
+    private fun sized(e: Effort) { if (width > 0 && height > 0) { if (e.scale < 1f) holder.setFixedSize((width * e.scale).roundToInt(), (height * e.scale).roundToInt()) else holder.setSizeFromLayout() } }
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w, h, oldw, oldh); post { sized(Speed.now(context)) } }
+
     init {
+        Art.edge = Speed.now(context).edge
         setEGLContextClientVersion(3)
         setEGLConfigChooser(SmoothConfig())
         preserveEGLContextOnPause = true
@@ -199,6 +210,12 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         private var roomLook = Looks.at(18)
         private var softRoom = 0
 
+        /** How much is drawn now, and what the programs were made for. */
+        var effort = Speed.now(context)
+        private var madeFor: Effort? = null
+        private var pace = Pace(1f / 60)
+        private val fine by lazy { glGetString(GL_EXTENSIONS)?.contains("texture_filter_anisotropic") == true }
+
         private lateinit var solid: Program
         private lateinit var room: Program
         private lateinit var shade: Program
@@ -212,7 +229,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         private var waiting = 0L
         /** Those with no picture to be had: they are shown as they are. */
         private val bare = HashSet<Int>()
-        private val loader = Executors.newFixedThreadPool(2) { Thread(it, "fita-art").apply { priority = Thread.MIN_PRIORITY } }
+        private val loader = Executors.newFixedThreadPool(2) { Thread(it, "fita-art").apply { priority = 3 } }
         /** Goes up with each new library: late pictures of an old one are dropped. */
         @Volatile private var edition = 0
         private var blank = 0
@@ -293,8 +310,8 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             // A new surface may be a new context: nothing old is there.
             photos.clear(); buffers.clear(); dressed.clear(); asked.clear(); ready.clear(); opened.clear(); bare.clear(); glowOf = -1
-            solid = Program(Shaders.SOLID_VERTEX, Shaders.SOLID_FRAGMENT)
-            room = Program(Shaders.ROOM_VERTEX, Shaders.ROOM_FRAGMENT)
+            madeFor = null; programs()
+            pace = Pace(1f / (display?.refreshRate ?: 60f).coerceIn(30f, 240f))
             shade = Program(Shaders.SHADE_VERTEX, Shaders.SHADE_FRAGMENT)
             val id = IntArray(1)
             glGenVertexArrays(1, id, 0); quad = id[0]; glBindVertexArray(quad)
@@ -304,10 +321,19 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glBindVertexArray(0)
             blank = texture(Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(58, 60, 70)) }, false)
             oldGlow = blank; newGlow = blank
-            capySheet = runCatching { context.assets.open("capy.webp").use { texture(BitmapFactory.decodeStream(it)!!, true) } }.getOrDefault(blank)
+            capySheet = runCatching { context.assets.open("capy.webp").use { texture(BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { if (effort.light) inSampleSize = 2 })!!, true) } }.getOrDefault(blank)
             bedroom = blank; softRoom = blank; roomIs = ""; look()
             glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
             last = 0L
+        }
+
+        private fun programs() {
+            if (madeFor?.light == effort.light) { madeFor = effort; return }
+            if (madeFor != null) { glDeleteProgram(solid.id); glDeleteProgram(room.id) }
+            madeFor = effort
+            fun cut(s: String) = if (effort.light) Shaders.light(s) else s
+            solid = Program(Shaders.SOLID_VERTEX, cut(Shaders.SOLID_FRAGMENT))
+            room = Program(Shaders.ROOM_VERTEX, cut(Shaders.ROOM_FRAGMENT))
         }
 
         /** The room the player chose, or the one of this hour. */
@@ -339,6 +365,9 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
                 if (capyStage == Shelf.Stage.OPENING) capy.jump() else if (capyStage == Shelf.Stage.INSERTING) capy.cheer()
             }
             if (lookAgain) { lookAgain = false; look() }
+            if (madeFor != effort) { programs(); pace.again() }
+            // Judged only while things move, and not while covers are still coming in.
+            if ((shelf.moving || lobby.moving || !swap.resting) && waiting == 0L) { if (pace.slow(dt) && Speed.less(context)) post { this@ShelfView.effort() }; if (Speed.rate != pace.rate) { Speed.rate = pace.rate; android.util.Log.d("FITA", "${effort.label}: ${pace.rate} fps") } }
             dress()
             glowMix = min(1f, glowMix + dt / .45f)
             tell()
@@ -371,11 +400,11 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             // One part a frame goes to the graphics chip, long before it is seen.
             decks[id]?.bits?.firstOrNull { it.part.mesh !in buffers }?.let { buffers[it.part.mesh] = upload(it.part.mesh) }
             // Nearest first, so the game in front is never the one waiting.
-            for (k in 0..KEEP) for (i in intArrayOf(at + k, at - k)) if (i in games.indices && asked.add(i)) ask(i)
+            for (k in 0..effort.keep) for (i in intArrayOf(at + k, at - k)) if (i in games.indices && asked.add(i)) ask(i)
             // Behind the covers in the queue: nobody opens a box that soon.
             if (sought.add(id)) loader.execute { runCatching { decks[id] = Deck.read(id, context.assets.open("decks/$id.deck").use { it.readBytes() }) } }
             // While the boxes are still out of sight, no frame is too long.
-            repeat(if (waiting != 0L) 4 else 2) {
+            repeat(if (waiting != 0L) 4 else if (effort.light) 1 else 2) {
                 val (made, i, art) = ready.poll() ?: return@repeat
                 if (made != edition || i !in asked) return@repeat
                 if (art == null) { bare += i; return@repeat }
@@ -393,7 +422,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             if (glowOf != at) dressed[at]?.let { d ->
                 oldGlow = newGlow; newGlow = d.glow; glowOf = at; glowMix = 0f; tint = d.colour
             }
-            asked.removeAll { abs(it - at) > KEEP + 4 }
+            asked.removeAll { abs(it - at) > effort.keep + if (effort.light) 2 else 4 }
             for (i in dressed.keys.filter { it !in asked && it != glowOf }) dressed.remove(i)?.let(::drop)
         }
 
@@ -427,7 +456,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             GLUtils.texImage2D(GL_TEXTURE_2D, 0, if (b.config == Bitmap.Config.ARGB_8888) b else b.copy(Bitmap.Config.ARGB_8888, false), 0)
             if (small) {
                 glGenerateMipmap(GL_TEXTURE_2D)
-                if (glGetString(GL_EXTENSIONS)?.contains("texture_filter_anisotropic") == true) glTexParameterf(GL_TEXTURE_2D, 0x84FE, 4f)
+                if (fine) glTexParameterf(GL_TEXTURE_2D, 0x84FE, 4f)
             }
             return id[0]
         }
@@ -477,11 +506,14 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glEnable(GL_DEPTH_TEST)
             // The reflection: its depth first, so nothing shows through a shut box.
             glUniform1f(solid["uMirror"], -1f)
-            glColorMask(false, false, false, false); glDepthFunc(GL_LESS)
-            for (d in seen) part(d, 1f)
-            glColorMask(true, true, true, true); glDepthFunc(GL_LEQUAL)
+            if (!effort.light) {
+                glColorMask(false, false, false, false); glDepthFunc(GL_LESS)
+                for (d in seen) part(d, 1f)
+                glColorMask(true, true, true, true)
+            }
+            glDepthFunc(GL_LEQUAL)
             veil = ease(swap.games)
-            for (d in seen) part(d, 1f - f.dark)
+            if (!effort.light) for (d in seen) part(d, 1f - f.dark)
             veil = 1f
             val him = if (capyOn) capy.draws(1f - f.dark) else emptyList()
             him.getOrNull(1)?.let { part(it, 1f, capySheet) }
@@ -586,5 +618,4 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         }
     }
 
-    private companion object { const val KEEP = 7 }
 }

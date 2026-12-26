@@ -20,6 +20,7 @@ import android.view.KeyEvent
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import app.mussi.fita.core.Effort
 import app.mussi.fita.core.Looks
 import java.io.File
 import java.io.InputStream
@@ -114,6 +115,10 @@ class LookPanel(private val activity: Activity, private val changed: () -> Unit,
         Row("Color", { Looks.colours[Look.colourAt(activity)].first }, { by -> Look.colour(activity, Math.floorMod(Look.colourAt(activity) + by, Looks.colours.size)) }),
         Row("Sounds", { if (Look.sounds(activity)) "On" else "Off" }, { Look.sounds(activity, !Look.sounds(activity)); Sounds.play(Sounds.Of.ENTER, 250) }),
         Row("Cappy on the Shelf", { if (capy.first()) "On" else "Off" }, { capy.second(!capy.first()) }),
+        Row("Graphics", { Speed.wanted(activity)?.label ?: "Auto: ${Speed.now(activity).label}" }, { by ->
+            val all = listOf<Effort?>(null) + Effort.entries
+            Speed.want(activity, all[Math.floorMod(all.indexOf(Speed.wanted(activity)) + by, all.size)])
+        }),
         Row("Use My Own Picture", { if (Look.hasOwn(activity)) "Change" else "Choose" }, {}, { dismiss(); pick() }),
     )
 
@@ -122,7 +127,12 @@ class LookPanel(private val activity: Activity, private val changed: () -> Unit,
             orientation = LinearLayout.VERTICAL; background = Glass.panel(activity); setPadding(dp(16), dp(16), dp(16), dp(12))
             addView(Glass.text(activity, 20f, bold = true).apply { text = "Look and Sound"; setPadding(dp(8), 0, 0, dp(10)) })
             addView(column)
-            addView(Glass.text(activity, 12f, Glass.MUTED).apply { text = "◀ ▶  Change     B  Done"; gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) })
+            addView(Glass.text(activity, 12f, Glass.MUTED).apply {
+                text = "◀ ▶  Change     B  Done"; gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0)
+                // How smooth it is with what was just chosen.
+                val look = object : Runnable { override fun run() { if (Speed.rate > 0) text = "◀ ▶  Change     B  Done     ${Speed.rate} fps"; if (isAttachedToWindow) postDelayed(this, 700) } }
+                postDelayed(look, 700)
+            })
         })
         window?.apply { setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); setDimAmount(0f); setGravity(Gravity.END or Gravity.CENTER_VERTICAL); setLayout(minOf(dp(320), activity.resources.displayMetrics.widthPixels / 2), ViewGroup.LayoutParams.WRAP_CONTENT) }
         fill()
