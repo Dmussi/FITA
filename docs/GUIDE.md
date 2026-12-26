@@ -136,6 +136,8 @@ RetroArch cores are all listed, since Android doesn't let FITA see which ones yo
 
 On a dual-screen handheld the second screen opens by itself. It shows the box, screenshots, logo, description, guide and achievements of the game in front. Tap or swipe to turn the page. During a game it keeps showing that game's guide and achievements.
 
+**Cappy keeps you company there while you play.** She has a game of her own, eats, plays and naps. Tap her to pet her, or tap the floor and she comes to you. Swipe for the other pages. If you'd rather not have her there, turn off **Settings > Cappy While You Play**.
+
 ![The second screen](pictures/second.jpg)
 
 Turn it off or on in **Settings > Second Screen**.

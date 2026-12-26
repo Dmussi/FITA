@@ -501,6 +501,7 @@ class MainActivity : Activity() {
         menu.row("Accounts and Saves") { accounts() }
         menu.row("Look and Sound", Look.room(this).name) { looks() }
         if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings() }
+        if (second.other() != null && second.on) menu.row("Cappy While You Play", if (second.cappy) "On" else "Off") { second.cappy = !second.cappy; settings() }
         menu.row("Check for a New FITA", packageManager.getPackageInfo(packageName, 0).versionName?.substringAfter("-")) {
             toast("Looking…")
             Updater.look(this, true, { why -> toast("FITA couldn't look for a new version. $why") }) { v -> if (v != null) update(v) else toast("You have the newest FITA.") }

@@ -643,6 +643,22 @@ wide screen and wraps early.
         for (r in Looks.rooms) if (r.id !in setOf("clock", "own", "sunset")) for (e in listOf("", "_soft")) assertTrue(r.id + e, java.io.File(assets, "rooms/${r.id}$e.webp").isFile)
     }
 
+    @Test fun cappyKeepsCompany() {
+        for (seed in 1..20) {
+            val c = Company("Tetris", kotlin.random.Random(seed)); val seen = HashSet<Pet.Pose>(); val said = ArrayList<String>()
+            assertEquals(null, c.pose); assertTrue(c.x < 0)
+            repeat(12 * 3600) { val was = c.says; c.step(.0834f * 2); c.pose?.let(seen::add); if (c.says != null && c.says != was) said += c.says!!; if (it > 100) assertTrue(c.x in .1f..(.9f)) }
+            assertTrue(Pet.Pose.GAME in seen && Pet.Pose.WAVE in seen && seen.size > 6)
+            // She says hello, and a word each half hour. No more.
+            assertEquals("Tetris! Have fun!", said.first()); assertEquals("$said", 5, said.size)
+        }
+        val c = Company("Tetris", kotlin.random.Random(3)); repeat(200) { c.step(.05f) }
+        assertTrue(c.touch(c.x, .1f)); assertTrue(c.pose == Pet.Pose.LOVED || c.pose == Pet.Pose.HUG)
+        assertTrue(!c.touch(.8f, .1f)); assertTrue(c.running); repeat(60) { c.step(.05f) }; assertEquals(.8f, c.x, .001f)
+        // Late at night she mostly sleeps.
+        val n = Company("Tetris", kotlin.random.Random(5)).apply { late = true }; var z = 0; repeat(36000) { n.step(.1f); if (n.asleep) z++ }; assertTrue("$z", z > 15000)
+    }
+
     @Test fun aShaderOfRetroArchGoesBeforeTheMirror() {
         val files = mapOf(
             "crt/b.slangp" to "#reference \"../crt/a.slangp\"\nSHARP = 0.5 // softer\n",

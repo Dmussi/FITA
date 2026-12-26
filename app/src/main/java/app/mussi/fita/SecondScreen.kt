@@ -48,6 +48,11 @@ class SecondScreen(private val main: Activity) : DisplayManager.DisplayListener 
         get() = prefs.getBoolean("second", true)
         set(value) { prefs.edit().putBoolean("second", value).apply(); if (value) { tried = 0L; open() } else close() }
 
+    /** Cappy keeps the player company there while a game is on. */
+    var cappy: Boolean
+        get() = prefs.getBoolean("company", true)
+        set(value) = prefs.edit().putBoolean("company", value).apply()
+
     private fun mine(): Int = @Suppress("DEPRECATION") main.windowManager.defaultDisplay.displayId
 
     /** The handheld's other screen, or null. */
@@ -76,6 +81,7 @@ class SecondScreen(private val main: Activity) : DisplayManager.DisplayListener 
         if (!on || display == null) return
         SecondActivity.beside = true
         SecondView.note()
+        SecondView.play(cappy)
         SecondActivity.keys = null
         SecondActivity.up?.let { it.hands(); return }
         runCatching {
@@ -89,6 +95,7 @@ class SecondScreen(private val main: Activity) : DisplayManager.DisplayListener 
     fun alone() {
         if (!SecondActivity.beside) return
         SecondActivity.beside = false
+        SecondView.play(false)
         val up = SecondActivity.up
         if (other()?.let { it.flags and Display.FLAG_PRESENTATION != 0 } == true) {
             up?.finishAndRemoveTask()
@@ -200,7 +207,7 @@ class SecondActivity : Activity() {
 class SecondView(context: Context) : FrameLayout(context) {
     private enum class Page(val title: String, vararg val art: String) {
         BOX("Box", "covers"), SCREEN("Screenshot", "screenshots"), TITLE("Title screen", "titlescreens"), BACK("Back of the box", "backcovers"),
-        MEDIA("Cartridge or disc", "physicalmedia"), LOGO("Logo", "marquees"), ART("Fan art", "fanart"), ABOUT("About"), GUIDE("Guide"), TROPHIES("Achievements"),
+        MEDIA("Cartridge or disc", "physicalmedia"), LOGO("Logo", "marquees"), ART("Fan art", "fanart"), ABOUT("About"), GUIDE("Guide"), TROPHIES("Achievements"), CAPPY("Cappy"),
     }
 
     private lateinit var room: ImageView
@@ -215,6 +222,8 @@ class SecondView(context: Context) : FrameLayout(context) {
     private lateinit var cardSays: TextView
     private lateinit var cardDoes: TextView
     private var guide: GuideView? = null
+    /** Cappy, while a game is on: over everything but the guide. */
+    private var cappy: FrameLayout? = null
     private lateinit var trophies: TrophyView
     private var loader = Executors.newSingleThreadExecutor()
     private val prefs = context.getSharedPreferences("fita", Context.MODE_PRIVATE)
@@ -261,7 +270,7 @@ class SecondView(context: Context) : FrameLayout(context) {
         GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             // On the guide's page the page itself is the button.
-            override fun onSingleTapUp(e: MotionEvent): Boolean { if (card.isShown && e.y < title.top) open() else turn(1); return true }
+            override fun onSingleTapUp(e: MotionEvent): Boolean { val c = cappy; if (c != null) (c.getChildAt(0) as CompanyView).touch(e.x, e.y) else if (card.isShown && e.y < title.top) open() else turn(1); return true }
             override fun onFling(a: MotionEvent?, b: MotionEvent, vx: Float, vy: Float): Boolean {
                 if (abs(vx) > abs(vy) * 1.3f) turn(if (vx < 0) 1 else -1)
                 return true
@@ -286,21 +295,39 @@ class SecondView(context: Context) : FrameLayout(context) {
         if (guide?.game?.id == game.id) return
         shut()
         reading = game.id
+        leave()
         guide = GuideView(context, game) { reading = null; shut(); render() }.also { addView(it, LayoutParams(-1, -1)) }
     }
 
     private fun shut() { guide?.let { removeView(it); it.end() }; guide = null }
 
-    override fun onDetachedFromWindow() { if (up === this) up = null; token++; loader.shutdownNow(); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { if (up === this) up = null; leave(); token++; loader.shutdownNow(); super.onDetachedFromWindow() }
 
-    private fun pages(game: Game) = Page.entries.filter { p -> p == Page.BOX || p == Page.GUIDE || p == Page.TROPHIES && Trophies.has(game) || p.art.any { it in game.art } || p == Page.ABOUT && (game.about.isNotBlank() || game.facts.isNotBlank()) }
+    /** She comes in, or goes on with what she was doing. */
+    private fun visit(game: Game, dots: String) {
+        val on = company?.takeIf { it.first == game.id }?.second ?: app.mussi.fita.core.Company(game.title).also { company = game.id to it }
+        on.late = java.time.LocalTime.now().hour.let { it >= 23 || it < 6 }
+        if (cappy != null) return
+        val dp = { v: Int -> Glass.dp(context, v) }
+        val says = Glass.text(context, 18f, bold = true).apply { gravity = Gravity.CENTER; background = Glass.panel(context, 18); setPadding(dp(20), dp(11), dp(20), dp(11)); alpha = 0f; setLineSpacing(0f, 1.15f) }
+        cappy = FrameLayout(context).apply {
+            addView(CompanyView(context, on) { l -> if (l != null) says.text = l; says.animate().alpha(if (l == null) 0f else 1f).setDuration(220).start() }, LayoutParams(-1, -1))
+            addView(says, LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { setMargins(dp(24), dp(28), dp(24), 0) })
+            addView(Glass.text(context, 13f, Glass.MINT).apply { text = dots; gravity = Gravity.CENTER; setShadowLayer(dp(4).toFloat(), 0f, 0f, 0xB0000000.toInt()) }, LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = dp(16) })
+        }
+        addView(cappy, LayoutParams(-1, -1))
+    }
+    private fun leave() { cappy?.let { removeView(it) }; cappy = null }
+
+    private fun pages(game: Game) = (if (SecondActivity.beside && wanted) listOf(Page.CAPPY) else emptyList()) + Page.entries.filter { p -> p == Page.BOX || p == Page.GUIDE || p == Page.TROPHIES && Trophies.has(game) || p.art.any { it in game.art } || p == Page.ABOUT && (game.about.isNotBlank() || game.facts.isNotBlank()) }
 
     private fun turn(by: Int) {
         val game = (showing as? Showing.OneGame)?.game ?: return
         val all = pages(game)
-        val at = all.indexOf(page).coerceAtLeast(0)
-        page = all[Math.floorMod(at + by, all.size)]
-        prefs.edit().putInt("page", page.ordinal).apply()
+        val at = all.indexOf(if (here && Page.CAPPY in all) Page.CAPPY else page).coerceAtLeast(0)
+        val next = all[Math.floorMod(at + by, all.size)]
+        here = next == Page.CAPPY
+        if (!here) { page = next; prefs.edit().putInt("page", page.ordinal).apply() }
         render()
     }
 
@@ -310,6 +337,10 @@ class SecondView(context: Context) : FrameLayout(context) {
         val open = reading != null && reading == (showing as? Showing.OneGame)?.game?.id
         if (!open) { reading = null; shut() }
         card.visibility = View.GONE; trophies.visibility = View.GONE
+        // Under the guide she would only cost the game its speed.
+        val with = (showing as? Showing.OneGame)?.game?.takeIf { here && !open && SecondActivity.beside && wanted }
+        if (with != null) { trophies.show(null); visit(with, pages(with).joinToString(" ") { if (it == Page.CAPPY) "●" else "○" } + "   Swipe for more"); return }
+        leave()
         val cups = (showing as? Showing.OneGame)?.game?.takeIf { page == Page.TROPHIES && Trophies.has(it) }
         if (cups == null) trophies.show(null)
         when (val now = showing) {
@@ -361,10 +392,16 @@ class SecondView(context: Context) : FrameLayout(context) {
         private var up: SecondView? = null
         /** The game whose guide is open: it stays open as its game starts. */
         private var reading: String? = null
+        /** While a game is on: whether Cappy is one of the pages, whether she is the one in front, and she herself with the game she came for. */
+        private var wanted = false
+        private var here = false
+        private var company: Pair<String, app.mussi.fita.core.Company>? = null
+        /** A game starts, with Cappy beside it or not, or it is over. */
+        fun play(with: Boolean) { wanted = with; here = with; company = null; up?.render() }
         /** Opens the guide of the game shown. False with no second screen up. */
         fun note() { up?.guide?.note() }
         /** Turns to the game's achievements. False with no second screen up. */
-        fun trophies(): Boolean { val v = up ?: return false; v.page = Page.TROPHIES; reading = null; v.render(); return true }
+        fun trophies(): Boolean { val v = up ?: return false; v.page = Page.TROPHIES; here = false; reading = null; v.render(); return true }
         /** Another room or colour. */
         fun look() { up?.let { it.dress(); it.dots.setTextColor(Glass.MINT); it.render() } }
         /** Signed in or out: what was said there is old. */
