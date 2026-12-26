@@ -10,8 +10,8 @@ android {
         applicationId = "app.mussi.fita.launcher"
         minSdk = 28
         targetSdk = 35
-        versionCode = 131
-        versionName = "1.5.3"
+        versionCode = 132
+        versionName = "1.6.0"
         resValue("string", "app_name", "FITA")
         // FITA's name at Google, for saves in Google Drive. An app on a device
         // can't hide it, and Google doesn't count on that. Without it the
@@ -39,6 +39,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    // FITA's own Syncthing is a program, not a library: Android only lets it run as a file of its own.
+    packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/libsyncthing.so" } }
 }
 
 // Each preview is newer than the last, so one can take the other's place.

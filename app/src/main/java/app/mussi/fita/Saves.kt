@@ -136,12 +136,12 @@ class Saves(context: Context) {
     // ---- The cloud ------------------------------------------------------------------
 
     private val marks = this.context.getSharedPreferences("saves-exchanged", Context.MODE_PRIVATE)
-    private val app get() = Drive.App(context.getString(R.string.drive_id), context.getString(R.string.drive_secret))
+    private val google get() = Drive.App(context.getString(R.string.drive_id), context.getString(R.string.drive_secret))
     /** This build knows its name at Google. */
-    val driveReady get() = app.id.isNotBlank()
+    val driveReady get() = google.id.isNotBlank()
     val driveOn get() = prefs.contains("drive")
     private var made: Drive? = null
-    @Synchronized fun drive(): Drive = made ?: Drive(app, keep = { r -> prefs.edit().apply { if (r == null) remove("drive") else putString("drive", r) }.apply() }, refresh = prefs.getString("drive", null)).also { made = it }
+    @Synchronized fun drive(): Drive = made ?: Drive(google, keep = { r -> prefs.edit().apply { if (r == null) remove("drive") else putString("drive", r) }.apply() }, refresh = prefs.getString("drive", null)).also { made = it }
     fun driveOff() { drive().leave(); marks.edit().clear().apply() }
     /** RomM when the player chose it, else Drive: one place, so nobody has to ask which is right. */
     private fun cloud(): Cloud? = RommHome.saves(context) ?: if (driveReady && driveOn) drive() else null
@@ -223,7 +223,9 @@ class Saves(context: Context) {
 
     // ---- Syncthing ----------------------------------------------------------------
 
-    val linked get() = prefs.contains("key")
+    val linked get() = SyncEngine.on(context) || app
+    /** The Syncthing app is connected. */
+    val app get() = prefs.contains("key")
     fun link(key: String): String {
         val (s, how) = Syncthing.meet(key)
         val mine = s.folders(paths())
@@ -232,8 +234,9 @@ class Saves(context: Context) {
             else "Connected. It syncs ${mine.joinToString { it.name }}."
     }
     fun unlink() = prefs.edit().remove("key").remove("base").remove("print").apply()
-    private fun syncthing(): Syncthing? = prefs.getString("key", null)?.let { Syncthing(it, prefs.getString("base", "")!!, prefs.getString("print", null)) }
-    private fun paths() = folders.mapNotNull { t -> runCatching { Library.pathOf(t, DocumentsContract.getTreeDocumentId(t)) }.getOrNull() }
+    private fun syncthing(): Syncthing? = if (SyncEngine.on(context)) SyncEngine.ask(context)
+        else prefs.getString("key", null)?.let { Syncthing(Syncthing.App(it, prefs.getString("base", "")!!, prefs.getString("print", null))) }
+    fun paths() = folders.mapNotNull { t -> runCatching { Library.pathOf(t, DocumentsContract.getTreeDocumentId(t)) }.getOrNull() }
 
     // ---- Around a game ----------------------------------------------------------------
 
@@ -247,6 +250,8 @@ class Saves(context: Context) {
         val notes = ArrayList<String>()
         syncthing()?.let { s ->
             runCatching {
+                // FITA's own may have only just been started.
+                if (SyncEngine.on(context)) { val end = System.currentTimeMillis() + 8000; while (!skip() && !s.healthy() && System.currentTimeMillis() < end) Thread.sleep(200) }
                 val mine = s.folders(paths())
                 if (mine.isNotEmpty() && s.online().isNotEmpty()) {
                     val end = System.currentTimeMillis() + 60_000

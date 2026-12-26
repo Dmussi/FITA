@@ -26,7 +26,7 @@ In Brazil, a game cartridge is a *fita*.
 - **Your emulators.** RetroArch and more than 25 others. Choose one per system.
 - **Two screens.** On a dual-screen handheld the lower one shows screenshots, the game's story, achievements, and a guide that stays open while you play.
 - **Guides that work offline.** Find a walkthrough once, keep it, and pick up where you left off.
-- **Saves that are looked after.** Copied before and after every game, and carried between your devices with Syncthing or RomM.
+- **Saves that are looked after.** Copied before and after every game, and carried between your devices with the Syncthing inside FITA, or RomM.
 - **Your RomM server.** Browse it and download games straight to the shelf. No password typed in FITA.
 - **Get Apps.** Emulators and tools for handhelds, installed and updated from their own makers.
 - **Your room.** Morning, day, sunset, night or rain, following the clock if you like. Five woods, six colors, or a picture of your own.
@@ -79,6 +79,7 @@ Everything else is in [**the guide**](docs/GUIDE.md).
 FITA and Cappy are made by **Diego Mussi**, with ChatGPT and Claude.
 
 - The Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, Lynx, Neo Geo Pocket and WonderSwan cartridge art is from [slot. for Android](https://github.com/Baggio94/slot-for-android) by Baggio94, a port of [slot.](https://slot-cfw.fyi/) by Brandon Kowalski, with artwork by [Markus](https://github.com/MarkusMaribu), under the [GPL-3.0](art/carts/slot/LICENSE).
+- The [Syncthing](https://github.com/syncthing/syncthing) inside FITA is by the Syncthing Authors, unchanged, under the [MPL-2.0](https://github.com/syncthing/syncthing/blob/main/LICENSE). [tools/syncthing](tools/syncthing/build.sh) builds it from its source.
 - The shaders under RetroArch Shaders are from libretro's [slang-shaders](https://github.com/libretro/slang-shaders). Each belongs to its author, under its own license.
 - Covers and game details come from [libretro](https://github.com/libretro-thumbnails/libretro-thumbnails) and [ScreenScraper](https://www.screenscraper.fr).
 

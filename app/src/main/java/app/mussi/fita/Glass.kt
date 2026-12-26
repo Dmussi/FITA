@@ -98,6 +98,7 @@ class GlassMenu(private val activity: Activity, title: String, note: String? = n
     /** The lit row. The menu keeps it itself: after a touch Android gives
      *  focus to no row at all, and lit the whole list instead. */
     private var lit = 0
+    val at get() = lit
 
     init {
         val column = LinearLayout(activity).apply {

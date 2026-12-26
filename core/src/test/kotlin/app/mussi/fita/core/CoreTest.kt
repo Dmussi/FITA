@@ -747,4 +747,16 @@ wide screen and wraps early.
         assertEquals(setOf("Orbit (USA) v2.nsp"), shown("Orbit (USA) v2.nsp" to 9L))
         assertTrue(!SwitchFiles.extra("Updated Classics (USA).nsp") && !SwitchFiles.extra("Orbit [v196608].xci"))
     }
+
+    @Test fun ownSyncthingKnowsItsFolders() {
+        for (p in listOf("/storage/emulated/0/RetroArch/saves", "/storage/1A2B-3C4D/RetroArch/saves/", "/sdcard/RetroArch/saves")) { assertEquals(p, "RetroArch/saves", OwnSync.label(p)); assertEquals(p, "retroarch-saves", OwnSync.id(p)) }
+        assertEquals("saves", OwnSync.id("/storage/emulated/0/saves")); assertEquals("retroarch-saves-2", OwnSync.id("/storage/emulated/0/x/RetroArch/saves", setOf("retroarch-saves")))
+        assertEquals("folder", OwnSync.id("/storage/emulated/0/ポケモン"))
+        for (p in listOf("/storage/emulated/0", "/storage/1A2B-3C4D/", "/storage/emulated/0/Android/data/com.retroarch/files", "/storage/emulated/0/Android")) assertNotNull(p, OwnSync.refused(p))
+        for (p in listOf("/storage/emulated/0/RetroArch/saves", "/storage/emulated/0/Android/media/x")) assertNull(p, OwnSync.refused(p))
+        val (code, body) = OwnSync.answer("HTTP/1.0 200 OK\r\nContent-Length: 4\r\nX: y\r\n\r\n{\r\n}".toByteArray())!!
+        assertEquals(200, code); assertEquals("{\r\n}", String(body))
+        assertNull(OwnSync.answer("HTTP/1.0 200 OK\r\nContent-Length: 9\r\n\r\n{}".toByteArray())); assertNull(OwnSync.answer(ByteArray(0)))
+        assertTrue(String(OwnSync.question("POST", "/rest/x", "k", "{}".toByteArray())).endsWith("Content-Length: 2\r\n\r\n{}"))
+    }
 }

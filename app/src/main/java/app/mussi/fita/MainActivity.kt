@@ -153,6 +153,7 @@ class MainActivity : Activity() {
             "menu" -> menu(); "settings" -> settings(); "looks" -> looks(); "apps" -> AppsWindow(this).show(); "quick" -> QuickPanel(this, second).show()
             "search" -> search(); "time" -> profile(); "club" -> profile(ProfileWindow.Tab.COMMUNITY); "cappy" -> cappy(); "setup" -> if (setup == null) setUp(0)
             "romm" -> if (RommHome.on(this)) rommGames()
+            "sync" -> syncRoom.open()
         }
     }
 
@@ -227,6 +228,8 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        SyncEngine.asked = { s -> if (!isDestroyed) toast("$s. Look in Settings > Accounts and Saves > Saves > Syncthing.") }
+        SyncEngine.wake(this)
         val news = android.content.IntentFilter().apply {
             for (a in listOf(Intent.ACTION_MEDIA_MOUNTED, Intent.ACTION_MEDIA_UNMOUNTED, Intent.ACTION_MEDIA_EJECT, Intent.ACTION_MEDIA_REMOVED, Intent.ACTION_MEDIA_BAD_REMOVAL)) addAction(a)
             addDataScheme("file")
@@ -399,6 +402,7 @@ class MainActivity : Activity() {
         settle()
         reach()
         shelf.look()
+        syncRoom.returned()
         played?.let { g -> played = null; if (saves.folders.isNotEmpty()) keeper.execute {
             fun say(s: String?) { if (s != null) runOnUiThread { if (!isDestroyed) toast(s) } }
             runCatching { saves.after(g) }.onSuccess { changed -> kotlin.concurrent.thread(isDaemon = true, name = "fita-send") { say(saves.push(g)); if (changed) say(saves.send()) } }.onFailure { say("Saves not copied: ${it.message}") }
@@ -421,6 +425,7 @@ class MainActivity : Activity() {
         second.stop()
         // Home was pressed: the second screen goes too. In a game it stays.
         if (!playing) second.close()
+        SyncEngine.asked = null; SyncEngine.rest(this, playing)
         super.onStop()
     }
 
@@ -721,7 +726,7 @@ class MainActivity : Activity() {
         val menu = GlassMenu(this, "Saves", if (saves.folders.isEmpty()) "Choose where your emulators keep their saves, like RetroArch's saves and states folders. FITA copies a game's saves before and after you play it."
             else "FITA copies a game's saves before and after you play it, and keeps the last ones.")
         for (t in saves.folders) menu.row(saves.name(t), "Remove") {
-            GlassMenu(this, "Stop looking after it?", "${saves.name(t)} stays as it is, and so do the copies FITA has.", R.drawable.capy_thinking).row("Keep It") { saveSettings() }.row("Stop") { saves.drop(t); saveSettings() }.open()
+            GlassMenu(this, "Stop looking after it?", "${saves.name(t)} stays as it is, and so do the copies FITA has.", R.drawable.capy_thinking).row("Keep It") { saveSettings() }.row("Stop") { unsync(t); saves.drop(t); saveSettings() }.open()
         }
         menu.row("Add a Save Folder") { pick(SAVES) }
         if (RommHome.may(this)) menu.row("Keep Saves in RomM", if (RommHome.savesOn(this)) "On" else "Off") {
@@ -730,7 +735,7 @@ class MainActivity : Activity() {
             saveSettings()
         }
         if (saves.driveReady) menu.row("Google Drive", if (saves.driveOn && RommHome.savesOn(this)) "Resting, RomM is on" else if (saves.driveOn) "Signed In" else "Sign In") { drive() }
-        menu.row("Syncthing", if (saves.linked) "Connected" else "Connect") { syncthing() }
+        menu.row("Syncthing", if (SyncEngine.on(this)) "On" else if (saves.app) "Connected" else "Off") { syncRoom.open() }
         menu.row("Close") {}
         menu.open()
     }
@@ -818,8 +823,21 @@ class MainActivity : Activity() {
         show(library)
     }
 
+    private var folderFor: ((String) -> Unit)? = null
+    private val syncRoom by lazy { SyncRoom(this, saves, object : SyncRoom.Host {
+        override fun busy(what: String?) { if (what != null) { busyTitle.text = what; busyLine.text = "" }; busy.visibility = if (what != null) View.VISIBLE else View.GONE }
+        override fun toast(what: String) = this@MainActivity.toast(what)
+        override fun folder(then: (String) -> Unit) { folderFor = then; pick(SYNC) }
+        override fun app() = syncthing()
+        override fun back() = saveSettings()
+    }) }
+    /** A folder FITA no longer looks after isn't synced either. */
+    private fun unsync(t: Uri) { if (SyncEngine.on(this)) { val path = Library.pathOf(t, DocumentsContract.getTreeDocumentId(t)) ?: return
+        keeper.execute { runCatching { SyncEngine.ask(this).folders().firstOrNull { it.path.trimEnd('/') == path.trimEnd('/') }?.let { SyncEngine.ask(this).drop(it) } } } } }
+
+    /** The Syncthing app on this device, for those who have it. */
     private fun syncthing() {
-        if (saves.linked) {
+        if (saves.app) {
             GlassMenu(this, "Syncthing", "FITA waits for your newest saves before a game, and sends them on after it.").row("Keep It") { saveSettings() }.row("Disconnect") { saves.unlink(); saveSettings() }.open()
             return
         }
@@ -1101,7 +1119,7 @@ class MainActivity : Activity() {
         GlassMenu(this, "Credits", "FITA and Cappy the capybara are made by Diego Mussi, with ChatGPT and Claude. FITA is free software under the GNU GPL, version 3.\n\n" +
             "Cartridge art for Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, Lynx, " +
             "Neo Geo Pocket and WonderSwan: slot. for Android by Baggio94, a port of slot. by Brandon Kowalski, with artwork by Markus. GPL-3.0.\n\n" +
-            "Covers, game details and RetroArch's shaders come from libretro, and game details from ScreenScraper too.\n\nConsole and game names, designs and covers belong to their makers. FITA isn't connected with them.", R.drawable.capy_wink)
+            "Syncing is done by Syncthing, by the Syncthing Authors, MPL-2.0.\n\nCovers, game details and RetroArch's shaders come from libretro, and game details from ScreenScraper too.\n\nConsole and game names, designs and covers belong to their makers. FITA isn't connected with them.", R.drawable.capy_wink)
             .row("FITA on GitHub", "Source and licences") { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Dmussi/FITA"))) } }
             .row("Close") {}
             .open(1)
@@ -1150,8 +1168,13 @@ class MainActivity : Activity() {
             worker.execute { val why = bars.choose(tree); runOnUiThread { if (!isDestroyed) { if (why != null) { toast(why); bars() } else fill(true) } } }
             return
         }
+        if (what == SYNC) {
+            val path = runCatching { Library.pathOf(tree, DocumentsContract.getTreeDocumentId(tree)) }.getOrNull()
+            folderFor?.let { f -> folderFor = null; if (path == null) toast("FITA can't reach that folder. Choose one on the device or its card.") else f(path) }
+            return
+        }
         if (what == SAVES) {
-            runCatching { contentResolver.takePersistableUriPermission(tree, Saves.RIGHTS) }.onSuccess { saves.add(tree) }.onFailure { toast("Android didn't let FITA have that folder.") }
+            runCatching { contentResolver.takePersistableUriPermission(tree, Saves.RIGHTS) }.onSuccess { saves.add(tree); if (SyncEngine.on(this)) keeper.execute { runCatching { SyncEngine.mind(this, saves.paths()) } } }.onFailure { toast("Android didn't let FITA have that folder.") }
             saveSettings(); return
         }
         // Writing is only for games the player downloads. A folder that can't be written still plays.
@@ -1205,5 +1228,5 @@ class MainActivity : Activity() {
         }
     }
 
-    private companion object { const val ROMS = 1; const val MEDIA = 2; const val SAVES = 3; const val PICTURE = 4; const val RETRO = 5; const val MORE = 6 }
+    private companion object { const val ROMS = 1; const val MEDIA = 2; const val SAVES = 3; const val PICTURE = 4; const val RETRO = 5; const val MORE = 6; const val SYNC = 7 }
 }

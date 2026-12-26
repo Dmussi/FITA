@@ -181,8 +181,23 @@ From then on FITA **copies a game's saves before and after you play it**, and ke
 
 To carry saves between devices, use **one** of these:
 
-- **Syncthing**, on your devices, with no server. FITA waits for your newest save before a game starts and sends the new one after.
+- **Syncthing**, inside FITA, with no server, no account and no other app. FITA waits for your newest save before a game starts and sends the new one after.
 - **RomM**, if you have a server.
+
+### Connecting two devices
+
+1. On both: **Saves > Syncthing > Turn It On**, and allow FITA to reach your files. Your save folders are added by themselves.
+2. On one: **Connect a Device**. On the same Wi-Fi the other one shows up by the first seven letters of its code. Choose it. Anywhere else, use **Type the Other One's Code**.
+3. On the other one, say yes.
+
+If both have the same folder, like `RetroArch/saves`, that's all. If not, the page offers the other device's folder, and you choose where it goes here.
+
+- A computer or phone with [Syncthing](https://syncthing.net) works too: **Show This Device's Code** has a picture a phone can read.
+- **Sync Another Folder** is for anything else, like a folder of ROMs.
+- It runs while FITA or a game is open, and for ten minutes after. **When It Syncs** makes it run always.
+- Saves that were replaced or deleted are kept for two weeks in a folder called `.stversions`.
+- You have the Syncthing app already? Keep it with **Use the Syncthing App Instead**, or take your save folders out of it before you turn on FITA's own.
+- It needs a 64-bit device. Android keeps `Android/data` closed, so an emulator has to save somewhere else.
 
 If two devices changed the same save, FITA asks which one to keep, and stores a copy of the other. It never chooses for you.
 
@@ -291,5 +306,6 @@ FITA has no account of its own, no ads and no tracking. Your library, play time 
 - **GitHub**, to look for a new FITA, the list for Get Apps, the games of the month and RetroArch's shaders, and the makers' own pages for the apps you install.
 - **The libretro project**, for covers.
 - **ScreenScraper** and its community, for artwork and descriptions.
-- **RetroAchievements**, your **RomM** server and **Syncthing** on your device, if you connect them.
+- **RetroAchievements** and your **RomM** server, if you connect them.
+- **Your other devices**, if you turn on Syncthing. Syncthing's own servers help them find each other, and pass your saves on, locked, when they can't meet directly. FITA has turned off its usage and crash reports.
 - **The websites you open** to find a guide.
