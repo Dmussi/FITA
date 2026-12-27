@@ -303,14 +303,15 @@ She never gets sick or sad, and she never costs real money. After a long time aw
 
 **Dress Up:** buy her a party hat, headphones, a wizard's hat or a crown and cape with her coins. Choose one to see it on her, and press again to buy it. She wears it in her room and on the second screen while you play. The gold medal can't be bought: beat a [game of the month](#games-of-the-month) to win it.
 
-### Picture with Cappy
+### Cappy's Name Board
 
-**START > Picture with Cappy.** Type a name once, and Cappy holds it up on her board with today's date and the time.
+**START > Cappy's Name Board.** Type your name once, and Cappy is stamped on your screen, holding a board with your name and today's date. She stays there over games and other apps.
 
-- **A** shares the picture, **Y** saves it in your pictures, in the folder FITA.
-- **R1** moves her to the side, so your shelf can be seen.
-- **X** changes the name.
-- Leave the buttons alone for a few seconds and they go away: then you can take a photo of your device with the board on its screen.
+- **One finger** moves her, **two** make her larger or smaller.
+- Drop her on the **✕** at the bottom when you're done.
+- To call her in the middle of a game, add **Cappy's Board** to Android's quick settings: swipe down from the top, press the pencil and drag it in. The same button puts her away.
+
+Android asks once to let FITA display over other apps.
 
 ## Fill the black bars
 

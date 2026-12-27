@@ -163,7 +163,7 @@ class MainActivity : Activity() {
             "menu" -> menu(); "settings" -> settings(); "looks" -> looks(); "apps" -> AppsWindow(this).show(); "quick" -> QuickPanel(this, second).show()
             "search" -> search(); "time" -> profile(); "club" -> profile(ProfileWindow.Tab.COMMUNITY); "cappy" -> cappy(); "setup" -> if (setup == null) setUp(0)
             "poster" -> poster(); "flag" -> flag()
-            "mine" -> profile(ProfileWindow.Tab.APPS); "saver" -> saver(); "sign" -> sign()
+            "mine" -> profile(ProfileWindow.Tab.APPS); "saver" -> saver(); "board" -> board()
             "romm" -> if (RommHome.on(this)) rommGames()
             "sync" -> syncRoom.open()
             "pair" -> pairRoom.open()
@@ -565,7 +565,7 @@ class MainActivity : Activity() {
         if (Emulators.retroArch(this) != null) menu.row("Fill the Black Bars", if (bars.on) "On" else "Off") { bars() }
         if (library.isNotEmpty()) menu.row("Search", "Y") { search() }.row("Profile") { profile() }.row("Community", "Games of the Month") { profile(ProfileWindow.Tab.COMMUNITY) }
         menu.row("Visit Cappy", "R3") { cappy() }
-        menu.row("Picture with Cappy", "Your Name and the Date") { sign() }
+        menu.row("Cappy's Name Board", if (NameBoard.up) "On the Screen" else null) { board() }
         if (RommHome.on(this)) menu.row("RomM Games", RommHome.busy.let { if (it == 0) null else "$it on the way" }) { rommGames() }
         menu.row("Apps", "On This Device") { profile(ProfileWindow.Tab.APPS) }
         menu.row("Get Apps") { AppsWindow(this).show() }
@@ -664,22 +664,20 @@ class MainActivity : Activity() {
         get() = Extra.entries.firstOrNull { it.name == prefs.getString("x", null) } ?: Extra.SAVER
         set(e) = prefs.edit().putString("x", e.name).apply()
     private fun extra() = when (extra) { Extra.SAVER -> saver(); Extra.APPS -> profile(ProfileWindow.Tab.APPS); Extra.CAPPY -> cappy(); Extra.NONE -> {} }
-    /** Cappy holds up the player's name, the date and the time, before the shelf as it is now. */
-    private fun sign() {
-        if (busy.visibility == View.VISIBLE || playing || waiting != null || shelf.width == 0) return
-        val name = prefs.getString("sign name", null) ?: return signName()
-        // Once is enough: the Cappy on the shelf steps away for the picture.
-        shelf.capy(false)
-        foot.postDelayed({
-            val back = { shelf.capy(prefs.getBoolean("capy", true)) }
-            if (isDestroyed) return@postDelayed
-            val b = android.graphics.Bitmap.createBitmap(shelf.width, shelf.height, android.graphics.Bitmap.Config.ARGB_8888)
-            fun show(with: android.graphics.Bitmap) { back(); if (!isDestroyed) SignWindow(this, with, name, ::toast) { signName() }.show() }
-            runCatching { android.view.PixelCopy.request(shelf, b, { r -> show(if (r == android.view.PixelCopy.SUCCESS) b else Look.picture(this, false)) }, foot.handler) }.onFailure { show(Look.picture(this, false)) }
-        }, 200)
+    /** Cappy with the player's name and the date, over this and whatever comes next on the screen. */
+    private fun board() {
+        if (busy.visibility == View.VISIBLE || playing || waiting != null) return
+        val name = NameBoard.name(this) ?: return boardName()
+        if (!NameBoard.ready(this)) { GlassMenu(this, "Cappy's Name Board", "To show her over your games and apps, Android asks you to allow FITA to display over other apps.", R.drawable.capy_happy)
+            .row("Open Android's Settings") { runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }.onFailure { toast("This device has no page for that.") } }
+            .row("Not Now") {}.open(); return }
+        val menu = GlassMenu(this, "Cappy's Name Board", "Drag her with a finger, resize her with two, and drop her on the ✕ when you're done. She stays when you open a game or an app.\n\nTo call her in the middle of a game, add Cappy's Board to Android's quick settings.", R.drawable.capy_happy)
+        menu.row(if (NameBoard.up) "Stamp Again" else "Stamp It") { if (!NameBoard.stamp(this)) toast("Android didn't let her on the screen.") }
+        if (NameBoard.up) menu.row("Put Her Away") { NameBoard.hide() }
+        menu.row("Name", name) { boardName() }.row("Close") {}.open()
     }
-    private fun signName() = GlassAsk(this, "What should Cappy write?", "Your name goes on her board, with today's date and the time.", "Your name", start = prefs.getString("sign name", "")!!) { n ->
-        prefs.edit().putString("sign name", n.trim().take(28)).apply(); sign()
+    private fun boardName() = GlassAsk(this, "What should Cappy write?", "Your name goes on her board, with today's date.", "Your name", start = NameBoard.name(this).orEmpty()) { n ->
+        NameBoard.name(this, n); if (NameBoard.ready(this)) NameBoard.stamp(this) else board()
     }.show()
 
     private fun saver() {
