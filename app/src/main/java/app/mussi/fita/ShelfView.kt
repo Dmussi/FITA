@@ -495,7 +495,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glUniform1f(room["uBlur"], ease(1f - sharp.value) * (1f - min(1f, f.near * 5f)))
             glUniform1f(room["uMix"], glowMix); glUniform1f(room["uFloor"], far[1] / far[3]); glUniform1f(room["uDim"], 1f - f.dark)
             glUniform1f(room["uAspect"], aspect); glUniform1f(room["uTime"], clock)
-            glUniform1f(room["uPainted"], if (roomLook.id == "own") 0f else 1f); glUniform1f(room["uRain"], if (roomLook.rain) 1f else 0f)
+            glUniform1f(room["uPainted"], if (roomLook.id == "own") 0f else 1f); glUniform1f(room["uRain"], if (roomLook.rain) theme.falls.toFloat() else 0f); theme.fire.let { f -> if (f == null || roomLook.id == "own") glUniform3f(room["uFire"], 0f, 0f, 0f) else glUniform3f(room["uFire"], f[0] / Looks.WIDE, f[1] / Looks.TALL, 1f) }
             theme.glass.let { glUniform4fv(room["uScreen"], 1, it, 0) }; glUniform2f(room["uLamp"], theme.lamp[0] / Looks.WIDE, theme.lamp[1] / Looks.TALL); glUniform4fv(room["uPaneA"], 1, theme.pane(0), 0); glUniform4fv(room["uPaneB"], 1, theme.pane(1), 0)
             glBindVertexArray(quad); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
 

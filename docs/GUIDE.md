@@ -272,8 +272,8 @@ Press **L3**: brightness, volume, Wi-Fi, Bluetooth, quiet mode, battery and your
 
 **Settings > Look and Sound.** The shelf changes as you choose.
 
-- **Theme:** the whole room at once. **Bedroom**, or **90s Arcade**, with neon and cabinets. Each theme keeps its own shelf, color and poster.
-- **Time of Day:** morning, day, sunset, night, a rainy evening, or **Follow the Clock**.
+- **Theme:** the whole room at once. **Bedroom**, **90s Arcade**, **Beach House** in Rio, **Space Station**, **Video Store** or **Winter Cabin**. Each theme keeps its own shelf, color and poster.
+- **Time of Day:** morning, day, sunset, night, a rainy evening, or **Follow the Clock**. In the cabin it snows instead, and from the station you see a meteor shower.
 - **Poster** by the window: one of your games' boxes, a picture of your own, or one of FITA's posters.
 - **Flag** on the board: choose from 248, of countries and regions.
 - **Shelf:** walnut, oak, cherry, ebony or white.

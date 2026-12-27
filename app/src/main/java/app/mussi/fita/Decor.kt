@@ -105,7 +105,11 @@ object Decor {
         }
     }
     /** The poster's picture, about as big as it hangs. */
-    private fun sheet(c: Context): Bitmap = (ours(c)?.let { picture(c, it, false) } ?: BitmapFactory.decodeFile(file(c).path))!!.let { Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(it, PW * 2, PH * 2, true), PW, PH, true).copy(Bitmap.Config.ARGB_8888, true) }
+    private fun sheet(c: Context): Bitmap = (ours(c)?.let { picture(c, it, false) } ?: BitmapFactory.decodeFile(file(c).path))!!.let { b ->
+        // A frame can be a little wider or narrower than FITA's posters.
+        val p = Look.theme(c).poster; val shape = (p[2] - p[0]) / (p[7] - p[1]); val w = minOf(b.width, (b.height * shape).toInt()); val h = minOf(b.height, (b.width / shape).toInt())
+        Bitmap.createBitmap(b, (b.width - w) / 2, (b.height - h) / 2, w, h)
+    }.let { Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(it, PW * 2, PH * 2, true), PW, PH, true).copy(Bitmap.Config.ARGB_8888, true) }
 
     /** On a white sheet and a white cloth, as if printed there: the painting's own light and folds stay. */
     private fun hangOn(c: Context, room: Bitmap, theme: Looks.Theme) {

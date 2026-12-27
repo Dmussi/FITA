@@ -21,8 +21,15 @@ object Looks {
      * picture, and what hangs there takes its light from them.
      */
     class Theme(val id: String, val name: String, val screen: FloatArray, val lamp: FloatArray, val window: List<FloatArray>, val poster: FloatArray, val flag: FloatArray,
-                val sag: FloatArray = floatArrayOf(0f, 0f), val cloth: FloatArray = floatArrayOf(0f, 0f), val light: FloatArray = floatArrayOf(1f, 1f, 1f), val wood: Int = 0, val colour: Int = 0, val hang: String? = null, val blank: Boolean = true) {
-        init { require(screen.size == 4 && lamp.size == 2 && window.all { it.size == 4 } && poster.size == 8 && flag.size == 8 && sag.size == 2 && cloth.size == 2 && light.size == 3) { "A place is missing in the theme $name." } }
+                val sag: FloatArray = floatArrayOf(0f, 0f), val cloth: FloatArray = floatArrayOf(0f, 0f), val light: FloatArray = floatArrayOf(1f, 1f, 1f), val wood: Int = 0, val colour: Int = 0, val hang: String? = null, val blank: Boolean = true,
+                /** Where a fire flickers, if there is one. */
+                val fire: FloatArray? = null,
+                /** What falls behind the glass in the last of the hours: 1 rain, 2 snow, 3 meteors. */
+                val falls: Int = 1,
+                /** What an hour is called here, by its id, when not as everywhere. */
+                val called: Map<String, String> = emptyMap()) {
+        fun hour(r: Room) = called[r.id] ?: r.name
+        init { require(screen.size == 4 && lamp.size == 2 && window.all { it.size == 4 } && poster.size == 8 && flag.size == 8 && sag.size == 2 && cloth.size == 2 && light.size == 3 && (fire == null || fire.size == 2)) { "A place is missing in the theme $name." } }
         /** Middle and half size of the n-th pane, as shares of the picture; nothing where there is none. */
         fun pane(n: Int): FloatArray = window.getOrNull(n)?.let { (a, b, c, d) -> floatArrayOf((a + c) / 2 / WIDE, (b + d) / 2 / TALL, (c - a) / 2 / WIDE, (d - b) / 2 / TALL) } ?: floatArrayOf(-9f, -9f, 0f, 0f)
         val glass get() = floatArrayOf(screen[0] / WIDE, screen[1] / TALL, screen[2] / WIDE, screen[3] / TALL)

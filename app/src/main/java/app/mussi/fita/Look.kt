@@ -44,7 +44,8 @@ object Look {
         fun row(a: JSONArray) = FloatArray(a.length()) { a.getDouble(it).toFloat() }
         val f = o.getJSONObject("flag")
         return Looks.Theme(id, o.getString("name"), row(o.getJSONArray("screen")), row(o.getJSONArray("lamp")), o.getJSONArray("window").let { w -> List(w.length()) { row(w.getJSONArray(it)) } }, row(o.getJSONArray("poster")), row(f.getJSONArray("at")),
-            row(f.getJSONArray("sag")), row(f.getJSONArray("cloth")), row(o.getJSONArray("light")), Looks.woods.indexOfFirst { it.first == o.optString("shelf") }.coerceAtLeast(0), Looks.colours.indexOfFirst { it.first == o.optString("color") }.coerceAtLeast(0), o.optString("hang").ifEmpty { null })
+            row(f.getJSONArray("sag")), row(f.getJSONArray("cloth")), row(o.getJSONArray("light")), Looks.woods.indexOfFirst { it.first == o.optString("shelf") }.coerceAtLeast(0), Looks.colours.indexOfFirst { it.first == o.optString("color") }.coerceAtLeast(0), o.optString("hang").ifEmpty { null },
+            fire = o.optJSONArray("fire")?.let(::row), falls = when (o.optString("falls")) { "snow" -> 2; "meteors" -> 3; else -> 1 }, called = o.optJSONObject("hours")?.let { h -> h.keys().asSequence().associateWith { h.getString(it) } }.orEmpty())
     }
     /** With the player's own picture there is no theme to it; the bedroom's stands in. */
     fun isOwn(c: Context) = prefs(c).run { getString("theme", null)?.let { it == "own" } ?: (getString("room", null) == "own") } && hasOwn(c)
@@ -150,7 +151,7 @@ class LookPanel(private val activity: Activity, private val changed: () -> Unit,
     private var lit = 0
     private val rows: List<Row> = listOf(
         Row("Theme", { Look.themeName(activity) }, { by -> Look.turn(activity, by) }),
-        Row("Time of Day", { if (Look.isOwn(activity)) "As It Is" else Look.room(activity).name }, { by -> if (!Look.isOwn(activity)) Look.room(activity, Looks.hours[Math.floorMod(Looks.hours.indexOf(Look.room(activity)) + by, Looks.hours.size)]) }),
+        Row("Time of Day", { if (Look.isOwn(activity)) "As It Is" else Look.theme(activity).hour(Look.room(activity)) }, { by -> if (!Look.isOwn(activity)) Look.room(activity, Looks.hours[Math.floorMod(Looks.hours.indexOf(Look.room(activity)) + by, Looks.hours.size)]) }),
         Row("Poster", { Decor.poster(activity) ?: "Space" }, {}, { dismiss(); poster() }),
         Row("Flag", { Decor.flagName(activity) }, {}, { dismiss(); flag() }),
         Row("Shelf", { Looks.woods[Look.woodAt(activity)].first }, { by -> Look.wood(activity, Math.floorMod(Look.woodAt(activity) + by, Looks.woods.size)) }),

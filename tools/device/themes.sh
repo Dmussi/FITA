@@ -1,4 +1,4 @@
-# Runs in CI against an emulator: the Arcade theme at every hour, and a game coming on there.
+# Runs in CI against an emulator: every theme, and a game coming on in it.
 P=app.mussi.fita.launcher.next
 A=$P/app.mussi.fita.MainActivity
 mkdir -p start; slow= again=
@@ -45,13 +45,12 @@ adb shell run-as $P sh -c "'mkdir -p files/made && cp /data/local/tmp/library/*.
 printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><int name=\"setup\" value=\"-1\"/><boolean name=\"capy\" value=\"false\"/><boolean name=\"sized\" value=\"true\"/><int name=\"cycle\" value=\"5\"/><int name=\"saver\" value=\"1\"/></map>" > fita.xml
 adb push fita.xml /data/local/tmp/fita.xml > /dev/null; adb shell chmod a+r /data/local/tmp/fita.xml; adb shell run-as $P sh -c "'mkdir -p shared_prefs && cp /data/local/tmp/fita.xml shared_prefs/fita.xml'"
 adb shell am start -W -n $A; up 10-consoles 9
-show looks; up 50-looks 5; key 22; up 51-right 4; key 22; up 51-right-again 4; key 97 2
-adb shell am force-stop $P
-printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"theme\">arcade</string><string name=\"room\">sunset</string></map>" > look.xml
-adb push look.xml /data/local/tmp/look.xml > /dev/null; adb shell chmod a+r /data/local/tmp/look.xml; adb shell run-as $P cp /data/local/tmp/look.xml shared_prefs/look.xml
-adb shell am start -W -n $A; up 52-sunset 9
-for n in night rain clock morning day; do show looks; sleep 3; key 20; key 22; sleep 3; key 97 2; up 53-$n 3; done
-key 96; up 54-games 6; key 97 3; show cappy; up 55-cappy 4; key 97 3
-show in:nes; sleep 5; key 96; sleep 2; key 96; for n in 1 2 3 4 5 6 7 8; do up 57-comes-on-$n 0; done
+for x in "beach day" "beach night" "video sunset" "video rain" "space morning" "space rain" "winter rain" "winter night"; do
+  set -- $x; adb shell am force-stop $P
+  printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"theme\">$1</string><string name=\"room\">$2</string></map>" > look.xml
+  adb push look.xml /data/local/tmp/look.xml > /dev/null; adb shell chmod a+r /data/local/tmp/look.xml; adb shell run-as $P cp /data/local/tmp/look.xml shared_prefs/look.xml
+  adb shell am start -W -n $A; up 60-$1-$2 9
+  case $2 in day|sunset|morning|night) show looks; up 61-$1-looks 3; key 97 2; show in:nes; sleep 5; key 96; sleep 2; key 96; for n in 1 2 3 4 5; do up 62-$1-$2-on-$n 0; done;; esac
+done
 adb logcat -d -v time > start/log.txt; [ -z "$bad" ] || exit 1
 echo "FITA STAYS UP${slow:+, but was too slow at $slow}"

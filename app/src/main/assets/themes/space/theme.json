@@ -1,0 +1,67 @@
+{
+ "name": "Space Station",
+ "screen": [
+  1238.25,
+  410.5,
+  130.75,
+  101.5
+ ],
+ "lamp": [
+  1537,
+  395
+ ],
+ "window": [
+  [
+   557,
+   100,
+   1037,
+   316
+  ]
+ ],
+ "poster": [
+  341.5,
+  198,
+  485.5,
+  198,
+  485.5,
+  440.5,
+  341.5,
+  440.5
+ ],
+ "flag": {
+  "at": [
+   1533.5,
+   223.5,
+   1650.5,
+   223.5,
+   1649.8,
+   332.5,
+   1532.9,
+   332.5
+  ],
+  "sag": [
+   6.7,
+   -3.5
+  ],
+  "cloth": [
+   1525,
+   216
+  ]
+ },
+ "light": [
+  1.0,
+  0.98,
+  1.02
+ ],
+ "shelf": "White",
+ "color": "Sky",
+ "hang": "moon",
+ "falls": "meteors",
+ "hours": {
+  "morning": "Sunrise",
+  "day": "Day Side",
+  "sunset": "Dusk",
+  "night": "Night Side",
+  "rain": "Meteor Shower"
+ }
+}

@@ -91,7 +91,7 @@ for name in names:
     game(f["front"], f["games"][f["front"]])[0]["PLAY"].use(4)
     glow = game(f["front"], f["games"][f["front"]])[1]; glow.use(0); bedroom.use(1); soft.use(2)
     v = f["view"]; floor = (v[9]*-1.2 + v[13]) / (v[11]*-1.2 + v[15])
-    for k, x in dict(uRoom=1, uSoft=2, uBlur=float(f["blur"]) * (1 - min(1, f["near"] * 5) if f["near"] else 1), uOld=0, uNew=0, uMix=1.0, uFloor=floor, uDim=1 - f["dark"], uAspect=f["aspect"], uTime=3.0 + float(f["near"]) * 2 + float(f["on"]), uPainted=1.0, uScreen=(1211.7 / 1672, 398 / 941, 141 / 1672, 107 / 941), uLamp=(.909, .385), uPaneA=(.4285, .259, .042, .236), uPaneB=(.536, .259, .0565, .236), uRain=float(ROOM == "rain"), uGame=4, uNear=float(f["near"]), uOn=float(f["on"]), uShape=141 / 107).items(): put(room, k, x)
+    for k, x in dict(uRoom=1, uSoft=2, uBlur=float(f["blur"]) * (1 - min(1, f["near"] * 5) if f["near"] else 1), uOld=0, uNew=0, uMix=1.0, uFloor=floor, uDim=1 - f["dark"], uAspect=f["aspect"], uTime=3.0 + float(f["near"]) * 2 + float(f["on"]), uPainted=1.0, uScreen=(1211.7 / 1672, 398 / 941, 141 / 1672, 107 / 941), uLamp=(.909, .385), uFire=(0, 0, 0), uPaneA=(.4285, .259, .042, .236), uPaneB=(.536, .259, .0565, .236), uRain=float(ROOM == "rain"), uGame=4, uNear=float(f["near"]), uOn=float(f["on"]), uShape=141 / 107).items(): put(room, k, x)
     room_va.render(moderngl.TRIANGLE_STRIP)
     ctx.enable(moderngl.DEPTH_TEST)
     avg = np.frombuffer(glow.read(), "u1").reshape(-1, 3).mean(0) / 255

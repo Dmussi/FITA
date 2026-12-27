@@ -230,10 +230,13 @@ uniform float uAspect;
 uniform float uTime;
 // 1 in the painted bedroom, 0 with a picture of the player's own.
 uniform float uPainted;
+// 1 rain, 2 snow, 3 meteors, 0 nothing.
 uniform float uRain;
 // Where the theme has them, as shares of the picture: middle and half size.
 uniform vec4 uScreen;
 uniform vec2 uLamp;
+// Where a fire is, and 1 when there is one.
+uniform vec3 uFire;
 uniform vec4 uPaneA;
 uniform vec4 uPaneB;
 // How near the television is (0 the room, 1 its glass fills the view), how far
@@ -273,8 +276,31 @@ void main() {
     c = mix(c, texture(uSoft, uv).rgb, smoothstep(0.0, 0.85, uBlur));
 
 #ifndef LIGHT
-    // Rain runs down behind the window: near drops fast, far ones slow.
-    if (uRain > 0.0) {
+    if (uRain > 2.5) {
+        // Meteors: each has its own time and place, and is gone in a blink.
+        float pane = box(uv, uPaneA.xy, uPaneA.zw, 0.002); vec3 light = vec3(0.0);
+        for (int i = 0; i < 4; i++) {
+            float k = float(i); float t = uTime / (2.6 + k * 1.3) + k * 0.37; float n = floor(t); float go = fract(t) * (2.6 + k * 1.3) / 0.9;
+            if (go < 1.0) {
+                vec2 at = uPaneA.xy + (vec2(hash(vec2(n, k + 1.0)), hash(vec2(n, k + 9.0))) * vec2(1.7, 1.2) - vec2(0.6, 1.0)) * uPaneA.zw;
+                vec2 way = normalize(vec2(-0.82, 0.57)); vec2 d = (uv - at) * vec2(shape, 1.0) - way * go * 0.24;
+                float along = -dot(d, way); float off = abs(dot(d, vec2(way.y, -way.x)));
+                light += vec3(0.85, 0.93, 1.0) * smoothstep(0.0022, 0.0004, off) * step(0.0, along) * smoothstep(0.10, 0.0, along) * sin(go * 3.1416);
+            }
+        }
+        c += light * pane * (1.0 - uBlur);
+    } else if (uRain > 1.5) {
+        // Snow: three depths of flakes, each drifting its own way.
+        float pane = max(box(uv, uPaneA.xy, uPaneA.zw, 0.002), box(uv, uPaneB.xy, uPaneB.zw, 0.002)); float fall = 0.0;
+        for (int i = 0; i < 3; i++) {
+            float k = float(i); float many = 26.0 + k * 16.0;
+            vec2 q = vec2(uv.x * shape, uv.y) * many; q.y -= uTime * (1.7 - k * 0.25); q.x += sin(uTime * 0.5 + k * 2.0 + floor(q.y) * 1.3) * 0.18;
+            vec2 cell = floor(q); vec2 at = vec2(hash(cell + k * 31.0), hash(cell + k * 57.0 + 4.0)) * 0.6 + 0.2;
+            fall += step(0.45, hash(cell + k * 13.0 + 8.0)) * smoothstep(0.13, 0.03, length(fract(q) - at)) * (0.85 - k * 0.2);
+        }
+        c = mix(c, vec3(0.93, 0.95, 1.0), clamp(fall, 0.0, 1.0) * pane * (1.0 - uBlur));
+    } else if (uRain > 0.5) {
+        // Rain runs down behind the window: near drops fast, far ones slow.
         float pane = max(box(uv, uPaneA.xy, uPaneA.zw, 0.002), box(uv, uPaneB.xy, uPaneB.zw, 0.002));
         float fall = 0.0;
         for (int i = 0; i < 3; i++) {
@@ -284,7 +310,7 @@ void main() {
             float along = fract(q.y + hash(vec2(floor(q.x), k)) * 7.0);
             fall += step(0.72, drop) * smoothstep(0.5, 0.1, abs(fract(q.x) - 0.5)) * smoothstep(0.0, 0.8, along) * smoothstep(1.0, 0.9, along) * (0.30 - k * 0.07);
         }
-        c += vec3(0.62, 0.74, 0.86) * fall * pane * uRain * (1.0 - uBlur);
+        c += vec3(0.62, 0.74, 0.86) * fall * pane * (1.0 - uBlur);
     }
 
 #endif
@@ -333,6 +359,13 @@ void main() {
         vec3 glow_ = textureLod(uGame, vec2(0.5), 9.0).rgb;
         vec2 o = (uv - glass) * vec2(shape, 1.0);
         c += glow_ * exp(-dot(o, o) * 26.0) * 0.42 * smoothstep(0.1, 0.4, uOn) * (1.0 - inside);
+    }
+
+    // A fire is never still.
+    if (uFire.z > 0.0) {
+        vec2 f = (uv - uFire.xy) * vec2(shape, 1.0);
+        float lick = 0.5 + 0.22 * sin(uTime * 6.1) + 0.16 * sin(uTime * 10.7 + 1.0) + 0.12 * sin(uTime * 17.3 + 2.0);
+        c += vec3(0.42, 0.17, 0.03) * lick * (exp(-dot(f, f) * 60.0) * 0.55 + exp(-dot(f, f) * 9.0) * 0.30);
     }
 
     // The lamp breathes.
