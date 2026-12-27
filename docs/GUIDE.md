@@ -75,9 +75,9 @@ Games on the device and on a card? **Settings > Games and Artwork > ROM Folders 
 | **Left, Right** | Next console | Next game | |
 | **A** | See its games | Open the box | Play, and again to skip |
 | **B** | | Back to the consoles | Put the game back |
-| **X** | | Favorite | |
+| **X** | Screen saver | Favorite | |
 | **Y** | Search | Search | Read the manual |
-| **L1, R1** | Shelf, Profile, My Games, Community | Next system | Turn the box round |
+| **L1, R1** | Shelf, Profile, My Games, Community, Apps | Next system | Turn the box round |
 | **L2, R2** | | Next letter | |
 | **Select** | Emulator | Emulator | |
 | **Start** | Menu | Menu | Menu |
@@ -142,6 +142,8 @@ On a dual-screen handheld the second screen opens by itself. It shows the box, s
 
 ![The second screen](pictures/second.jpg)
 
+**Settings > Change the Artwork There** turns the pictures by itself: stay on a game for 5, 10, 20 or 30 seconds, and the second screen goes on to its next picture, and the next. It's off until you choose a time. It waits while you read there or play.
+
 Turn it off or on in **Settings > Second Screen**.
 
 ## Game guides
@@ -154,7 +156,7 @@ Stuck? Choose **Guide** in the menu, or the Guide page on the second screen. Fin
 
 - **X** makes a game a favorite. Cappy approves.
 - **Menu > Collections** puts it in collections of your own. Favorites, collections and Recently Played stand on the first shelf, beside your consoles.
-- **Your profile** is right on the home screen: **L1** and **R1** go from the shelf to Profile, My Games and Community. From a console's games, use **Menu > Profile**. There **Y** changes your name and your face.
+- **Your profile** is right on the home screen: **L1** and **R1** go from the shelf to Profile, My Games, Community and Apps. From a console's games, use **Menu > Profile**. There **Y** changes your name and your face.
   - **Profile:** how long you played, day by day and game by game, your streak, and your RetroAchievements points.
   - **My Games:** what you're playing, your backlog, and what you've beaten, completed or dropped. Set it with **Menu > Status** on a game. A game you play for half an hour goes to Playing by itself.
   - **Community:** the games of the month, see below.
@@ -246,6 +248,12 @@ Then **Menu > RomM Games** shows your library. Press **A** to download a game to
 
 This needs RomM 5.0 or newer. On 4.8 and 4.9, RomM shows the code and you type it in FITA. Outside your home network the address must start with `https`.
 
+## Your other apps
+
+The last page beside the shelf, **Apps**, has every app on your device: press **L1** on the consoles, or choose **Menu > Apps**. **A** opens one. **X** pins it to the top, or opens Android's page about it, where you can uninstall it.
+
+**Settings > FITA as Home Screen** makes FITA what the Home button brings you to, and what you see when the device starts. Android shows its list of home apps, and you choose FITA there. Change it back in the same place.
+
 ## Get Apps
 
 Emulators, frontends and tools for handhelds, from the [Obtainium Emulation Pack](https://github.com/RJNY/Obtainium-Emulation-Pack) by RJNY and others. FITA downloads each app from its own makers, checks for updates, and Android asks you before anything is installed. **Select** adds an app of your own by its address.
@@ -270,6 +278,8 @@ Press **L3**: brightness, volume, Wi-Fi, Bluetooth, quiet mode, battery and your
 |---|---|
 | ![Morning](pictures/room-morning.jpg) | ![Day](pictures/room-day.jpg) |
 | ![Night](pictures/room-night.jpg) | ![A rainy evening](pictures/room-rain.jpg) |
+
+**The screen saver** shows the games of your whole library over the whole screen, one after the other, in no order. Start it with **X** on the consoles or in the menu, or have it start by itself with **Settings > Screen Saver**, after 1 to 20 minutes without a press. **A** goes to the game you see, any other button closes it. If your device turns its screen off sooner than that, Android's own screen timeout comes first. After half an hour FITA lets the screen turn off.
 
 **Graphics** is how much FITA draws. **Auto** finds out by itself: a small device starts with **Light** (no reflections, floating dust, falling rain or fine grain), and one that still can't keep up goes to **Lightest**, which also draws fewer pixels. Choose **Full**, **Light** or **Lightest** to decide yourself. Once things have moved for a while, the line below shows how many frames a second there are.
 

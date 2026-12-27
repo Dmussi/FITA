@@ -53,6 +53,11 @@ class SecondScreen(private val main: Activity) : DisplayManager.DisplayListener 
         get() = prefs.getBoolean("company", true)
         set(value) = prefs.edit().putBoolean("company", value).apply()
 
+    /** The pictures of a game change by themselves after so many seconds; 0: they don't. */
+    var cycle: Int
+        get() = SecondView.cycle(main)
+        set(value) { prefs.edit().putInt("cycle", value).apply(); SecondView.look() }
+
     private fun mine(): Int = @Suppress("DEPRECATION") main.windowManager.defaultDisplay.displayId
 
     /** The handheld's other screen, or null. */
@@ -278,6 +283,7 @@ class SecondView(context: Context) : FrameLayout(context) {
         })
     }
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        touched?.invoke()
         if (guide != null) return super.dispatchTouchEvent(e)
         swipes.onTouchEvent(e); super.dispatchTouchEvent(e); return true
     }
@@ -301,7 +307,7 @@ class SecondView(context: Context) : FrameLayout(context) {
 
     private fun shut() { guide?.let { removeView(it); it.end() }; guide = null }
 
-    override fun onDetachedFromWindow() { if (up === this) up = null; leave(); token++; loader.shutdownNow(); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { if (up === this) up = null; leave(); token++; removeCallbacks(cycle); loader.shutdownNow(); super.onDetachedFromWindow() }
 
     /** She comes in, or goes on with what she was doing. */
     private fun visit(game: Game, dots: String) {
@@ -321,10 +327,27 @@ class SecondView(context: Context) : FrameLayout(context) {
 
     private fun pages(game: Game) = (if (SecondActivity.beside && wanted) listOf(Page.CAPPY) else emptyList()) + Page.entries.filter { p -> p == Page.BOX || p == Page.GUIDE || p == Page.TROPHIES && Trophies.has(game) || p.art.any { it in game.art } || p == Page.ABOUT && (game.about.isNotBlank() || game.facts.isNotBlank()) }
 
+    /** The picture it turned to by itself. What the player chose is there again with the next game. */
+    private var turned: Page? = null
+    private var turnedFor: String? = null
+    private val cycle = Runnable {
+        val game = (showing as? Showing.OneGame)?.game ?: return@Runnable
+        val all = pictures(game); if (all.size < 2) return@Runnable
+        turned = all[(all.indexOf(turned ?: page.takeIf { it in all } ?: Page.BOX) + 1) % all.size]
+        render()
+    }
+    private fun pictures(game: Game) = pages(game).filter { p -> p.art.any { it in game.art } }
+    /** Only while the player looks at a picture, not in a guide or in a game. */
+    private fun wait(game: Game) {
+        removeCallbacks(cycle)
+        val s = cycle(context)
+        if (s > 0 && !SecondActivity.beside && guide == null && (page.art.isNotEmpty() || page !in pages(game)) && pictures(game).size > 1) postDelayed(cycle, s * 1000L)
+    }
+
     private fun turn(by: Int) {
         val game = (showing as? Showing.OneGame)?.game ?: return
         val all = pages(game)
-        val at = all.indexOf(if (here && Page.CAPPY in all) Page.CAPPY else page).coerceAtLeast(0)
+        val at = all.indexOf(if (here && Page.CAPPY in all) Page.CAPPY else turned ?: page).coerceAtLeast(0); turned = null
         val next = all[Math.floorMod(at + by, all.size)]
         here = next == Page.CAPPY
         if (!here) { page = next; prefs.edit().putInt("page", page.ordinal).apply() }
@@ -333,6 +356,8 @@ class SecondView(context: Context) : FrameLayout(context) {
 
     private fun render() {
         val mine = ++token
+        removeCallbacks(cycle)
+        (showing as? Showing.OneGame)?.game?.id.let { if (it != turnedFor || SecondActivity.beside) { turned = null; turnedFor = it } }
         // Another game is in front: its guide isn't this one.
         val open = reading != null && reading == (showing as? Showing.OneGame)?.game?.id
         if (!open) { reading = null; shut() }
@@ -354,7 +379,7 @@ class SecondView(context: Context) : FrameLayout(context) {
                 val g = now.game
                 val all = pages(g)
                 // The page last looked at, or the box when this game lacks it.
-                val at = if (page in all) page else Page.BOX
+                val at = turned?.takeIf { it in all } ?: if (page in all) page else Page.BOX
                 title.text = g.title
                 line.text = listOf(if (at == Page.ABOUT || g.facts.isBlank()) g.system.name else g.facts, now.played).filter { it.isNotBlank() }.joinToString("\n")
                 dots.text = if (all.size < 2) "" else all.joinToString(" ") { if (it == at) "●" else "○" } + "   " + at.title
@@ -370,6 +395,7 @@ class SecondView(context: Context) : FrameLayout(context) {
                     cardSays.text = if (has) "Your guide is here, where you left it. It works without internet." else "Stuck? Find a walkthrough and keep it here while you play."
                     cardDoes.text = if (has) "Read the Guide" else "Find a Guide"
                 } else put(mine) { at.art.firstNotNullOfOrNull { Art.load(context, g.art[it], 900) } ?: Consoles.picture(context, g.system) }
+                if (!open) wait(g)
             }
             Showing.Nothing -> { title.text = "FITA"; line.text = ""; dots.text = ""; picture.setImageResource(R.drawable.capybara); picture.visibility = View.VISIBLE; scroll.visibility = View.GONE }
         }
@@ -390,6 +416,9 @@ class SecondView(context: Context) : FrameLayout(context) {
 
     companion object {
         private var up: SecondView? = null
+        fun cycle(c: Context) = c.getSharedPreferences("fita", Context.MODE_PRIVATE).getInt("cycle", 0)
+        /** Hears every touch over there: the player is awake. */
+        var touched: (() -> Unit)? = null
         /** The game whose guide is open: it stays open as its game starts. */
         private var reading: String? = null
         /** While a game is on: whether Cappy is one of the pages, whether she is the one in front, and she herself with the game she came for. */
@@ -406,7 +435,7 @@ class SecondView(context: Context) : FrameLayout(context) {
             c.cheer(if (new.size == 1) "You got “${new[0].title}”! +${new[0].coins}" else "${new.size} achievements at once! +${new.sumOf { it.coins }}"); up?.cappy?.getChildAt(0)?.invalidate()
         }
         /** Turns to the game's achievements. False with no second screen up. */
-        fun trophies(): Boolean { val v = up ?: return false; v.page = Page.TROPHIES; here = false; reading = null; v.render(); return true }
+        fun trophies(): Boolean { val v = up ?: return false; v.page = Page.TROPHIES; v.turned = null; here = false; reading = null; v.render(); return true }
         /** Another room or colour. */
         fun look() { up?.let { it.dress(); it.dots.setTextColor(Glass.MINT); it.render() } }
         /** Signed in or out: what was said there is old. */

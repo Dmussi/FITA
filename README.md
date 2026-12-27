@@ -30,6 +30,7 @@ In Brazil, a game cartridge is a *fita*.
 - **Saves on all your devices.** Newest before a game, sent after it, with Google Drive, straight from device to device with no account, the Syncthing inside FITA, or RomM.
 - **Your RomM server.** Browse it and download games straight to the shelf. No password typed in FITA.
 - **Get Apps.** Emulators and tools for handhelds, installed and updated from their own makers.
+- **Your home screen, if you like.** All your apps are a button away, and a screen saver shows your whole library go by.
 - **Your room.** Morning, day, sunset, night or rain, following the clock if you like. Five woods, six colors, or a picture of your own.
 - **A profile of your own,** with play time, streaks, a backlog and RetroAchievements.
 - **Games of the month,** picked by the [Retro Handhelds](https://retrohandhelds.gg) Discord, and which of them are on your shelf.

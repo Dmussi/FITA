@@ -100,7 +100,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL; background = Glass.panel(context, 18); setPadding(dp(4), dp(4), dp(4), dp(4)); visibility = View.GONE
             for (t in listOf(null) + ProfileWindow.Tab.entries) addView(ProfileWindow.pill(this@MainActivity, t, t == null) { if (t != null) profile(t) })
         }
-        val tight = resources.displayMetrics.widthPixels < dp(580)
+        val tight = resources.displayMetrics.widthPixels < dp(660)
         root.addView(pages, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or if (tight) Gravity.START else Gravity.END).apply { if (tight) setMargins(dp(18), dp(64), 0, 0) else setMargins(0, dp(16), dp(18), 0) })
         root.addView(welcome, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         setContentView(root)
@@ -152,6 +152,7 @@ class MainActivity : Activity() {
         when (name) {
             "menu" -> menu(); "settings" -> settings(); "looks" -> looks(); "apps" -> AppsWindow(this).show(); "quick" -> QuickPanel(this, second).show()
             "search" -> search(); "time" -> profile(); "club" -> profile(ProfileWindow.Tab.COMMUNITY); "cappy" -> cappy(); "setup" -> if (setup == null) setUp(0)
+            "mine" -> profile(ProfileWindow.Tab.APPS); "saver" -> saver()
             "romm" -> if (RommHome.on(this)) rommGames()
             "sync" -> syncRoom.open()
             "pair" -> pairRoom.open()
@@ -421,6 +422,7 @@ class MainActivity : Activity() {
             runCatching { saves.after(g) }.onSuccess { changed -> kotlin.concurrent.thread(isDaemon = true, name = "fita-send") { say(saves.push(g)); if (changed) say(saves.send()) } }.onFailure { say("Saves not copied: ${it.message}") }
         } }
         second.start()
+        SecondView.touched = ::awake; awake()
         Store.front = this
         Updater.look(this, false) { if (!isDestroyed) label() }
         label()
@@ -429,12 +431,14 @@ class MainActivity : Activity() {
     override fun onPause() {
         remember()
         Store.front = null
+        foot.removeCallbacks(idle)
         shelf.onPause()
         super.onPause()
     }
 
     override fun onStop() {
         unregisterReceiver(cards); foot.removeCallbacks(again)
+        saver?.dismiss()
         second.stop()
         // Home was pressed: the second screen goes too. In a game it stays.
         if (!playing) second.close()
@@ -447,6 +451,7 @@ class MainActivity : Activity() {
     override fun onWindowFocusChanged(has: Boolean) {
         super.onWindowFocusChanged(has)
         if (!has) return
+        awake()
         Glass.bare(window)
     }
 
@@ -479,7 +484,7 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_BUTTON_THUMBL -> if (first) QuickPanel(this, second).show()
             KeyEvent.KEYCODE_BUTTON_THUMBR -> if (first) cappy()
             KeyEvent.KEYCODE_BUTTON_SELECT -> if (first) system()?.let(::emulator)
-            KeyEvent.KEYCODE_BUTTON_X -> if (first && stage == Shelf.Stage.BROWSING) games.getOrNull(index)?.let(::favorite)
+            KeyEvent.KEYCODE_BUTTON_X -> if (first && place == null) saver() else if (first && stage == Shelf.Stage.BROWSING) games.getOrNull(index)?.let(::favorite)
             KeyEvent.KEYCODE_BUTTON_Y -> if (first) { if (stage == Shelf.Stage.BROWSING) search() else if (shelf.open) games.getOrNull(index)?.let(::manual) }
             else -> return super.onKeyDown(code, e)
         }
@@ -535,7 +540,9 @@ class MainActivity : Activity() {
         if (library.isNotEmpty()) menu.row("Search", "Y") { search() }.row("Profile") { profile() }.row("Community", "Games of the Month") { profile(ProfileWindow.Tab.COMMUNITY) }
         menu.row("Visit Cappy", "R3") { cappy() }
         if (RommHome.on(this)) menu.row("RomM Games", RommHome.busy.let { if (it == 0) null else "$it on the way" }) { rommGames() }
+        menu.row("Apps", "On This Device") { profile(ProfileWindow.Tab.APPS) }
         menu.row("Get Apps") { AppsWindow(this).show() }
+        if (Saver.any(library)) menu.row("Screen Saver", if (place == null) "X" else null) { saver() }
         menu.row("Quick Settings", "L3") { QuickPanel(this, second).show() }
         if (at != null) menu.row("Emulator for ${at.name}", Emulators.chosen(this, at.id)?.name ?: "None") { emulator(at) }
         if (game == null && collections.names.isNotEmpty()) menu.row("Collections") { collections() }
@@ -544,7 +551,7 @@ class MainActivity : Activity() {
         menu.open()
     }
 
-    private fun settings() {
+    private fun settings(at: Int = 0) {
         val menu = GlassMenu(this, "Settings")
         menu.row("Games and Artwork") { files() }
         menu.row("Accounts") { accounts() }
@@ -552,13 +559,16 @@ class MainActivity : Activity() {
         menu.row("Guide Button in Games", if (!GuideButton.wanted(this)) "Off" else if (GuideButton.allowed(this)) "On" else "Not Allowed Yet") { if (GuideButton.wanted(this) && GuideButton.allowed(this)) { GuideButton.want(this, false); settings() } else guideButton() }
         if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings() }
         if (second.other() != null && second.on) menu.row("Cappy While You Play", if (second.cappy) "On" else "Off") { second.cappy = !second.cappy; settings() }
+        if (second.other() != null && second.on) menu.row("Change the Artwork There", second.cycle.let { if (it == 0) "Off" else "Every $it Seconds" }) { second.cycle = CYCLES[(CYCLES.indexOf(second.cycle) + 1) % CYCLES.size]; settings(menu.at) }
+        menu.row("Screen Saver", Saver.say(Saver.after(this))) { Saver.after(this, Saver.TIMES[(Saver.TIMES.indexOf(Saver.after(this)) + 1) % Saver.TIMES.size]); awake(); settings(menu.at) }
+        menu.row("FITA as Home Screen", if (DeviceApps.home(this)) "On" else "Off") { homeScreen() }
         menu.row("Check for a New FITA", packageManager.getPackageInfo(packageName, 0).versionName?.substringAfter("-")) {
             toast("Looking…")
             Updater.look(this, true, { why -> toast("FITA couldn't look for a new version. $why") }) { v -> label(); if (v != null) update(v) else toast("You have the newest FITA.") }
         }
         menu.row("Set Up FITA Again") { setUp(0) }
         menu.row("Credits") { credits() }
-        menu.open()
+        menu.open(at)
     }
 
     private fun romSettings() {
@@ -608,6 +618,29 @@ class MainActivity : Activity() {
     }
 
     private fun saved() = listOfNotNull(if (DriveSync.on(this)) "Google Drive" else null, if (SyncEngine.on(this) && SyncEngine.simple(this)) "Device to Device" else if (saves.linked) "Syncthing" else null, if (RommHome.savesOn(this)) "RomM" else null).joinToString(", ").ifEmpty { "Off" }
+    private fun homeScreen() {
+        val on = DeviceApps.home(this)
+        GlassMenu(this, "FITA as Home Screen", if (on) "The Home button brings you to FITA. Choose another home app in Android's settings to change it back." else "Then the Home button brings you to FITA, and so does turning the device on. Your other apps are on the Apps page: L1 on the shelf. You can change it back at any time.", if (on) R.drawable.capy_happy else R.drawable.capy_excited)
+            .row(if (on) "Change It" else "Choose FITA in Android's Settings") { if (!DeviceApps.chooseHome(this)) toast("This device has no page for it.") }.row(if (on) "Keep It" else "Not Now") { settings() }.open()
+    }
+
+    // ---- The screen saver ------------------------------------------------------
+
+    private var saver: Saver? = null
+    private fun saver() {
+        if (saver != null || busy.visibility == View.VISIBLE || playing || waiting != null || setup != null) return
+        val all = library.filter { it.id !in away }
+        if (!Saver.any(all)) return toast("The screen saver shows your games' artwork. Get some first, under Settings > Games and Artwork.")
+        val s = Saver(this, all, { g -> SecondView.showing = Showing.OneGame(g, plays.words(g)) }, ::show)
+        saver = s
+        s.closed = { saver = null; if (!isDestroyed) { label(); awake() } }
+        s.show()
+    }
+    private val idle = Runnable { if (Saver.after(this) > 0 && Saver.any(library) && stage == Shelf.Stage.BROWSING && (hasWindowFocus() || SecondActivity.up != null)) saver() }
+    /** Something was pressed, or a window was closed: the wait begins again. */
+    private fun awake() { foot.removeCallbacks(idle); val m = Saver.after(this); if (m > 0 && !playing) foot.postDelayed(idle, m * 60_000L) }
+    override fun onUserInteraction() { super.onUserInteraction(); awake() }
+
     private fun accounts() {
         GlassMenu(this, "Accounts")
             .row("RetroAchievements", Trophies.player(this) ?: "Sign In") { account() }
@@ -1091,7 +1124,7 @@ class MainActivity : Activity() {
     }
     /** That game, in front on its own shelf. */
     private fun show(game: Game) { remember(); places.firstOrNull { it.system === game.system }?.let { enter(it, game) } }
-    private fun profile(tab: ProfileWindow.Tab = ProfileWindow.Tab.YOU) { if (library.isNotEmpty() && busy.visibility != View.VISIBLE) ProfileWindow(this, library, plays, marks, tab, ::show).show() }
+    private fun profile(tab: ProfileWindow.Tab = ProfileWindow.Tab.YOU) { if ((library.isNotEmpty() || tab == ProfileWindow.Tab.APPS) && busy.visibility != View.VISIBLE) ProfileWindow(this, library, plays, marks, tab, ::show).show() }
 
     private fun favorite(game: Game) { if (collections.flip(Collections.FAVORITES, game)) { shelf.love(); Sounds.play(Sounds.Of.LOVE) }; label() }
 
@@ -1247,5 +1280,5 @@ class MainActivity : Activity() {
         }
     }
 
-    private companion object { const val ROMS = 1; const val MEDIA = 2; const val SAVES = 3; const val PICTURE = 4; const val RETRO = 5; const val MORE = 6; const val SYNC = 7 }
+    private companion object { const val ROMS = 1; const val MEDIA = 2; const val SAVES = 3; const val PICTURE = 4; const val RETRO = 5; const val MORE = 6; const val SYNC = 7; val CYCLES = listOf(0, 5, 10, 20, 30) }
 }

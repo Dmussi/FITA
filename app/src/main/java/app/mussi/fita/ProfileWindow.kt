@@ -66,10 +66,10 @@ object Community {
     }
 }
 
-/** The player: how much they played, where they are with their games, and what the club is playing. */
+/** The pages beside the shelf: how much the player played, where they are with their games, what the club is playing, and the device's other apps. */
 class ProfileWindow(private val activity: Activity, private val library: List<Game>, private val plays: Plays, private val marks: Marks, private var tab: Tab = Tab.YOU, private val go: (Game) -> Unit) :
     GlassDialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen) {
-    enum class Tab(val label: String) { YOU("Profile"), GAMES("My Games"), COMMUNITY("Community") }
+    enum class Tab(val label: String) { YOU("Profile"), GAMES("My Games"), COMMUNITY("Community"), APPS("Apps") }
 
     private val dp = { v: Int -> Glass.dp(activity, v) }
     private val prefs = activity.getSharedPreferences("fita", Context.MODE_PRIVATE)
@@ -98,7 +98,9 @@ class ProfileWindow(private val activity: Activity, private val library: List<Ga
             addView(LinearLayout(activity).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(face.apply { setOnClickListener { edit() } }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { rightMargin = dp(12) })
-                addView(LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(line); setOnClickListener { edit() } }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(line); setOnClickListener { edit() }
+                    // Five pages leave no room for it on a narrow screen.
+                    if (activity.resources.displayMetrics.widthPixels < dp(600)) { name.visibility = View.GONE; line.visibility = View.GONE } }, LinearLayout.LayoutParams(0, -2, 1f))
                 addView(tabs.apply { background = Glass.panel(activity, 18); setPadding(dp(4), dp(4), dp(4), dp(4)) })
                 
             })
@@ -134,10 +136,10 @@ class ProfileWindow(private val activity: Activity, private val library: List<Ga
         tabs.removeAllViews()
         // The shelf is the first of them: these are the home screen's pages.
         for (t in listOf(null) + Tab.entries) tabs.addView(pill(activity, t, t == tab) { if (t == null) dismiss() else to(t) })
-        body.removeAllViews(); rows = emptyList(); scroll = null
-        when (tab) { Tab.YOU -> you(); Tab.GAMES -> games(); Tab.COMMUNITY -> community() }
+        body.removeAllViews(); rows = emptyList(); scroll = null; wide = 1
+        when (tab) { Tab.YOU -> you(); Tab.GAMES -> games(); Tab.COMMUNITY -> community(); Tab.APPS -> apps() }
         light(lit)
-        hint.text = "L1  R1  Pages     " + when (tab) { Tab.YOU -> "Y  Edit"; Tab.GAMES -> "◀ ▶  Lists     A  Go to the game     X  Change"; Tab.COMMUNITY -> "A  Open" + if (rows.any { it.more != null }) "     X  Status" else "" } + "     B  Close"
+        hint.text = "L1  R1  Pages     " + when (tab) { Tab.YOU -> "Y  Edit"; Tab.GAMES -> "◀ ▶  Lists     A  Go to the game     X  Change"; Tab.COMMUNITY -> "A  Open" + if (rows.any { it.more != null }) "     X  Status" else ""; Tab.APPS -> "A  Open     X  Pin and More" } + "     B  Close"
     }
     private fun to(t: Tab) { if (t != tab) { tab = t; lit = 0; Sounds.play(Sounds.Of.TICK); page() } }
 
@@ -169,7 +171,7 @@ class ProfileWindow(private val activity: Activity, private val library: List<Ga
         if (rows.isEmpty()) return
         lit = at.coerceIn(0, rows.size - 1)
         for ((i, r) in rows.withIndex()) r.view.background = Glass.pill(activity, i == lit)
-        val v = rows[lit].view; scroll?.let { s -> s.post { s.smoothScrollTo(0, v.top - (s.height - v.height) / 2) } }
+        val v = rows[lit].view; scroll?.let { s -> s.post { s.smoothScrollTo(0, v.top + (if (wide > 1) (v.parent as? View)?.top ?: 0 else 0) - (s.height - v.height) / 2) } }
     }
     private fun leave(game: Game) { dismiss(); go(game) }
 
@@ -264,6 +266,46 @@ class ProfileWindow(private val activity: Activity, private val library: List<Ga
             addView(rolls(list(all)), LinearLayout.LayoutParams(-1, 0, 1f))
         }, FrameLayout.LayoutParams(-1, -1))
     }
+    // ---- The device's apps -------------------------------------------------
+
+    /** How many stand side by side; 1 on the pages that are lists. */
+    private var wide = 1
+    private var looked = false
+    private fun apps() {
+        val all = DeviceApps.kept
+        // Something may have been installed since.
+        if (!looked) { looked = true; later({ DeviceApps.all(activity) }) { new -> if (new != null && tab == Tab.APPS && new.map { it.id + it.name } != all?.map { it.id + it.name }) page() } }
+        if (all == null) return note("Looking for your apps…")
+        if (all.isEmpty()) return note("There are no other apps here.")
+        val room = activity.resources.displayMetrics.widthPixels - dp(68); val n = (room / dp(108)).coerceIn(3, 9)
+        rows = DeviceApps.sorted(activity, all).map(::tile); wide = n
+        val column = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            for (some in rows.chunked(n)) addView(LinearLayout(activity).apply { weightSum = n.toFloat(); for (r in some) addView(r.view, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }) }, LinearLayout.LayoutParams(-1, -2))
+        }
+        body.addView(LinearLayout(activity).apply { background = Glass.panel(activity); setPadding(dp(14), dp(12), dp(14), dp(10)); addView(rolls(column), LinearLayout.LayoutParams(-1, -1)) }, FrameLayout.LayoutParams(-1, -1))
+    }
+    private fun tile(app: DeviceApps.App): Row {
+        val face = ImageView(activity)
+        DeviceApps.icon(app)?.let(face::setImageBitmap) ?: later({ DeviceApps.icon(activity, app, dp(54)) }) { b -> if (b != null) face.setImageBitmap(b) }
+        val v = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(4), dp(10), dp(4), dp(9)); background = Glass.pill(activity, false)
+            addView(face, LinearLayout.LayoutParams(dp(54), dp(54)))
+            addView(Glass.text(activity, 12f).apply { text = (if (DeviceApps.pinned(activity, app)) "★ " else "") + app.name; gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(7), 0, 0) }, LinearLayout.LayoutParams(-1, -2))
+        }
+        val open = { if (!DeviceApps.open(activity, app)) { android.widget.Toast.makeText(activity, "${app.name} can't be opened.", android.widget.Toast.LENGTH_LONG).show(); looked = false; page() } }
+        val more = {
+            val on = DeviceApps.pinned(activity, app)
+            GlassMenu(activity, app.name).row("Open") { open() }.row(if (on) "Unpin" else "Pin to the Top") { DeviceApps.pin(activity, app, !on); page() }.row("App Info", "Uninstall") { DeviceApps.about(activity, app); looked = false }.row("Close") {}.open()
+        }
+        return Row(v, more, open).also { r -> v.setOnClickListener { light(rows.indexOf(r)); open() }; v.setOnLongClickListener { light(rows.indexOf(r)); more(); true } }
+    }
+    /** Up and down in the tiles. The last line can be short. */
+    private fun line(by: Int, first: Boolean) {
+        val to = lit + by * wide; val last = rows.size - 1
+        light(when { to in rows.indices -> to; by > 0 && lit / wide < last / wide -> last; !first -> lit; by > 0 -> lit % wide; else -> (last / wide * wide + lit % wide).let { if (it > last) it - wide else it } })
+    }
+
     private fun note(what: String) { body.addView(Glass.text(activity, 16f, Glass.MUTED).apply { text = what; gravity = Gravity.CENTER; setLineSpacing(0f, 1.25f); background = Glass.panel(activity) }, FrameLayout.LayoutParams(-1, -1)) }
     private fun link(title: String, about: String, act: () -> Unit) = row(null, title, about, "↗", false, null, act)
     private fun open(address: String) { runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address))) } }
@@ -271,14 +313,14 @@ class ProfileWindow(private val activity: Activity, private val library: List<Ga
     override fun pressed(e: KeyEvent, down: Boolean, first: Boolean): Boolean {
         fun turn(by: Int) { val t = Tab.entries.getOrNull(tab.ordinal + by); if (t == null) { Sounds.play(Sounds.Of.TICK); dismiss() } else to(t) }
         when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> if (down) light(Glass.step(lit, -1, rows.size, first))
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) light(Glass.step(lit, 1, rows.size, first))
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> if (first && tab == Tab.GAMES) { mark = Mark.entries[Math.floorMod(mark.ordinal + if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1, Mark.entries.size)]; lit = 0; page() }
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) if (wide > 1) line(-1, first) else light(Glass.step(lit, -1, rows.size, first))
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) if (wide > 1) line(1, first) else light(Glass.step(lit, 1, rows.size, first))
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> if (wide > 1) { if (down) light(Glass.step(lit, if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1, rows.size, first)) } else if (first && tab == Tab.GAMES) { mark = Mark.entries[Math.floorMod(mark.ordinal + if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1, Mark.entries.size)]; lit = 0; page() }
             KeyEvent.KEYCODE_BUTTON_L1 -> if (first) turn(-1)
             KeyEvent.KEYCODE_BUTTON_R1 -> if (first) turn(1)
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (!down) rows.getOrNull(lit)?.act?.invoke()
             KeyEvent.KEYCODE_BUTTON_X -> if (!down) rows.getOrNull(lit)?.more?.invoke()
-            KeyEvent.KEYCODE_BUTTON_Y -> if (!down) edit()
+            KeyEvent.KEYCODE_BUTTON_Y -> if (!down && tab != Tab.APPS) edit()
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (!down) dismiss()
             else -> return false
         }
@@ -289,7 +331,7 @@ class ProfileWindow(private val activity: Activity, private val library: List<Ga
         /** One of the home screen's pages; null is the shelf itself. */
         fun pill(activity: Activity, tab: Tab?, on: Boolean, act: () -> Unit) = Glass.text(activity, 14f, if (on) Glass.INK else Glass.MUTED, bold = on).apply {
             val dp = { v: Int -> Glass.dp(activity, v) }
-            text = tab?.label ?: "Shelf"; gravity = Gravity.CENTER; maxLines = 1; setPadding(dp(11), dp(7), dp(11), dp(7)); background = Glass.pill(activity, on)
+            text = tab?.label ?: "Shelf"; gravity = Gravity.CENTER; maxLines = 1; val side = dp(if (activity.resources.displayMetrics.widthPixels < dp(600)) 7 else 11); setPadding(side, dp(7), side, dp(7)); background = Glass.pill(activity, on)
             isFocusable = false; setOnClickListener { act() }
         }
         private val FACES = intArrayOf(R.drawable.capy_happy, R.drawable.capy_wink, R.drawable.capy_excited, R.drawable.capy_laughing, R.drawable.capy_neutral, R.drawable.capy_surprised, R.drawable.capy_thinking, R.drawable.capy_sleeping)
