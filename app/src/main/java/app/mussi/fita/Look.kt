@@ -118,6 +118,7 @@ class LookPanel(private val activity: Activity, private val changed: () -> Unit,
     private class Row(val name: String, val value: () -> String, val turn: (Int) -> Unit, val press: (() -> Unit)? = null)
     private val dp = { v: Int -> Glass.dp(activity, v) }
     private val column = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+    private val scroll = android.widget.ScrollView(activity).apply { isFocusable = false; isVerticalScrollBarEnabled = false; isVerticalFadingEdgeEnabled = true; overScrollMode = android.view.View.OVER_SCROLL_NEVER; addView(column) }
     private var lit = 0
     private val rows: List<Row> = listOf(
         Row("Room", { Look.room(activity).name }, { by ->
@@ -141,7 +142,7 @@ class LookPanel(private val activity: Activity, private val changed: () -> Unit,
         setContentView(LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL; background = Glass.panel(activity); setPadding(dp(16), dp(16), dp(16), dp(12))
             addView(Glass.text(activity, 20f, bold = true).apply { text = "Look and Sound"; setPadding(dp(8), 0, 0, dp(10)) })
-            addView(column)
+            addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(Glass.text(activity, 12f, Glass.MUTED).apply {
                 text = "◀ ▶  Change     B  Done"; gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0)
                 // How smooth it is with what was just chosen.
@@ -161,6 +162,7 @@ class LookPanel(private val activity: Activity, private val changed: () -> Unit,
             addView(Glass.text(activity, 14f, Glass.MINT, bold = true).apply { text = if (r.press == null) "◀ ${r.value()} ▶" else r.value() })
             setOnClickListener { lit = i; does(1) }
         })
+        scroll.post { column.getChildAt(lit)?.let { v -> scroll.scrollTo(0, v.top - (scroll.height - v.height) / 2) } }
     }
     private fun does(by: Int) { val r = rows[lit]; if (r.press != null) { r.press.invoke(); return }; r.turn(by); Sounds.play(Sounds.Of.TICK); changed(); fill() }
 
