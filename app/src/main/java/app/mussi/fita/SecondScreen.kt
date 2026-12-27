@@ -72,8 +72,19 @@ class SecondScreen(private val main: Activity) : DisplayManager.DisplayListener 
         if (!watching) { watching = true; displays.registerDisplayListener(this, handler) }
         alone()
         SecondActivity.keys = { main.dispatchKeyEvent(it) }
-        open()
+        // The shelf can be in front for a moment while an emulator is still coming up.
+        if (SecondActivity.aside) { handler.removeCallbacks(again); handler.postDelayed(again, 1200) } else open()
     }
+    private val again = Runnable { if (watching && Store.front === main) { SecondActivity.aside = false; open() } }
+
+    /**
+     * A game that needs both screens is about to start: nothing of FITA's is
+     * over there, or comes back, until the player does. Starting an emulator
+     * changes the displays, and that alone used to bring it up again.
+     */
+    fun aside() { handler.removeCallbacks(again); SecondActivity.aside = true; close() }
+    /** The emulator never came up. */
+    fun back() { SecondActivity.aside = false }
 
     /**
      * A game is about to start on the main screen. FITA's own activity takes
@@ -118,7 +129,7 @@ class SecondScreen(private val main: Activity) : DisplayManager.DisplayListener 
 
     fun open() {
         val display = other() ?: return
-        if (SecondActivity.beside) return
+        if (SecondActivity.beside || SecondActivity.aside) return
         if (!on || main.isFinishing || shown?.isShowing == true && shown?.display?.displayId == display.displayId) return
         if (SecondActivity.up?.display() == display.displayId) return
         // A presentation is a window of the shelf's own activity: the buttons
@@ -189,6 +200,8 @@ class SecondActivity : Activity() {
         super.onStart()
         // Android may put it on the main screen when the other is gone.
         if (display() == intent.getIntExtra("main", -1)) { finish(); return }
+        // It was still opening when a game for both screens began.
+        if (aside) { finishAndRemoveTask(); return }
         up = this
         hands()
     }
@@ -204,6 +217,8 @@ class SecondActivity : Activity() {
     companion object {
         internal var up: SecondActivity? = null
         internal var beside = false
+        /** The other screen is the game's. */
+        internal var aside = false
         internal var keys: ((KeyEvent) -> Boolean)? = null
     }
 }

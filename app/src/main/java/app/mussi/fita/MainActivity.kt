@@ -384,20 +384,19 @@ class MainActivity : Activity() {
     private fun go(game: Game) {
         // These emulators draw on both screens.
         val both = game.system.id in setOf("nds", "3ds")
-        if (!both) second.beside()
+        if (both) second.aside() else second.beside()
         plays.start(game)
         DriveSync.halt = true
         val problem = Emulators.play(this, game)
         if (problem != null) DriveSync.halt = false
         if (problem == null) {
             playing = true; played = game
-            if (both) second.close()
             // Without a second screen the guide goes over the game.
             val alone = both || !second.on || second.other() == null
             if (alone) GuideButton.show(this, game)
             Unlocks.start(this, game, if (alone) null else SecondView::cheer)
         } else {
-            plays.forget(); second.alone(); second.start(); shelf.returned()
+            plays.forget(); second.back(); second.alone(); second.start(); shelf.returned()
             if (Emulators.choices(this, game.system.id).isEmpty()) missing(game.system.name) else toast(problem)
         }
     }
@@ -468,7 +467,7 @@ class MainActivity : Activity() {
         // Folders or covers being read: nothing else but to stop the covers.
         if (busy.visibility == View.VISIBLE) { if (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK) stopped = true; return code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN }
         // The emulator never came up: any button takes the shelf back.
-        if (stage == Shelf.Stage.INSIDE) { if (first) { playing = false; second.start(); shelf.returned() }; return true }
+        if (stage == Shelf.Stage.INSIDE) { if (first) { playing = false; second.back(); second.start(); shelf.returned() }; return true }
         when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT -> shelf.move(-1)
             KeyEvent.KEYCODE_DPAD_RIGHT -> shelf.move(1)
