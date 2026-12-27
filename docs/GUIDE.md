@@ -75,7 +75,7 @@ Games on the device and on a card? **Settings > Games and Artwork > ROM Folders 
 | **Left, Right** | Next console | Next game | |
 | **A** | See its games | Open the box | Play, and again to skip |
 | **B** | | Back to the consoles | Put the game back |
-| **X** | Screen saver | Favorite | |
+| **X** | Screen saver, or what you choose | Favorite | |
 | **Y** | Search | Search | Read the manual |
 | **L1, R1** | Shelf, Profile, My Games, Community, Apps | Next system | Turn the box round |
 | **L2, R2** | | Next letter | |
@@ -83,6 +83,8 @@ Games on the device and on a card? **Settings > Games and Artwork > ROM Folders 
 | **Start** | Menu | Menu | Menu |
 | **L3** | Quick Settings | Quick Settings | Quick Settings |
 | **R3** | Visit Cappy | Visit Cappy | |
+
+**Settings > X on the Consoles** changes what **X** does there: the screen saver, your apps, a visit to Cappy, or nothing.
 
 Everything works by touch too. Swipe to browse, tap to open, tap the name at the top left for the menu.
 
@@ -344,6 +346,8 @@ Turn it off and RetroArch is as it was: FITA kept a copy of the settings it chan
 | Games are grey | Their card or folder isn't there now. Put the card back, or remove the folder in **ROM Folders**. |
 | A RomM game doesn't download | Choose your ROM folder again when FITA asks, so it may write there. |
 | The second screen stays dark | **Settings > Second Screen** off and on again. |
+
+FITA looks for a new version each time it starts, and Cappy holds up a sign when there is one. **Settings > Check for a New FITA** looks at once.
 
 Still stuck? [Open an issue](https://github.com/Dmussi/FITA/issues) with a photo and the version from **Settings > Check for a New FITA**.
 

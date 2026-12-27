@@ -309,7 +309,7 @@ class MainActivity : Activity() {
             systemText.text = "FITA"
             countText.text = if (library.isEmpty()) "" else "${library.size} games"
             titleText.text = here?.name.orEmpty()
-            hints.text = if (here == null) "START  Menu" else "${here.count}     A  Open     Y  Search     L1 R1  Pages     START  Menu"
+            hints.text = if (here == null) "START  Menu" else "${here.count}     A  Open${if (extra == Extra.NONE) "" else "     X  ${extra.label}"}     Y  Search     L1 R1  Pages     START  Menu"
         } else {
             systemText.text = place!!.name
             countText.text = "${index + 1} of ${games.size}"
@@ -424,7 +424,9 @@ class MainActivity : Activity() {
         second.start()
         SecondView.touched = ::awake; awake()
         Store.front = this
-        Updater.look(this, false) { if (!isDestroyed) label() }
+        // Each time FITA starts, and once a day for who never closes it. Without internet nothing is said.
+        val fresh = !asksNew; asksNew = true
+        Updater.look(this, fresh) { if (!isDestroyed) label() }
         label()
     }
 
@@ -484,7 +486,7 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_BUTTON_THUMBL -> if (first) QuickPanel(this, second).show()
             KeyEvent.KEYCODE_BUTTON_THUMBR -> if (first) cappy()
             KeyEvent.KEYCODE_BUTTON_SELECT -> if (first) system()?.let(::emulator)
-            KeyEvent.KEYCODE_BUTTON_X -> if (first && place == null) saver() else if (first && stage == Shelf.Stage.BROWSING) games.getOrNull(index)?.let(::favorite)
+            KeyEvent.KEYCODE_BUTTON_X -> if (place == null) { if (first) extra() } else if (first && stage == Shelf.Stage.BROWSING) games.getOrNull(index)?.let(::favorite)
             KeyEvent.KEYCODE_BUTTON_Y -> if (first) { if (stage == Shelf.Stage.BROWSING) search() else if (shelf.open) games.getOrNull(index)?.let(::manual) }
             else -> return super.onKeyDown(code, e)
         }
@@ -542,7 +544,7 @@ class MainActivity : Activity() {
         if (RommHome.on(this)) menu.row("RomM Games", RommHome.busy.let { if (it == 0) null else "$it on the way" }) { rommGames() }
         menu.row("Apps", "On This Device") { profile(ProfileWindow.Tab.APPS) }
         menu.row("Get Apps") { AppsWindow(this).show() }
-        if (Saver.any(library)) menu.row("Screen Saver", if (place == null) "X" else null) { saver() }
+        if (Saver.any(library)) menu.row("Screen Saver", if (place == null && extra == Extra.SAVER) "X" else null) { saver() }
         menu.row("Quick Settings", "L3") { QuickPanel(this, second).show() }
         if (at != null) menu.row("Emulator for ${at.name}", Emulators.chosen(this, at.id)?.name ?: "None") { emulator(at) }
         if (game == null && collections.names.isNotEmpty()) menu.row("Collections") { collections() }
@@ -561,6 +563,7 @@ class MainActivity : Activity() {
         if (second.other() != null && second.on) menu.row("Cappy While You Play", if (second.cappy) "On" else "Off") { second.cappy = !second.cappy; settings() }
         if (second.other() != null && second.on) menu.row("Change the Artwork There", second.cycle.let { if (it == 0) "Off" else "Every $it Seconds" }) { second.cycle = CYCLES[(CYCLES.indexOf(second.cycle) + 1) % CYCLES.size]; settings(menu.at) }
         menu.row("Screen Saver", Saver.say(Saver.after(this))) { Saver.after(this, Saver.TIMES[(Saver.TIMES.indexOf(Saver.after(this)) + 1) % Saver.TIMES.size]); awake(); settings(menu.at) }
+        menu.row("X on the Consoles", extra.label) { extra = Extra.entries[(extra.ordinal + 1) % Extra.entries.size]; label(); settings(menu.at) }
         menu.row("FITA as Home Screen", if (DeviceApps.home(this)) "On" else "Off") { homeScreen() }
         menu.row("Check for a New FITA", packageManager.getPackageInfo(packageName, 0).versionName?.substringAfter("-")) {
             toast("Looking…")
@@ -627,6 +630,12 @@ class MainActivity : Activity() {
     // ---- The screen saver ------------------------------------------------------
 
     private var saver: Saver? = null
+    /** What X does on the consoles. */
+    private enum class Extra(val label: String) { SAVER("Screen Saver"), APPS("Apps"), CAPPY("Visit Cappy"), NONE("Nothing") }
+    private var extra: Extra
+        get() = Extra.entries.firstOrNull { it.name == prefs.getString("x", null) } ?: Extra.SAVER
+        set(e) = prefs.edit().putString("x", e.name).apply()
+    private fun extra() = when (extra) { Extra.SAVER -> saver(); Extra.APPS -> profile(ProfileWindow.Tab.APPS); Extra.CAPPY -> cappy(); Extra.NONE -> {} }
     private fun saver() {
         if (saver != null || busy.visibility == View.VISIBLE || playing || waiting != null || setup != null) return
         val all = library.filter { it.id !in away }
@@ -1304,5 +1313,5 @@ class MainActivity : Activity() {
         }
     }
 
-    private companion object { const val ROMS = 1; const val MEDIA = 2; const val SAVES = 3; const val PICTURE = 4; const val RETRO = 5; const val MORE = 6; const val SYNC = 7; const val POSTER = 8; val CYCLES = listOf(0, 5, 10, 20, 30) }
+    private companion object { const val ROMS = 1; const val MEDIA = 2; const val SAVES = 3; const val PICTURE = 4; const val RETRO = 5; const val MORE = 6; const val SYNC = 7; var asksNew = false; const val POSTER = 8; val CYCLES = listOf(0, 5, 10, 20, 30) }
 }
