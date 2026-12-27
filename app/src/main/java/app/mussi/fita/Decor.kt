@@ -41,9 +41,17 @@ object Decor {
     /** By the country's two letters. Brazil's is the one in the painting. */
     fun flag(c: Context): String = prefs(c).getString("flag", null) ?: "br"
     fun flag(c: Context, code: String) = prefs(c).edit().putString("flag", code).apply()
+    /** Those FITA brings along, in assets/posters: 548 by 940. The space one is in the painting. */
+    class Poster(val id: String, val name: String)
+    val posters = listOf(Poster("surf", "Capy Surf"))
+    fun picture(c: Context, p: Poster, small: Boolean): Bitmap? = runCatching { c.assets.open("posters/${p.id}.webp").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { if (small) inSampleSize = 8 }) } }.getOrNull()
+    /** The one of FITA's own that hangs there. */
+    fun ours(c: Context): Poster? = prefs(c).getString("poster ours", null)?.let { id -> posters.firstOrNull { it.id == id } }
+    fun hang(c: Context, p: Poster) { noPoster(c); prefs(c).edit().putString("poster ours", p.id).apply() }
+
     /** What the poster shows, or null for the one in the painting. */
-    fun poster(c: Context): String? = prefs(c).getString("poster", null)?.takeIf { file(c).isFile }
-    fun noPoster(c: Context) { prefs(c).edit().remove("poster").apply(); file(c).delete() }
+    fun poster(c: Context): String? = ours(c)?.name ?: prefs(c).getString("poster", null)?.takeIf { file(c).isFile }
+    fun noPoster(c: Context) { prefs(c).edit().remove("poster").remove("poster ours").apply(); file(c).delete() }
 
     class Flag(val code: String, val name: String, val picture: Bitmap?)
     private var all: List<Flag>? = null
@@ -67,11 +75,11 @@ object Decor {
         }
         val next = File(c.filesDir, "poster.new"); next.outputStream().use { made.compress(Bitmap.CompressFormat.JPEG, 92, it) }
         check(next.renameTo(file(c))) { "There is no room for the picture." }
-        prefs(c).edit().putString("poster", name).apply()
+        prefs(c).edit().putString("poster", name).remove("poster ours").apply()
     }
 
     /** Differs when something else hangs there. */
-    fun mark(c: Context): String = " ${flag(c)} ${if (poster(c) != null) file(c).lastModified() else 0}"
+    fun mark(c: Context): String = " ${flag(c)} ${ours(c)?.id ?: if (poster(c) != null) file(c).lastModified() else 0}"
     fun any(c: Context) = flag(c) != "br" || poster(c) != null
 
     private fun tint(l: FloatArray) = ColorMatrixColorFilter(ColorMatrix().apply { setScale(l[0], l[1], l[2], 1f) })
@@ -90,7 +98,7 @@ object Decor {
             on.drawBitmap(patch, X, Y, null)
         }
         if (poster(c) != null) runCatching {
-            var b = BitmapFactory.decodeFile(file(c).path)!!
+            var b = (ours(c)?.let { picture(c, it, false) } ?: BitmapFactory.decodeFile(file(c).path))!!
             b = Bitmap.createScaledBitmap(b, PW * 2, PH * 2, true); b = Bitmap.createScaledBitmap(b, PW, PH, true).copy(Bitmap.Config.ARGB_8888, true)
             // The lamp is to the right and below.
             fun shade(x: Float, y: Float, from: Float) = Paint().apply { val g = (from * 255).toInt(); shader = LinearGradient(0f, 0f, x, y, Color.rgb(g, g, g), Color.WHITE, Shader.TileMode.CLAMP); xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY) }

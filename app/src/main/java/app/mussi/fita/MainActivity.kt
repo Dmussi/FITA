@@ -660,6 +660,7 @@ class MainActivity : Activity() {
         val menu = GlassMenu(this, "Poster", if (Look.now(this).id == "own") "It hangs in FITA's own rooms, not in your picture." else "It hangs by the window, in the light of the room.")
         if (library.isNotEmpty()) menu.row("A Game's Box", "Choose") { SearchWindow(this, library) { g -> hang(g.title) { Art.load(this, g.art["covers"], 1200) ?: error("${g.title} has no box art.") } }.show() }
         menu.row("My Own Picture", "Choose") { image(POSTER) }
+        for (p in Decor.posters) menu.row(p.name, if (Decor.ours(this)?.id == p.id) "✓" else null, thumb = Decor.picture(this, p, true)) { Decor.hang(this, p); looked(); looks() }
         menu.row("Space", if (Decor.poster(this) == null) "✓" else null) { Decor.noPoster(this); looked(); looks() }
         menu.row("Back") { looks() }.open()
     }
