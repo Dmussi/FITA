@@ -142,7 +142,7 @@ On a dual-screen handheld the second screen opens by itself. It shows the box, s
 
 ![The second screen](pictures/second.jpg)
 
-**Settings > Change the Artwork There** turns the pictures by itself: stay on a game for 5, 10, 20 or 30 seconds, and the second screen goes on to its next picture, and the next. It's off until you choose a time. It waits while you read there or play.
+**Settings > Change the Artwork There** turns the pictures by itself: stay on a game for 5, 10, 20 or 30 seconds, and the second screen goes on to its next picture, and the next. It's off until you choose a time. It goes on while you play, if a picture is what you left there. A guide, the achievements and Cappy stay where they are.
 
 Turn it off or on in **Settings > Second Screen**.
 

@@ -337,11 +337,11 @@ class SecondView(context: Context) : FrameLayout(context) {
         render()
     }
     private fun pictures(game: Game) = pages(game).filter { p -> p.art.any { it in game.art } }
-    /** Only while the player looks at a picture, not in a guide or in a game. */
+    /** Only while the player looks at a picture: a guide, the achievements and Cappy stay. In a game too. */
     private fun wait(game: Game) {
         removeCallbacks(cycle)
         val s = cycle(context)
-        if (s > 0 && !SecondActivity.beside && guide == null && (page.art.isNotEmpty() || page !in pages(game)) && pictures(game).size > 1) postDelayed(cycle, s * 1000L)
+        if (s > 0 && guide == null && (page.art.isNotEmpty() || page !in pages(game)) && pictures(game).size > 1) postDelayed(cycle, s * 1000L)
     }
 
     private fun turn(by: Int) {
@@ -357,7 +357,7 @@ class SecondView(context: Context) : FrameLayout(context) {
     private fun render() {
         val mine = ++token
         removeCallbacks(cycle)
-        (showing as? Showing.OneGame)?.game?.id.let { if (it != turnedFor || SecondActivity.beside) { turned = null; turnedFor = it } }
+        (showing as? Showing.OneGame)?.game?.id.let { if (it != turnedFor) { turned = null; turnedFor = it } }
         // Another game is in front: its guide isn't this one.
         val open = reading != null && reading == (showing as? Showing.OneGame)?.game?.id
         if (!open) { reading = null; shut() }
