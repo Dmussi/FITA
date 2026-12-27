@@ -43,7 +43,7 @@ object Decor {
     fun flag(c: Context, code: String) = prefs(c).edit().putString("flag", code).apply()
     /** Those FITA brings along, in assets/posters: 548 by 940. The space one is in the painting. */
     class Poster(val id: String, val name: String)
-    val posters = listOf(Poster("surf", "Capy Surf"))
+    val posters = listOf(Poster("surf", "Capy Surf"), Poster("moon", "Capy on the Moon"), Poster("arcade", "Neon Arcade"), Poster("drive", "Sunset Drive"), Poster("temple", "Capy Explorer"))
     fun picture(c: Context, p: Poster, small: Boolean): Bitmap? = runCatching { c.assets.open("posters/${p.id}.webp").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { if (small) inSampleSize = 8 }) } }.getOrNull()
     /** The one of FITA's own that hangs there. */
     fun ours(c: Context): Poster? = prefs(c).getString("poster ours", null)?.let { id -> posters.firstOrNull { it.id == id } }
