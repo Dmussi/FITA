@@ -52,6 +52,7 @@ adb shell am start -n $A > /dev/null; sleep 4; key 97 2; show settings; up 17-se
 echo "Home apps:"; adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -8
 adb shell cmd package set-home-activity $P/app.mussi.fita.MainActivity; adb shell am start -n com.android.settings/.Settings > /dev/null; sleep 3; key 3; up 18-home 5
 adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q "$P" && echo "HOME BRINGS FITA" || { echo "HOME DOESN'T BRING FITA"; bad=1; }
+show settings; sleep 3; for n in 1 2 3 4 5; do key 20; done; up 19-home-is-on 2; key 97 2
 show saver; up 20-saver 6; up 21-saver-next 10; key 96; up 22-went-to 6; key 97 2
 show in:gba; sleep 4; sleep 62; up 23-by-itself 2; key 97; up 24-awake 2
 adb shell settings put global overlay_display_devices 720x720/240; sleep 6; key 22 4; up 30-second 1; up 31-second 6; up 32-second 6; key 22; up 33-second 2

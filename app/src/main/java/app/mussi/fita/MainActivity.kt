@@ -413,6 +413,7 @@ class MainActivity : Activity() {
         shelf.look()
         syncRoom.returned()
         driveRoom.returned(); pairRoom.returned()
+        homeWas?.let { was -> homeWas = null; val now = DeviceApps.home(this); if (now != was) toast(if (now) "FITA is your home screen now." else "FITA isn't your home screen any more.") }
         DriveSync.halt = false
         fun say(s: String?) { if (s != null) runOnUiThread { if (!isDestroyed) toast(s) } }
         // The emulator may still be putting its last bytes down.
@@ -621,10 +622,12 @@ class MainActivity : Activity() {
     }
 
     private fun saved() = listOfNotNull(if (DriveSync.on(this)) "Google Drive" else null, if (SyncEngine.on(this) && SyncEngine.simple(this)) "Device to Device" else if (saves.linked) "Syncthing" else null, if (RommHome.savesOn(this)) "RomM" else null).joinToString(", ").ifEmpty { "Off" }
+    /** What it was before Android's page was opened for it. */
+    private var homeWas: Boolean? = null
     private fun homeScreen() {
         val on = DeviceApps.home(this)
         GlassMenu(this, "FITA as Home Screen", if (on) "The Home button brings you to FITA. Choose another home app in Android's settings to change it back." else "Then the Home button brings you to FITA, and so does turning the device on. Your other apps are on the Apps page: L1 on the shelf. You can change it back at any time.", if (on) R.drawable.capy_happy else R.drawable.capy_excited)
-            .row(if (on) "Change It" else "Choose FITA in Android's Settings") { if (!DeviceApps.chooseHome(this)) toast("This device has no page for it.") }.row(if (on) "Keep It" else "Not Now") { settings() }.open()
+            .row(if (on) "Change It" else "Choose FITA in Android's Settings") { homeWas = on; if (!DeviceApps.chooseHome(this)) { homeWas = null; toast("This device has no page for it.") } }.row(if (on) "Keep It" else "Not Now") { settings() }.open()
     }
 
     // ---- The screen saver ------------------------------------------------------

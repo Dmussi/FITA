@@ -44,8 +44,11 @@ object DeviceApps {
     /** Android's own page about it, where it can be uninstalled too. */
     fun about(a: Activity, app: App) { runCatching { a.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.at.packageName, null))) } }
 
-    /** The Home button brings FITA up. */
-    fun home(c: Context): Boolean = c.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == c.packageName
+    /** The Home button brings FITA up. Since Android 10 that is a role an app holds; who answers a home intent can be another one. */
+    fun home(c: Context): Boolean {
+        if (android.os.Build.VERSION.SDK_INT >= 29) runCatching { c.getSystemService(android.app.role.RoleManager::class.java).run { if (isRoleAvailable(android.app.role.RoleManager.ROLE_HOME)) return isRoleHeld(android.app.role.RoleManager.ROLE_HOME) } }
+        return c.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == c.packageName
+    }
     /** Android's page where the player chooses. False: this Android has none. */
     fun chooseHome(a: Activity): Boolean = listOf(Settings.ACTION_HOME_SETTINGS, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).any { runCatching { a.startActivity(Intent(it)) }.isSuccess }
 }
