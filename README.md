@@ -31,7 +31,7 @@ In Brazil, a game cartridge is a *fita*.
 - **Your RomM server.** Browse it and download games straight to the shelf. No password typed in FITA.
 - **Get Apps.** Emulators and tools for handhelds, installed and updated from their own makers.
 - **Your home screen, if you like.** All your apps are a button away, and a screen saver shows your whole library go by.
-- **Your room.** Morning, day, sunset, night or rain, following the clock if you like. Five woods, six colors, or a picture of your own.
+- **Your room.** Morning, day, sunset, night or rain, following the clock if you like. Five woods, six colors, your own poster on the wall, the flag you want, or a picture of your own.
 - **A profile of your own,** with play time, streaks, a backlog and RetroAchievements.
 - **Games of the month,** picked by the [Retro Handhelds](https://retrohandhelds.gg) Discord, and which of them are on your shelf.
 - **Favorites, collections and search.**
@@ -84,6 +84,7 @@ FITA and Cappy are made by **Diego Mussi**, with ChatGPT and Claude.
 - The [Syncthing](https://github.com/syncthing/syncthing) inside FITA is by the Syncthing Authors, unchanged, under the [MPL-2.0](https://github.com/syncthing/syncthing/blob/main/LICENSE). [tools/syncthing](tools/syncthing/build.sh) builds it from its source.
 - The QR code for pairing with RomM is drawn by [ZXing](https://github.com/zxing/zxing), under the [Apache License 2.0](https://github.com/zxing/zxing/blob/master/LICENSE).
 - The shaders under RetroArch Shaders are from libretro's [slang-shaders](https://github.com/libretro/slang-shaders). Each belongs to its author, under its own license.
+- The flags are from [flag-icons](https://github.com/lipis/flag-icons) by Panayiotis Lipiridis, under the [MIT License](app/src/main/assets/flags/LICENSE).
 - Covers and game details come from [libretro](https://github.com/libretro-thumbnails/libretro-thumbnails) and [ScreenScraper](https://www.screenscraper.fr).
 
 Console and game names, designs and covers belong to their makers. FITA isn't connected with them.

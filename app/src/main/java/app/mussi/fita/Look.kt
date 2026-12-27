@@ -3,6 +3,7 @@ package app.mussi.fita
 import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageDecoder
@@ -37,9 +38,21 @@ object Look {
     /** The room as it is now: the clock's, when it follows the clock. */
     fun now(c: Context): Looks.Room = room(c).let { r -> if (r.id == "clock") Looks.at(LocalTime.now().hour) else if (r.id == "own" && !hasOwn(c)) Looks.room("sunset")!! else r }
     /** Differs when the picture does. */
-    fun mark(c: Context): String = now(c).id.let { if (it == "own") it + own(c, false).lastModified() else it }
+    fun mark(c: Context): String = now(c).id.let { if (it == "own") it + own(c, false).lastModified() else it + Decor.mark(c) }
 
-    fun open(c: Context, soft: Boolean): InputStream = now(c).id.let { id ->
+    private var kept: Pair<String, Bitmap>? = null
+    /** The room, with what the player hung in it. */
+    fun picture(c: Context, soft: Boolean): Bitmap {
+        val id = now(c).id
+        fun read(soft: Boolean, change: Boolean) = open(c, soft).use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inMutable = change })!! }
+        if (id == "own" || !Decor.any(c)) return read(soft, false)
+        val mark = mark(c); if (soft) synchronized(this) { kept?.takeIf { it.first == mark }?.let { return it.second } }
+        val hung = read(false, true).also { Decor.hangIn(c, it, id) }
+        if (!soft) return hung
+        return read(true, true).also { Decor.blurIn(it, read(false, false), hung, id); synchronized(this) { kept = mark to it } }
+    }
+
+    private fun open(c: Context, soft: Boolean): InputStream = now(c).id.let { id ->
         if (id == "own") own(c, soft).inputStream() else c.assets.open((if (id == "sunset") "bedroom" else "rooms/$id") + (if (soft) "_soft" else "") + ".webp")
     }
 
@@ -101,7 +114,7 @@ object Sounds {
 }
 
 /** Beside the shelf, so each choice is seen at once. */
-class LookPanel(private val activity: Activity, private val changed: () -> Unit, private val capy: Pair<() -> Boolean, (Boolean) -> Unit>, private val pick: () -> Unit) : GlassDialog(activity) {
+class LookPanel(private val activity: Activity, private val changed: () -> Unit, private val capy: Pair<() -> Boolean, (Boolean) -> Unit>, private val poster: () -> Unit, private val flag: () -> Unit, private val pick: () -> Unit) : GlassDialog(activity) {
     private class Row(val name: String, val value: () -> String, val turn: (Int) -> Unit, val press: (() -> Unit)? = null)
     private val dp = { v: Int -> Glass.dp(activity, v) }
     private val column = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
@@ -111,6 +124,8 @@ class LookPanel(private val activity: Activity, private val changed: () -> Unit,
             val all = Looks.rooms.filter { it.id != "own" || Look.hasOwn(activity) }
             Look.room(activity, all[Math.floorMod(all.indexOf(Look.room(activity)) + by, all.size)])
         }),
+        Row("Poster", { Decor.poster(activity) ?: "Space" }, {}, { dismiss(); poster() }),
+        Row("Flag", { Decor.flagName(activity) }, {}, { dismiss(); flag() }),
         Row("Shelf", { Looks.woods[Look.woodAt(activity)].first }, { by -> Look.wood(activity, Math.floorMod(Look.woodAt(activity) + by, Looks.woods.size)) }),
         Row("Color", { Looks.colours[Look.colourAt(activity)].first }, { by -> Look.colour(activity, Math.floorMod(Look.colourAt(activity) + by, Looks.colours.size)) }),
         Row("Sounds", { if (Look.sounds(activity)) "On" else "Off" }, { Look.sounds(activity, !Look.sounds(activity)); Sounds.play(Sounds.Of.ENTER, 250) }),

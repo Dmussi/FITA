@@ -268,7 +268,7 @@ class SecondView(context: Context) : FrameLayout(context) {
     }
 
     /** The same room as behind the shelf, out of focus. */
-    private fun dress() = room.setImageBitmap(runCatching { Look.open(context, true).use { BitmapFactory.decodeStream(it) } }.getOrNull())
+    private fun dress() = room.setImageBitmap(runCatching { Look.picture(context, true) }.getOrNull())
 
     // Every touch passes here first, so a swipe works over the text too.
     private val swipes by lazy {

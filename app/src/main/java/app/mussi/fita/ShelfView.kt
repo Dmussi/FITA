@@ -341,7 +341,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             val now = Look.mark(context); if (now == roomIs) return
             roomIs = now; roomLook = Look.now(context)
             for (old in intArrayOf(bedroom, softRoom)) if (old != blank && old != 0) glDeleteTextures(1, intArrayOf(old), 0)
-            fun room(soft: Boolean) = runCatching { Look.open(context, soft).use { texture(BitmapFactory.decodeStream(it)!!, !soft) } }.getOrDefault(blank)
+            fun room(soft: Boolean) = runCatching { texture(Look.picture(context, soft), !soft) }.getOrDefault(blank)
             bedroom = room(false); softRoom = room(true)
         }
 

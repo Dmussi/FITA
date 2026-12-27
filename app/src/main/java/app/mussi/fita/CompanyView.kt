@@ -33,7 +33,7 @@ class CompanyView(context: Context, private val company: Company, private val sa
     private val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(0f, 0f, 1f, intArrayOf(Color.argb(150, 0, 0, 0), Color.TRANSPARENT), null, Shader.TileMode.CLAMP) }
     private val from = Rect(); private val to = RectF()
     private fun <T> asset(name: String, use: (java.io.InputStream) -> T): T? = runCatching { context.assets.open(name).use(use) }.getOrNull()
-    private val room = runCatching { Look.open(context, false).use { BitmapFactory.decodeStream(it) } }.getOrNull()
+    private val room = runCatching { Look.picture(context, false) }.getOrNull()
     private val steps: Bitmap? = asset("steps.webp") { BitmapFactory.decodeStream(it) }
     private val items: Bitmap? = asset("petitems.webp") { BitmapFactory.decodeStream(it) }
     private fun item(i: Pet.Item): Bitmap? = items?.let { all -> val c = all.width / 8; Bitmap.createBitmap(all, i.ordinal % 8 * c, i.ordinal / 8 * c, c, c) }

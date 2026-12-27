@@ -65,7 +65,7 @@ class SetupWindow(private val activity: Activity, private val with: Host, from: 
         look(); to(step)
     }
 
-    private fun look() = room.setImageBitmap(runCatching { Look.open(activity, false).use { BitmapFactory.decodeStream(it) } }.getOrNull())
+    private fun look() = room.setImageBitmap(runCatching { Look.picture(activity, false) }.getOrNull())
     @Suppress("DEPRECATION") private fun pose(p: Pet.Pose) = capy.setImageBitmap(runCatching {
         val all = activity.assets.open("pet.webp").use { BitmapRegionDecoder.newInstance(it, false) }!!; val c = all.width / 4
         val x = p.ordinal % 4 * c; val y = p.ordinal / 4 * c; all.decodeRegion(Rect(x, y, x + c, y + c), null).also { all.recycle() }

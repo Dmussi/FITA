@@ -152,6 +152,7 @@ class MainActivity : Activity() {
         when (name) {
             "menu" -> menu(); "settings" -> settings(); "looks" -> looks(); "apps" -> AppsWindow(this).show(); "quick" -> QuickPanel(this, second).show()
             "search" -> search(); "time" -> profile(); "club" -> profile(ProfileWindow.Tab.COMMUNITY); "cappy" -> cappy(); "setup" -> if (setup == null) setUp(0)
+            "poster" -> poster(); "flag" -> flag()
             "mine" -> profile(ProfileWindow.Tab.APPS); "saver" -> saver()
             "romm" -> if (RommHome.on(this)) rommGames()
             "sync" -> syncRoom.open()
@@ -650,9 +651,31 @@ class MainActivity : Activity() {
 
     private fun looked() { shelf.effort(); shelf.look(); SecondView.look() }
     private fun looks() {
-        LookPanel(this, ::looked, Pair({ prefs.getBoolean("capy", true) }, { on: Boolean -> prefs.edit().putBoolean("capy", on).apply(); shelf.capy(on) })) {
-            runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), PICTURE) }.onFailure { toast("This device has no picture picker.") }
-        }.show()
+        LookPanel(this, ::looked, Pair({ prefs.getBoolean("capy", true) }, { on: Boolean -> prefs.edit().putBoolean("capy", on).apply(); shelf.capy(on) }), ::poster, ::flag) { image(PICTURE) }.show()
+    }
+    private fun image(what: Int) { runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), what) }.onFailure { toast("This device has no picture picker.") } }
+
+    /** What hangs by the window. */
+    private fun poster() {
+        val menu = GlassMenu(this, "Poster", if (Look.now(this).id == "own") "It hangs in FITA's own rooms, not in your picture." else "It hangs by the window, in the light of the room.")
+        if (library.isNotEmpty()) menu.row("A Game's Box", "Choose") { SearchWindow(this, library) { g -> hang(g.title) { Art.load(this, g.art["covers"], 1200) ?: error("${g.title} has no box art.") } }.show() }
+        menu.row("My Own Picture", "Choose") { image(POSTER) }
+        menu.row("Space", if (Decor.poster(this) == null) "✓" else null) { Decor.noPoster(this); looked(); looks() }
+        menu.row("Back") { looks() }.open()
+    }
+    private fun hang(name: String, picture: () -> android.graphics.Bitmap) {
+        worker.execute { val r = runCatching { Decor.hang(this, picture(), name) }; runOnUiThread { if (!isDestroyed) { r.onSuccess { looked() }.onFailure { toast(it.message ?: "That picture can't be read. Try another one.") }; looks() } } }
+    }
+    private fun flag() {
+        kotlin.concurrent.thread(isDaemon = true) {
+            val all = Decor.flags(this); val now = Decor.flag(this)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                val menu = GlassMenu(this, "Flag", "It hangs on the board, above the lamp. L1 and R1 go faster.")
+                for (f in all) menu.row(f.name, if (f.code == now) "✓" else null, thumb = f.picture) { Decor.flag(this, f.code); looked(); looks() }
+                menu.open(all.indexOfFirst { it.code == now })
+            }
+        }
     }
 
     // ---- The black bars ----------------------------------------------------
@@ -1169,7 +1192,7 @@ class MainActivity : Activity() {
         GlassMenu(this, "Credits", "FITA and Cappy the capybara are made by Diego Mussi, with ChatGPT and Claude. FITA is free software under the GNU GPL, version 3.\n\n" +
             "Cartridge art for Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, Lynx, " +
             "Neo Geo Pocket and WonderSwan: slot. for Android by Baggio94, a port of slot. by Brandon Kowalski, with artwork by Markus. GPL-3.0.\n\n" +
-            "Syncing is done by Syncthing, by the Syncthing Authors, MPL-2.0.\n\nCovers, game details and RetroArch's shaders come from libretro, and game details from ScreenScraper too.\n\nConsole and game names, designs and covers belong to their makers. FITA isn't connected with them.", R.drawable.capy_wink)
+            "Syncing is done by Syncthing, by the Syncthing Authors, MPL-2.0.\n\nCovers, game details and RetroArch's shaders come from libretro, and game details from ScreenScraper too.\n\nThe flags are from flag-icons by Panayiotis Lipiridis, MIT.\n\nConsole and game names, designs and covers belong to their makers. FITA isn't connected with them.", R.drawable.capy_wink)
             .row("FITA on GitHub", "Source and licences") { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Dmussi/FITA"))) } }
             .row("Close") {}
             .open(1)
@@ -1213,6 +1236,7 @@ class MainActivity : Activity() {
             return
         }
         if (result != RESULT_OK || tree == null) return
+        if (what == POSTER) return hang("My Picture") { Art.load(this, tree, 1600) ?: error("That picture can't be read. Try another one.") }
         if (what == PICTURE) {
             worker.execute {
                 val r = runCatching { Look.take(this, tree) }
@@ -1280,5 +1304,5 @@ class MainActivity : Activity() {
         }
     }
 
-    private companion object { const val ROMS = 1; const val MEDIA = 2; const val SAVES = 3; const val PICTURE = 4; const val RETRO = 5; const val MORE = 6; const val SYNC = 7; val CYCLES = listOf(0, 5, 10, 20, 30) }
+    private companion object { const val ROMS = 1; const val MEDIA = 2; const val SAVES = 3; const val PICTURE = 4; const val RETRO = 5; const val MORE = 6; const val SYNC = 7; const val POSTER = 8; val CYCLES = listOf(0, 5, 10, 20, 30) }
 }

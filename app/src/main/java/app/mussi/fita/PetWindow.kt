@@ -60,7 +60,7 @@ class CapyRoom(context: Context) : View(context) {
     private val shade = Paint(Paint.ANTI_ALIAS_FLAG)
     private val from = Rect(); private val to = RectF()
     private fun <T> asset(name: String, use: (java.io.InputStream) -> T): T? = runCatching { context.assets.open(name).use(use) }.getOrNull()
-    private val room = runCatching { Look.open(context, false).use { BitmapFactory.decodeStream(it) } }.getOrNull()
+    private val room = runCatching { Look.picture(context, false) }.getOrNull()
     val items: Bitmap? = asset("petitems.webp") { BitmapFactory.decodeStream(it) }
     @Suppress("DEPRECATION") private val poses = asset("pet.webp") { BitmapRegionDecoder.newInstance(it, false) }
     private val steps: Bitmap? = asset("steps.webp") { BitmapFactory.decodeStream(it) }

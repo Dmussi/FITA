@@ -271,6 +271,8 @@ Press **L3**: brightness, volume, Wi-Fi, Bluetooth, quiet mode, battery and your
 **Settings > Look and Sound.** The shelf changes as you choose.
 
 - **Room:** morning, day, sunset, night, a rainy evening, or **Follow the Clock**.
+- **Poster** by the window: one of your games' boxes, a picture of your own, or the space poster.
+- **Flag** on the board: choose from 248, of countries and regions.
 - **Shelf:** walnut, oak, cherry, ebony or white.
 - **Color** of the menus, **Sounds** on or off, and **your own picture** behind the shelf.
 
