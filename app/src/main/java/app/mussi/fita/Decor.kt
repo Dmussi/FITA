@@ -119,7 +119,8 @@ object Decor {
             for (y in 0 until h) for (x in 0 until w) { val v = d[y * w + x]; if (v != 0f) for (i in -r..r) if (x + i in 0 until w) mid[y * w + x + i] += v * k[if (i < 0) -i else i] }
             for (y in 0 until h) for (x in 0 until w) { val v = mid[y * w + x]; if (v != 0f) for (i in -r..r) if (y + i in 0 until h) out[n][(y + i) * w + x] += v * k[if (i < 0) -i else i] }
         }
-        for (i in px.indices) { fun one(n: Int, shift: Int) = ((px[i] shr shift and 255) + out[n][i]).toInt().coerceIn(0, 255) shl shift; px[i] = (255 shl 24) or one(0, 16) or one(1, 8) or one(2, 0) }
+        fun one(i: Int, n: Int, shift: Int): Int { val v = (px[i] shr shift and 255) + out[n][i]; return v.toInt().coerceIn(0, 255) shl shift }
+        for (i in px.indices) px[i] = (255 shl 24) or one(i, 0, 16) or one(i, 1, 8) or one(i, 2, 0)
         soft.setPixels(px, 0, w, 0, 0, w, h)
     }
 }
