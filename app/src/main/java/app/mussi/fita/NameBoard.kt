@@ -72,12 +72,18 @@ object NameBoard {
 
     @SuppressLint("ClickableViewAccessibility")
     private fun print(name: String) {
-        val c = context!!; val p = prefs(c); val r = room(); val v = BoardView(c, name)
-        var tall = (min(r.x / BoardView.SHAPE, r.y.toFloat()) * p.getFloat("board size", .62f)).roundToInt()
-        val at = window((tall * BoardView.SHAPE).roundToInt(), tall, W.FLAG_NOT_TOUCH_MODAL)
+        val c = context!!; val p = prefs(c); val v = BoardView(c, name)
+        var tall = 0
+        val at = window(0, 0, W.FLAG_NOT_TOUCH_MODAL)
         /** Her middle stays on the screen. */
         fun put(x: Float, y: Float) { val now = room(); at.x = (x.coerceIn(0f, now.x.toFloat()) - at.width / 2f).roundToInt(); at.y = (y.coerceIn(0f, now.y.toFloat()) - at.height / 2f).roundToInt() }
-        put(r.x * p.getFloat("board x", .5f), r.y * p.getFloat("board y", .5f))
+        fun place() {
+            val r = room(); tall = (min(r.x / BoardView.SHAPE, r.y.toFloat()) * p.getFloat("board size", .62f)).roundToInt()
+            at.height = tall; at.width = (tall * BoardView.SHAPE).roundToInt(); put(r.x * p.getFloat("board x", .5f), r.y * p.getFloat("board y", .5f))
+        }
+        place()
+        // The next app can turn the screen: she goes to the same place on it.
+        v.turned = { place(); if (v.isAttachedToWindow) windows.updateViewLayout(v, at) }
         // From the last touch to this one. A finger more or less starts anew.
         var x = 0f; var y = 0f; var span = 0f; var fingers = 0; var midX = 0f; var midY = 0f; var moved = false
         v.setOnTouchListener { _, e ->
@@ -132,6 +138,9 @@ private class BoardView(context: Context, private val name: String) : View(conte
         Bitmap.createBitmap(rows[0].size, rows.size, Bitmap.Config.ARGB_8888).also { b -> for (r in rows.indices) for (i in rows[r].indices) if (rows[r][i]) b.setPixel(i, r, ink.color) }
     }
     private val lines = listOf(name to squares(name), date to squares(date))
+
+    var turned: () -> Unit = {}
+    override fun onConfigurationChanged(to: android.content.res.Configuration) { super.onConfigurationChanged(to); turned() }
 
     /** She comes down like a stamp. */
     fun press() { alpha = 0f; scaleX = MORE; scaleY = MORE; animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(170).setInterpolator(android.view.animation.AccelerateInterpolator(1.6f)).start() }

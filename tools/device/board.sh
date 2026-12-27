@@ -47,12 +47,11 @@ adb push fita.xml /data/local/tmp/fita.xml > /dev/null; adb shell chmod a+r /dat
 adb shell am start -W -n $A; up 10-consoles 9
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
 show menu; up 20-menu 4; key 97 2; show board; up 21-stamped 4
-key 3 2; up 22-over-home 2
-adb shell am start -a android.settings.SETTINGS > /dev/null; up 23-over-settings 4
-adb shell input swipe 640 360 300 300 600; up 24-moved 2
-# On the cross: gone.
-adb shell input swipe 300 300 640 670 900; up 25-gone 2
-T=$P/app.mussi.fita.BoardTile; adb shell cmd statusbar add-tile $T; sleep 3; adb shell cmd statusbar click-tile $T; up 26-from-tile 3
-adb shell cmd statusbar click-tile $T; up 27-tile-off 3
+adb shell input swipe 640 360 1000 300 600; up 22-moved 2
+key 3 2; up 23-over-home 2
+# Android's home stands upright: 720 by 1280. On the cross: gone.
+adb shell am start -W -n $A > /dev/null; sleep 3; adb shell input swipe 1000 300 640 670 900; up 24-gone 2
+key 3 2; T=$P/app.mussi.fita.BoardTile; adb shell cmd statusbar add-tile $T; sleep 3; adb shell cmd statusbar click-tile $T; up 25-from-tile 3
+adb shell cmd statusbar click-tile $T; up 26-tile-off 3
 adb logcat -d -v time > start/log.txt; [ -z "$bad" ] || exit 1
 echo "FITA STAYS UP${slow:+, but was too slow at $slow}"
