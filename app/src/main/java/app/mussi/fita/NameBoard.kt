@@ -92,19 +92,21 @@ object NameBoard {
             val ox = e.rawX - e.getX(0); val oy = e.rawY - e.getY(0)
             val nx = ox + left.map(e::getX).average().toFloat(); val ny = oy + left.map(e::getY).average().toFloat()
             val ns = if (left.size == 2) hypot(e.getX(left[0]) - e.getX(left[1]), e.getY(left[0]) - e.getY(left[1])) else 0f
+            /** All the way since the last touch, also when a slow device tells of it late. */
+            fun follow() {
+                if (left.size != fingers) return
+                if (!moved && (fingers == 2 || hypot(nx - x, ny - y) > dp(6))) { moved = true; cross(true) }
+                if (!moved) return
+                val now = room(); midX += nx - x; midY += ny - y
+                if (fingers == 2 && span > 0f && ns > 0f) { tall = (tall * ns / span).roundToInt().coerceIn(dp(90), (now.y * 1.3f).toInt()); at.height = tall; at.width = (tall * BoardView.SHAPE).roundToInt() }
+                x = nx; y = ny; span = ns; put(midX, midY); windows.updateViewLayout(v, at); away?.alpha = if (dropped(nx, ny)) 1f else .7f
+            }
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { midX = at.x + at.width / 2f; midY = at.y + at.height / 2f; moved = false; fingers = 1; x = nx; y = ny }
                 MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> { fingers = left.size; x = nx; y = ny; span = ns }
-                MotionEvent.ACTION_MOVE -> if (left.size == fingers) {
-                    if (!moved && (fingers == 2 || hypot(nx - x, ny - y) > dp(6))) { moved = true; x = nx; y = ny; cross(true) }
-                    if (moved) {
-                        val now = room()
-                        midX += nx - x; midY += ny - y
-                        if (fingers == 2 && span > 0f && ns > 0f) { tall = (tall * ns / span).roundToInt().coerceIn(dp(90), (now.y * 1.3f).toInt()); at.height = tall; at.width = (tall * BoardView.SHAPE).roundToInt() }
-                        x = nx; y = ny; span = ns; put(midX, midY); windows.updateViewLayout(v, at); away?.alpha = if (dropped(nx, ny)) 1f else .7f
-                    }
-                }
+                MotionEvent.ACTION_MOVE -> follow()
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (e.actionMasked == MotionEvent.ACTION_UP) follow()
                     cross(false); val now = room()
                     if (e.actionMasked == MotionEvent.ACTION_UP && moved && dropped(nx, ny)) v.post { hide() }
                     else if (moved) p.edit().putFloat("board x", (at.x + at.width / 2f) / now.x).putFloat("board y", (at.y + at.height / 2f) / now.y).putFloat("board size", tall / min(now.x / BoardView.SHAPE, now.y.toFloat())).apply()

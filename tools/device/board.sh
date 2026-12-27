@@ -47,11 +47,12 @@ adb push fita.xml /data/local/tmp/fita.xml > /dev/null; adb shell chmod a+r /dat
 adb shell am start -W -n $A; up 10-consoles 9
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
 show menu; up 20-menu 4; key 97 2; show board; up 21-stamped 4
-adb shell input swipe 640 360 1000 300 600; up 22-moved 2
-key 3 2; up 23-over-home 2
+adb shell input swipe 640 360 1000 300 1500; up 22-moved 2
+H=$(adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME | grep -v "$P\|Settings\|Fallback" | grep / | head -1 | tr -d " \r"); echo "Home: $H"; adb shell cmd package set-home-activity "$H"
+key 3 4; up 23-over-home 2
 # Android's home stands upright: 720 by 1280. On the cross: gone.
-adb shell am start -W -n $A > /dev/null; sleep 3; adb shell input swipe 1000 300 640 670 900; up 24-gone 2
-key 3 2; T=$P/app.mussi.fita.BoardTile; adb shell cmd statusbar add-tile $T; sleep 3; adb shell cmd statusbar click-tile $T; up 25-from-tile 3
+adb shell am start -W -n $A > /dev/null; sleep 3; adb shell input swipe 1000 300 640 670 1500; up 24-gone 2
+key 3 4; T=$P/app.mussi.fita.BoardTile; adb shell cmd statusbar add-tile $T; sleep 3; adb shell cmd statusbar click-tile $T; up 25-from-tile 3
 adb shell cmd statusbar click-tile $T; up 26-tile-off 3
 adb logcat -d -v time > start/log.txt; [ -z "$bad" ] || exit 1
 echo "FITA STAYS UP${slow:+, but was too slow at $slow}"
