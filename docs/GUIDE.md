@@ -232,7 +232,7 @@ It's the real [Syncthing](https://syncthing.net), so it works with the one on a 
 - **Open Syncthing's Own Page** has everything else, as on a computer: ignore patterns, addresses, limits. Touch works best there. **L1** and **R1** scroll, **B** closes it.
 - **Games Wait for It**, on a folder's page: before a game, FITA waits a moment for the newest files, and sends yours after. It's on by itself only for folders that look like saves.
 - It runs while FITA or a game is open, and for ten minutes after. **When It Runs** makes it run always.
-- Don't sync the same folder with FITA and a Syncthing app on one device. To stay with the app, choose **Use the Syncthing App Instead**.
+- Don't sync the same folder with FITA and a Syncthing app on one device.
 - It needs a 64-bit device. Android keeps `Android/data` closed, so an emulator has to save somewhere else.
 
 If two devices changed the same save, the newer one is used and the other stays beside it, with `sync-conflict` in its name.

@@ -62,7 +62,8 @@ class SyncRoom(private val activity: Activity, private val saves: Saves, private
         GlassMenu(activity, "Syncthing", "The real Syncthing, inside FITA. You choose the folders and the devices, and no other app is needed." +
             if (other || saves.app) "\n\nYou have the Syncthing app too. Don't sync the same folder with both: take it out of the app first." else "", R.drawable.capy_happy)
             .row("Turn It On") { SyncEngine.turn(activity, true); if (SyncEngine.allowed(activity)) open() else leave() }
-            .row(if (saves.app) "Syncthing App" else "Use the Syncthing App Instead", if (saves.app) "Connected" else null) { host.app() }
+            // Only for who connected it before Syncthing was in FITA: to let go of it.
+            .apply { if (saves.app) row("Syncthing App", "Connected") { host.app() } }
             .row("Back") { host.back() }.open()
     }
 
