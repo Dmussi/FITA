@@ -163,7 +163,7 @@ class MainActivity : Activity() {
             "menu" -> menu(); "settings" -> settings(); "looks" -> looks(); "apps" -> AppsWindow(this).show(); "quick" -> QuickPanel(this, second).show()
             "search" -> search(); "time" -> profile(); "club" -> profile(ProfileWindow.Tab.COMMUNITY); "cappy" -> cappy(); "setup" -> if (setup == null) setUp(0)
             "poster" -> poster(); "flag" -> flag()
-            "mine" -> profile(ProfileWindow.Tab.APPS); "saver" -> saver()
+            "mine" -> profile(ProfileWindow.Tab.APPS); "saver" -> saver(); "sign" -> sign()
             "romm" -> if (RommHome.on(this)) rommGames()
             "sync" -> syncRoom.open()
             "pair" -> pairRoom.open()
@@ -565,6 +565,7 @@ class MainActivity : Activity() {
         if (Emulators.retroArch(this) != null) menu.row("Fill the Black Bars", if (bars.on) "On" else "Off") { bars() }
         if (library.isNotEmpty()) menu.row("Search", "Y") { search() }.row("Profile") { profile() }.row("Community", "Games of the Month") { profile(ProfileWindow.Tab.COMMUNITY) }
         menu.row("Visit Cappy", "R3") { cappy() }
+        menu.row("Picture with Cappy", "Your Name and the Date") { sign() }
         if (RommHome.on(this)) menu.row("RomM Games", RommHome.busy.let { if (it == 0) null else "$it on the way" }) { rommGames() }
         menu.row("Apps", "On This Device") { profile(ProfileWindow.Tab.APPS) }
         menu.row("Get Apps") { AppsWindow(this).show() }
@@ -663,6 +664,24 @@ class MainActivity : Activity() {
         get() = Extra.entries.firstOrNull { it.name == prefs.getString("x", null) } ?: Extra.SAVER
         set(e) = prefs.edit().putString("x", e.name).apply()
     private fun extra() = when (extra) { Extra.SAVER -> saver(); Extra.APPS -> profile(ProfileWindow.Tab.APPS); Extra.CAPPY -> cappy(); Extra.NONE -> {} }
+    /** Cappy holds up the player's name, the date and the time, before the shelf as it is now. */
+    private fun sign() {
+        if (busy.visibility == View.VISIBLE || playing || waiting != null || shelf.width == 0) return
+        val name = prefs.getString("sign name", null) ?: return signName()
+        // Once is enough: the Cappy on the shelf steps away for the picture.
+        shelf.capy(false)
+        foot.postDelayed({
+            val back = { shelf.capy(prefs.getBoolean("capy", true)) }
+            if (isDestroyed) return@postDelayed
+            val b = android.graphics.Bitmap.createBitmap(shelf.width, shelf.height, android.graphics.Bitmap.Config.ARGB_8888)
+            fun show(with: android.graphics.Bitmap) { back(); if (!isDestroyed) SignWindow(this, with, name, ::toast) { signName() }.show() }
+            runCatching { android.view.PixelCopy.request(shelf, b, { r -> show(if (r == android.view.PixelCopy.SUCCESS) b else Look.picture(this, false)) }, foot.handler) }.onFailure { show(Look.picture(this, false)) }
+        }, 200)
+    }
+    private fun signName() = GlassAsk(this, "What should Cappy write?", "Your name goes on her board, with today's date and the time.", "Your name", start = prefs.getString("sign name", "")!!) { n ->
+        prefs.edit().putString("sign name", n.trim().take(28)).apply(); sign()
+    }.show()
+
     private fun saver() {
         if (saver != null || busy.visibility == View.VISIBLE || playing || waiting != null || setup != null) return
         val all = library.filter { it.id !in away }

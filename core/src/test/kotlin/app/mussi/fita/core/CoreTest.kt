@@ -636,6 +636,16 @@ wide screen and wraps early.
         assertTrue("$a and $b", a in 25..70 && b < a / 2)
     }
 
+    @Test fun cappyWritesNamesInSquares() {
+        for (c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:!?'-_/+&@()# ") assertNotNull("$c", PixelType.write("A$c" + "A"))
+        // "I" is three wide, all others here five, with one between.
+        assertEquals(3 + 1 + 5, PixelType.write("Ia")!![0].size)
+        assertEquals(PixelType.write("5:14 PM")!!.size, PixelType.write("5:14\u202FPM")!!.size)
+        // An accent stands above its letter and a cedilla hangs below.
+        val a = PixelType.write("ã")!!; assertTrue(a[0].any { it } && a[1].any { it }); assertTrue(PixelType.write("ç")!![PixelType.TALL - 1].any { it })
+        assertNull(PixelType.write("ディエゴ")); assertNull(PixelType.write("  "))
+    }
+
     @Test fun everyHourHasARoomAndEveryRoomItsPicture() {
         for (h in 0..23) assertTrue("$h", Looks.at(h).id in setOf("morning", "day", "sunset", "night"))
         assertEquals("night", Looks.at(2).id); assertEquals("sunset", Looks.at(18).id)

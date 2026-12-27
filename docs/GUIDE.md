@@ -303,6 +303,15 @@ She never gets sick or sad, and she never costs real money. After a long time aw
 
 **Dress Up:** buy her a party hat, headphones, a wizard's hat or a crown and cape with her coins. Choose one to see it on her, and press again to buy it. She wears it in her room and on the second screen while you play. The gold medal can't be bought: beat a [game of the month](#games-of-the-month) to win it.
 
+### Picture with Cappy
+
+**START > Picture with Cappy.** Type a name once, and Cappy holds it up on her board with today's date and the time.
+
+- **A** shares the picture, **Y** saves it in your pictures, in the folder FITA.
+- **R1** moves her to the side, so your shelf can be seen.
+- **X** changes the name.
+- Leave the buttons alone for a few seconds and they go away: then you can take a photo of your device with the board on its screen.
+
 ## Fill the black bars
 
 A Game Boy Advance game doesn't fill a wide screen. FITA can fill the rest with the game's own edges, mirrored and softened, behind a thin dark line. RetroArch draws it, so it works for games you play there: handhelds, 8 and 16-bit consoles, and PlayStation.

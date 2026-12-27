@@ -44,7 +44,7 @@ adb shell am force-stop $P
 python3 tools/device/library.py start/library || exit 1
 adb push start/library /data/local/tmp/ > /dev/null; adb shell chmod -R a+rX /data/local/tmp/library
 adb shell run-as $P sh -c "'mkdir -p files/made && cp /data/local/tmp/library/*.jpg files/made/ && cp /data/local/tmp/library/library.json files/library.json && cp /data/local/tmp/library/plays.json files/plays.json && cp /data/local/tmp/library/collections.json files/collections.json'"
-printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><int name=\"setup\" value=\"-1\"/><boolean name=\"capy\" value=\"true\"/><boolean name=\"sized\" value=\"true\"/><int name=\"cycle\" value=\"5\"/><int name=\"saver\" value=\"1\"/></map>" > fita.xml
+printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><int name=\"setup\" value=\"-1\"/><boolean name=\"capy\" value=\"true\"/><boolean name=\"sized\" value=\"true\"/><string name=\"sign name\">Diego</string><int name=\"cycle\" value=\"5\"/><int name=\"saver\" value=\"1\"/></map>" > fita.xml
 adb push fita.xml /data/local/tmp/fita.xml > /dev/null; adb shell chmod a+r /data/local/tmp/fita.xml; adb shell run-as $P sh -c "'mkdir -p shared_prefs && cp /data/local/tmp/fita.xml shared_prefs/fita.xml'"
 printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"wanted\">FULL</string></map>" > speed.xml
 adb push speed.xml /data/local/tmp/speed.xml > /dev/null; adb shell chmod a+r /data/local/tmp/speed.xml; adb shell run-as $P cp /data/local/tmp/speed.xml shared_prefs/speed.xml
@@ -59,5 +59,6 @@ for x in "bedroom night 0" "arcade night 2" "beach sunset 3" "video rain 4" "spa
     video-rain|arcade-night) show in:nes; sleep 9; key 96 7; key 96 0; for n in 1 2 3 4 5 6 7 8 9; do up 73-$1-on-$n .3; done;;
   esac
 done
-adb logcat -d -v time > start/log.txt; [ -z "$bad" ] || exit 1
+key 97 3; key 97 3; show sign; up 80-sign 12; key 103; up 81-sign-aside 3; key 100 6; up 82-saved 0; key 97 2; key 108 3; up 83-menu 1
+adb shell content query --uri content://media/external/images/media --projection _display_name:_size:relative_path | tail -2; adb logcat -d -v time > start/log.txt; [ -z "$bad" ] || exit 1
 echo "FITA STAYS UP${slow:+, but was too slow at $slow}"
