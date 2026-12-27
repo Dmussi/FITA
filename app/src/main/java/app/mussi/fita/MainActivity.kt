@@ -565,7 +565,7 @@ class MainActivity : Activity() {
         if (Emulators.retroArch(this) != null) menu.row("Fill the Black Bars", if (bars.on) "On" else "Off") { bars() }
         if (library.isNotEmpty()) menu.row("Search", "Y") { search() }.row("Profile") { profile() }.row("Community", "Games of the Month") { profile(ProfileWindow.Tab.COMMUNITY) }
         menu.row("Visit Cappy", "R3") { cappy() }
-        menu.row("Cappy's Name Board", if (NameBoard.up) "On the Screen" else null) { board() }
+        menu.row(if (NameBoard.up) "Put Cappy's Board Away" else "Stamp Cappy's Board", NameBoard.name(this)) { board() }
         if (RommHome.on(this)) menu.row("RomM Games", RommHome.busy.let { if (it == 0) null else "$it on the way" }) { rommGames() }
         menu.row("Apps", "On This Device") { profile(ProfileWindow.Tab.APPS) }
         menu.row("Get Apps") { AppsWindow(this).show() }
@@ -589,6 +589,7 @@ class MainActivity : Activity() {
         if (second.other() != null && second.on) menu.row("Change the Artwork There", second.cycle.let { if (it == 0) "Off" else "Every $it Seconds" }) { second.cycle = CYCLES[(CYCLES.indexOf(second.cycle) + 1) % CYCLES.size]; settings(menu.at) }
         menu.row("Screen Saver", Saver.say(Saver.after(this))) { Saver.after(this, Saver.TIMES[(Saver.TIMES.indexOf(Saver.after(this)) + 1) % Saver.TIMES.size]); awake(); settings(menu.at) }
         menu.row("X on the Consoles", extra.label) { extra = Extra.entries[(extra.ordinal + 1) % Extra.entries.size]; label(); settings(menu.at) }
+        menu.row("Name on Cappy's Board", NameBoard.name(this) ?: "None") { boardName() }
         menu.row("FITA as Home Screen", if (DeviceApps.home(this)) "On" else "Off") { homeScreen() }
         menu.row("Check for a New FITA", packageManager.getPackageInfo(packageName, 0).versionName?.substringAfter("-")) {
             toast("Looking…")
@@ -671,13 +672,13 @@ class MainActivity : Activity() {
         if (!NameBoard.ready(this)) { GlassMenu(this, "Cappy's Name Board", "To show her over your games and apps, Android asks you to allow FITA to display over other apps.", R.drawable.capy_happy)
             .row("Open Android's Settings") { runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }.onFailure { toast("This device has no page for that.") } }
             .row("Not Now") {}.open(); return }
-        val menu = GlassMenu(this, "Cappy's Name Board", "Drag her with a finger, resize her with two, and drop her on the ✕ when you're done. She stays when you open a game or an app.\n\nTo call her in the middle of a game, add Cappy's Board to Android's quick settings.", R.drawable.capy_happy)
-        menu.row(if (NameBoard.up) "Stamp Again" else "Stamp It") { if (!NameBoard.stamp(this)) toast("Android didn't let her on the screen.") }
-        if (NameBoard.up) menu.row("Put Her Away") { NameBoard.hide() }
-        menu.row("Name", name) { boardName() }.row("Close") {}.open()
+        if (NameBoard.up) return NameBoard.hide()
+        if (!NameBoard.stamp(this)) toast("Android didn't let her on the screen.")
+        // Once: how to handle her.
+        else if (!prefs.getBoolean("board told", false)) { prefs.edit().putBoolean("board told", true).apply(); toast("Drag her with a finger, resize her with two, drop her on the ✕ when you're done.") }
     }
     private fun boardName() = GlassAsk(this, "What should Cappy write?", "Your name goes on her board, with today's date.", "Your name", start = NameBoard.name(this).orEmpty()) { n ->
-        NameBoard.name(this, n); if (NameBoard.ready(this)) NameBoard.stamp(this) else board()
+        NameBoard.name(this, n); NameBoard.hide(); board()
     }.show()
 
     private fun saver() {

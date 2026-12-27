@@ -46,7 +46,7 @@ printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><int n
 adb push fita.xml /data/local/tmp/fita.xml > /dev/null; adb shell chmod a+r /data/local/tmp/fita.xml; adb shell run-as $P sh -c "'mkdir -p shared_prefs && cp /data/local/tmp/fita.xml shared_prefs/fita.xml'"
 adb shell am start -W -n $A; up 10-consoles 9
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
-show board; up 20-menu 4; key 96; up 21-stamped 3
+show menu; up 20-menu 4; key 97 2; show board; up 21-stamped 4
 key 3 2; up 22-over-home 2
 adb shell am start -a android.settings.SETTINGS > /dev/null; up 23-over-settings 4
 adb shell input swipe 640 360 300 300 600; up 24-moved 2

@@ -305,10 +305,11 @@ She never gets sick or sad, and she never costs real money. After a long time aw
 
 ### Cappy's Name Board
 
-**START > Cappy's Name Board.** Type your name once, and Cappy is stamped on your screen, holding a board with your name and today's date. She stays there over games and other apps.
+**START > Stamp Cappy's Board.** The first time you type your name. Then Cappy is stamped on your screen, holding a board with your name and today's date. She stays there over games and other apps.
 
 - **One finger** moves her, **two** make her larger or smaller.
-- Drop her on the **✕** at the bottom when you're done.
+- Drop her on the **✕** at the bottom when you're done, or choose **Put Cappy's Board Away** in the menu.
+- Change the name in **Settings > Name on Cappy's Board**.
 - To call her in the middle of a game, add **Cappy's Board** to Android's quick settings: swipe down from the top, press the pencil and drag it in. The same button puts her away.
 
 Android asks once to let FITA display over other apps.
