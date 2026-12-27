@@ -242,7 +242,8 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         Record.note("Android shows FITA")
-        curtain(false)
+        // An emulator whose window Android makes anew leaves FITA to be seen for a blink. The shelf waits for the player.
+        if (!playing) curtain(false)
         SyncEngine.asked = { s -> if (!isDestroyed) toast("$s. Look in Menu > Sync Saves > ${if (SyncEngine.simple(this)) "Device to Device" else "Syncthing"}.") }
         SyncEngine.wake(this)
         val news = android.content.IntentFilter().apply {
