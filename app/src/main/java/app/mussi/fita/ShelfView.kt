@@ -208,6 +208,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
          *  there is a surface runs with no OpenGL at all, and ends the app. */
         var lookAgain = false
         private var roomLook = Looks.at(18)
+        private var theme = Looks.bedroom
         private var softRoom = 0
 
         /** How much is drawn now, and what the programs were made for. */
@@ -339,7 +340,7 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
         /** The room the player chose, or the one of this hour. */
         fun look() {
             val now = Look.mark(context); if (now == roomIs) return
-            roomIs = now; roomLook = Look.now(context)
+            roomIs = now; roomLook = Look.now(context); theme = Look.theme(context)
             for (old in intArrayOf(bedroom, softRoom)) if (old != blank && old != 0) glDeleteTextures(1, intArrayOf(old), 0)
             fun room(soft: Boolean) = runCatching { texture(Look.picture(context, soft), !soft) }.getOrDefault(blank)
             bedroom = room(false); softRoom = room(true)
@@ -495,13 +496,14 @@ class ShelfView(context: Context) : GLSurfaceView(context) {
             glUniform1f(room["uMix"], glowMix); glUniform1f(room["uFloor"], far[1] / far[3]); glUniform1f(room["uDim"], 1f - f.dark)
             glUniform1f(room["uAspect"], aspect); glUniform1f(room["uTime"], clock)
             glUniform1f(room["uPainted"], if (roomLook.id == "own") 0f else 1f); glUniform1f(room["uRain"], if (roomLook.rain) 1f else 0f)
+            theme.glass.let { glUniform4fv(room["uScreen"], 1, it, 0) }; glUniform2f(room["uLamp"], theme.lamp[0] / Looks.WIDE, theme.lamp[1] / Looks.TALL); glUniform4fv(room["uPaneA"], 1, theme.pane(0), 0); glUniform4fv(room["uPaneB"], 1, theme.pane(1), 0)
             glBindVertexArray(quad); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
 
             glUseProgram(solid.id)
             glUniformMatrix4fv(solid["uView"], 1, false, see.m, 0)
             glUniform3f(solid["uEye"], f.eye[0], f.eye[1], f.eye[2])
             glUniform3f(solid["uGlow"], tint[0], tint[1], tint[2])
-            roomLook.air.let { (r, g, b) -> glUniform3f(solid["uAir"], r, g, b) }
+            roomLook.air.let { (r, g, b) -> glUniform3f(solid["uAir"], r * theme.light[0], g * theme.light[1], b * theme.light[2]) }
             glUniform1i(solid["uPicture"], 0); glUniform1f(solid["uEdge"], Models.EDGE)
             glEnable(GL_DEPTH_TEST)
             // The reflection: its depth first, so nothing shows through a shut box.

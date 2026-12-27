@@ -1,0 +1,13 @@
+{
+  "name": "90s Arcade",
+  "about": "All places are in the pixels of the room's picture, 1672 by 941.",
+  "screen": [1270.0, 311.0, 111.0, 76.0],
+  "lamp": [1581, 362],
+  "window": [[573, 107, 1069, 473]],
+  "poster": [395, 181, 523.4, 181, 523.4, 398, 395, 398],
+  "flag": {"at": [1536.5, 174.6, 1648.6, 179.6, 1646.6, 259.6, 1537.6, 255.8], "sag": [4.5, 3.6], "cloth": [1530, 166]},
+  "light": [1.0, 0.92, 1.06],
+  "shelf": "Ebony",
+  "color": "Pink",
+  "hang": "arcade"
+}

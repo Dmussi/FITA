@@ -558,7 +558,7 @@ class MainActivity : Activity() {
         val menu = GlassMenu(this, "Settings")
         menu.row("Games and Artwork") { files() }
         menu.row("Accounts") { accounts() }
-        menu.row("Look and Sound", Look.room(this).name) { looks() }
+        menu.row("Look and Sound", Look.themeName(this)) { looks() }
         menu.row("Guide Button in Games", if (!GuideButton.wanted(this)) "Off" else if (GuideButton.allowed(this)) "On" else "Not Allowed Yet") { if (GuideButton.wanted(this) && GuideButton.allowed(this)) { GuideButton.want(this, false); settings() } else guideButton() }
         if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings() }
         if (second.other() != null && second.on) menu.row("Cappy While You Play", if (second.cappy) "On" else "Off") { second.cappy = !second.cappy; settings() }
@@ -668,11 +668,11 @@ class MainActivity : Activity() {
 
     /** What hangs by the window. */
     private fun poster() {
-        val menu = GlassMenu(this, "Poster", if (Look.now(this).id == "own") "It hangs in FITA's own rooms, not in your picture." else "It hangs by the window, in the light of the room.")
+        val menu = GlassMenu(this, "Poster", if (Look.isOwn(this)) "It hangs in FITA's own rooms, not in your picture." else "It hangs by the window, in the light of the room. Each theme keeps its own.")
         if (library.isNotEmpty()) menu.row("A Game's Box", "Choose") { SearchWindow(this, library) { g -> hang(g.title) { Art.load(this, g.art["covers"], 1200) ?: error("${g.title} has no box art.") } }.show() }
         menu.row("My Own Picture", "Choose") { image(POSTER) }
         for (p in Decor.posters) menu.row(p.name, if (Decor.ours(this)?.id == p.id) "✓" else null, thumb = Decor.picture(this, p, true)) { Decor.hang(this, p); looked(); looks() }
-        menu.row("Space", if (Decor.poster(this) == null) "✓" else null) { Decor.noPoster(this); looked(); looks() }
+        if (!Look.theme(this).blank) menu.row("Space", if (Decor.poster(this) == null) "✓" else null) { Decor.noPoster(this); looked(); looks() }
         menu.row("Back") { looks() }.open()
     }
     private fun hang(name: String, picture: () -> android.graphics.Bitmap) {
@@ -1252,7 +1252,7 @@ class MainActivity : Activity() {
         if (what == PICTURE) {
             worker.execute {
                 val r = runCatching { Look.take(this, tree) }
-                runOnUiThread { if (!isDestroyed) r.onSuccess { Look.room(this, app.mussi.fita.core.Looks.room("own")!!); looked(); looks() }.onFailure { toast("That picture can't be read. Try another one.") } }
+                runOnUiThread { if (!isDestroyed) r.onSuccess { Look.theme(this, null); looked(); looks() }.onFailure { toast("That picture can't be read. Try another one.") } }
             }
             return
         }

@@ -14,6 +14,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
+import app.mussi.fita.core.Looks
 import java.io.File
 import kotlin.math.exp
 
@@ -29,14 +30,11 @@ object Decor {
         "sunset" to Light(floatArrayOf(.98f, .72f, .64f), floatArrayOf(.60f, .54f, .62f)), "morning" to Light(floatArrayOf(1.12f, .84f, .74f), floatArrayOf(1f, .84f, .80f)),
         "day" to Light(floatArrayOf(1.12f, .94f, .87f), floatArrayOf(1f, .96f, .98f)), "night" to Light(floatArrayOf(.75f, .54f, .53f), floatArrayOf(.25f, .24f, .38f)),
         "rain" to Light(floatArrayOf(.81f, .61f, .57f), floatArrayOf(.40f, .41f, .48f)))
-    private const val X = 1536f; private const val Y = 192f; private const val W = 120; private const val H = 104
-    // A little over the painted one's edge: the cloth's mask cuts it.
-    private val flagAt = floatArrayOf(1544f, 196.4f, 1653.8f, 211f, 1649.2f, 293f, 1539.2f, 279.8f)
-    private val posterAt = floatArrayOf(324.3f, 145.8f, 460.9f, 145f, 460.9f, 380.1f, 324f, 379.8f)
+    private const val W = 120; private const val H = 104
     private const val PW = 137; private const val PH = 235
 
     private fun prefs(c: Context) = c.getSharedPreferences("look", Context.MODE_PRIVATE)
-    private fun file(c: Context) = File(c.filesDir, "poster.jpg")
+    private fun file(c: Context) = File(c.filesDir, Look.key(c, "poster").replace(' ', '_') + ".jpg")
 
     /** By the country's two letters. Brazil's is the one in the painting. */
     fun flag(c: Context): String = prefs(c).getString("flag", null) ?: "br"
@@ -46,12 +44,12 @@ object Decor {
     val posters = listOf(Poster("surf", "Capy Surf"), Poster("moon", "Capy on the Moon"), Poster("arcade", "Neon Arcade"), Poster("drive", "Sunset Drive"), Poster("temple", "Capy Explorer"), Poster("rain", "Capy Hero"))
     fun picture(c: Context, p: Poster, small: Boolean): Bitmap? = runCatching { c.assets.open("posters/${p.id}.webp").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { if (small) inSampleSize = 8 }) } }.getOrNull()
     /** The one of FITA's own that hangs there. */
-    fun ours(c: Context): Poster? = prefs(c).getString("poster ours", null)?.let { id -> posters.firstOrNull { it.id == id } }
-    fun hang(c: Context, p: Poster) { noPoster(c); prefs(c).edit().putString("poster ours", p.id).apply() }
+    fun ours(c: Context): Poster? = (prefs(c).getString(Look.key(c, "poster ours"), null) ?: Look.theme(c).hang.takeIf { !file(c).isFile })?.let { id -> posters.firstOrNull { it.id == id } }
+    fun hang(c: Context, p: Poster) { noPoster(c); prefs(c).edit().putString(Look.key(c, "poster ours"), p.id).apply() }
 
     /** What the poster shows, or null for the one in the painting. */
-    fun poster(c: Context): String? = ours(c)?.name ?: prefs(c).getString("poster", null)?.takeIf { file(c).isFile }
-    fun noPoster(c: Context) { prefs(c).edit().remove("poster").remove("poster ours").apply(); file(c).delete() }
+    fun poster(c: Context): String? = ours(c)?.name ?: prefs(c).getString(Look.key(c, "poster"), null)?.takeIf { file(c).isFile }
+    fun noPoster(c: Context) { prefs(c).edit().remove(Look.key(c, "poster")).remove(Look.key(c, "poster ours")).apply(); file(c).delete() }
 
     class Flag(val code: String, val name: String, val picture: Bitmap?)
     private var all: List<Flag>? = null
@@ -75,37 +73,59 @@ object Decor {
         }
         val next = File(c.filesDir, "poster.new"); next.outputStream().use { made.compress(Bitmap.CompressFormat.JPEG, 92, it) }
         check(next.renameTo(file(c))) { "There is no room for the picture." }
-        prefs(c).edit().putString("poster", name).remove("poster ours").apply()
+        prefs(c).edit().putString(Look.key(c, "poster"), name).remove(Look.key(c, "poster ours")).apply()
     }
 
     /** Differs when something else hangs there. */
     fun mark(c: Context): String = " ${flag(c)} ${ours(c)?.id ?: if (poster(c) != null) file(c).lastModified() else 0}"
-    fun any(c: Context) = flag(c) != "br" || poster(c) != null
+    fun any(c: Context) = Look.theme(c).blank || flag(c) != "br" || poster(c) != null
 
     private fun tint(l: FloatArray) = ColorMatrixColorFilter(ColorMatrix().apply { setScale(l[0], l[1], l[2], 1f) })
     private fun asset(c: Context, name: String) = c.assets.open("flags/$name").use { BitmapFactory.decodeStream(it)!! }
 
     /** Lays them over the painted ones in [room], whose name is [id]. */
     fun hangIn(c: Context, room: Bitmap, id: String) {
-        val light = lights[id] ?: return; val on = Canvas(room)
+        val theme = Look.theme(c); if (theme.blank) return hangOn(c, room, theme)
+        val light = lights[id] ?: return; val on = Canvas(room); val (x, y) = theme.cloth
         if (flag(c) != "br") runCatching {
             val f = Bitmap.createScaledBitmap(asset(c, flag(c) + ".webp"), W, W * 3 / 4, true); val cloth = asset(c, "cloth.png")
             val patch = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); val p = Canvas(patch)
-            p.drawBitmap(f, over(f, flagAt, X, Y), Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = tint(light.flag) })
+            p.drawBitmap(f, over(f, theme.flag, x, y), Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = tint(light.flag) })
             // Its folds, then its edge and the pins that hold it.
             p.drawBitmap(cloth, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY) })
             p.drawBitmap(cloth, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
-            on.drawBitmap(patch, X, Y, null)
+            on.drawBitmap(patch, x, y, null)
         }
         if (poster(c) != null) runCatching {
-            var b = (ours(c)?.let { picture(c, it, false) } ?: BitmapFactory.decodeFile(file(c).path))!!
-            b = Bitmap.createScaledBitmap(b, PW * 2, PH * 2, true); b = Bitmap.createScaledBitmap(b, PW, PH, true).copy(Bitmap.Config.ARGB_8888, true)
+            val b = sheet(c)
             // The lamp is to the right and below.
             fun shade(x: Float, y: Float, from: Float) = Paint().apply { val g = (from * 255).toInt(); shader = LinearGradient(0f, 0f, x, y, Color.rgb(g, g, g), Color.WHITE, Shader.TileMode.CLAMP); xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY) }
             Canvas(b).apply { drawPaint(shade(PW.toFloat(), 0f, .90f)); drawPaint(shade(0f, PH.toFloat(), .88f)) }
-            on.drawBitmap(b, over(b, posterAt, 0f, 0f), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply { colorFilter = tint(FloatArray(3) { light.poster[it] * 1.12f }) })
+            on.drawBitmap(b, over(b, theme.poster, 0f, 0f), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply { colorFilter = tint(FloatArray(3) { light.poster[it] * 1.12f }) })
         }
     }
+    /** The poster's picture, about as big as it hangs. */
+    private fun sheet(c: Context): Bitmap = (ours(c)?.let { picture(c, it, false) } ?: BitmapFactory.decodeFile(file(c).path))!!.let { Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(it, PW * 2, PH * 2, true), PW, PH, true).copy(Bitmap.Config.ARGB_8888, true) }
+
+    /** On a white sheet and a white cloth, as if printed there: the painting's own light and folds stay. */
+    private fun hangOn(c: Context, room: Bitmap, theme: Looks.Theme) {
+        val on = Canvas(room); val print = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY)
+        runCatching {
+            val f = Bitmap.createScaledBitmap(asset(c, flag(c) + ".webp"), W, W * 3 / 4, true); val cloth = c.assets.open("themes/${theme.id}/cloth.png").use { BitmapFactory.decodeStream(it)!! }; val (x, y) = theme.cloth
+            val patch = Bitmap.createBitmap(cloth.width, cloth.height, Bitmap.Config.ARGB_8888); val at = theme.flag; val n = 8; val m = 6
+            // Between its corners it hangs a little lower in the middle.
+            val net = FloatArray((n + 1) * (m + 1) * 2); var i = 0
+            for (r in 0..m) for (q in 0..n) { val u = q / n.toFloat(); val v = r / m.toFloat(); val low = 4 * u * (1 - u) * (theme.sag[0] * (1 - v) + theme.sag[1] * v)
+                for (k in 0..1) net[i++] = (at[k] * (1 - u) + at[2 + k] * u) * (1 - v) + (at[6 + k] * (1 - u) + at[4 + k] * u) * v - (if (k == 0) x else y - low) }
+            Canvas(patch).apply {
+                drawBitmapMesh(f, n, m, net, 0, null, 0, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = tint(floatArrayOf(1.08f, 1.10f, 1.12f)) })
+                drawBitmap(cloth, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }); drawColor(Color.WHITE, PorterDuff.Mode.DST_OVER)
+            }
+            on.drawBitmap(patch, x, y, Paint().apply { xfermode = print })
+        }
+        runCatching { val b = sheet(c); on.drawBitmap(b, over(b, theme.poster, 0f, 0f), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply { xfermode = print }) }
+    }
+
     private fun over(b: Bitmap, at: FloatArray, x: Float, y: Float) = Matrix().apply {
         val w = b.width.toFloat(); val h = b.height.toFloat()
         setPolyToPoly(floatArrayOf(0f, 0f, w, 0f, w, h, 0f, h), 0, FloatArray(8) { at[it] - if (it % 2 == 0) x else y }, 0, 4)
@@ -115,10 +135,10 @@ object Decor {
      * The same in the room out of focus: what changed in the sharp one, blurred
      * as that room was, on top of it.
      */
-    fun blurIn(soft: Bitmap, plain: Bitmap, hung: Bitmap, id: String) {
+    fun blurIn(soft: Bitmap, plain: Bitmap, hung: Bitmap, far: Float) {
         val w = soft.width; val h = soft.height
         fun small(b: Bitmap) = IntArray(w * h).also { Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(b, w * 2, h * 2, true), w, h, true).getPixels(it, 0, w, 0, 0, w, h) }
-        val a = small(plain); val b = small(hung); val far = if (id == "sunset") 3f else 5f; val r = (far * 3).toInt()
+        val a = small(plain); val b = small(hung); val r = (far * 3).toInt()
         val k = FloatArray(r + 1) { exp(-it * it / (2 * far * far)) }; val sum = k[0] + 2 * (1..r).sumOf { k[it].toDouble() }.toFloat(); for (i in k.indices) k[i] /= sum
         val px = IntArray(w * h); soft.getPixels(px, 0, w, 0, 0, w, h); val out = Array(3) { FloatArray(w * h) }
         for ((n, shift) in intArrayOf(16, 8, 0).withIndex()) {

@@ -100,8 +100,7 @@ class SetupWindow(private val activity: Activity, private val with: Host, from: 
                 rows = listOf(on(), Row("RetroAchievements", Trophies.player(activity) ?: "Sign In") { with.trophies() }, Row("RomM Server", if (RommHome.on(activity)) RommHome.host(activity) else "Sign In") { with.romm() }, Row("Sync My Saves", with.savesSay()) { with.saves() }) }
             Step.LOOK -> { title.text = "Make it yours"; words.text = "Press A to change one."
                 fun turn(does: () -> Unit): () -> Unit = { does(); Sounds.play(Sounds.Of.TICK); look(); with.looked(); fill() }
-                val rooms = Looks.rooms.filter { it.id != "own" || Look.hasOwn(activity) }
-                rows = listOf(on(), Row("Room", Look.room(activity).name, does = turn { Look.room(activity, rooms[(rooms.indexOf(Look.room(activity)) + 1) % rooms.size]) }),
+                rows = listOf(on(), Row("Theme", Look.themeName(activity), does = turn { Look.turn(activity, 1) }),
                     Row("Shelf", Looks.woods[Look.woodAt(activity)].first, does = turn { Look.wood(activity, (Look.woodAt(activity) + 1) % Looks.woods.size) }),
                     Row("Color", Looks.colours[Look.colourAt(activity)].first, does = turn { Look.colour(activity, (Look.colourAt(activity) + 1) % Looks.colours.size) }),
                     Row("Sounds", if (Look.sounds(activity)) "On" else "Off", does = turn { Look.sounds(activity, !Look.sounds(activity)) })) }

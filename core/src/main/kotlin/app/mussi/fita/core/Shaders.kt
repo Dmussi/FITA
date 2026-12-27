@@ -212,7 +212,7 @@ void main() { vAt = aPlace; gl_Position = vec4(aPlace, 0.9999, 1.0); }
 """
 
     /**
-     * Behind the shelf: Diego's bedroom painting, brought to life. The lamp
+     * Behind the shelf: the theme's painting, brought to life. The lamp
      * breathes, the television flickers, dust drifts. Over the shelf it
      * falls out of focus and the set shows the front game's colours.
      */
@@ -231,6 +231,11 @@ uniform float uTime;
 // 1 in the painted bedroom, 0 with a picture of the player's own.
 uniform float uPainted;
 uniform float uRain;
+// Where the theme has them, as shares of the picture: middle and half size.
+uniform vec4 uScreen;
+uniform vec2 uLamp;
+uniform vec4 uPaneA;
+uniform vec4 uPaneB;
 // How near the television is (0 the room, 1 its glass fills the view), how far
 // it has come on, and the game's cover with its shape.
 uniform float uNear;
@@ -253,7 +258,7 @@ void main() {
     vec2 middle = vec2(mix(0.5 + (1.0 - span.x) * 0.32, 0.5, step(1.0, span.x)), 0.5 - (1.0 - span.y) * 0.35);
     vec2 uv = middle + vec2(vAt.x, -vAt.y) * 0.5 * span;
 
-    vec2 glass = vec2(1211.7, 398.0) / vec2(1672.0, 941.0); vec2 half_ = vec2(141.0, 107.0) / vec2(1672.0, 941.0);
+    vec2 glass = uScreen.xy; vec2 half_ = uScreen.zw;
     if (uNear > 0.0) {
         // Each step nearer is as much bigger as the last.
         vec2 full = half_ * vec2(max(1.0, uAspect * (half_.y * 941.0) / (half_.x * 1672.0)), max(1.0, (half_.x * 1672.0) / (half_.y * 941.0) / uAspect)) * 0.93;
@@ -270,7 +275,7 @@ void main() {
 #ifndef LIGHT
     // Rain runs down behind the window: near drops fast, far ones slow.
     if (uRain > 0.0) {
-        float pane = max(box(uv, vec2(0.4285, 0.259), vec2(0.042, 0.236), 0.002), box(uv, vec2(0.5360, 0.259), vec2(0.0565, 0.236), 0.002));
+        float pane = max(box(uv, uPaneA.xy, uPaneA.zw, 0.002), box(uv, uPaneB.xy, uPaneB.zw, 0.002));
         float fall = 0.0;
         for (int i = 0; i < 3; i++) {
             float k = float(i);
@@ -286,12 +291,12 @@ void main() {
 
     // The television: the game's own colours on its glass.
     float soft = mix(0.004, 0.022, uBlur);
-    float set = box(uv, vec2(0.7245, 0.425), vec2(0.0835, 0.112), soft);
-    vec2 on = (uv - vec2(0.641, 0.313)) / vec2(0.167, 0.224);
+    float set = box(uv, glass, half_ * 0.985, soft);
+    vec2 on = (uv - glass) / half_ * 0.5 + 0.5;
     vec3 show = mix(texture(uOld, on).rgb, texture(uNew, on).rgb, uMix);
     float tick = 1.0 + 0.030 * sin(uTime * 7.3) + 0.022 * sin(uTime * 17.0);
     c = mix(c, show * 1.05 + 0.03, set * uBlur * 0.85 * uPainted);
-    vec2 t = (uv - vec2(0.7245, 0.425)) * vec2(shape, 1.0);
+    vec2 t = (uv - glass) * vec2(shape, 1.0);
     c *= 1.0 + (tick - 1.0) * exp(-dot(t, t) * 9.0) * 2.0 * uPainted;
     c += show * uBlur * 0.10 * exp(-dot(t, t) * 7.0);
 
@@ -331,7 +336,7 @@ void main() {
     }
 
     // The lamp breathes.
-    vec2 l = (uv - vec2(0.909, 0.385)) * vec2(shape, 1.0);
+    vec2 l = (uv - uLamp) * vec2(shape, 1.0);
     c += vec3(0.32, 0.15, 0.04) * uPainted * exp(-dot(l, l) * 14.0) * (0.35 + 0.10 * sin(uTime * 1.9) + 0.05 * sin(uTime * 5.3));
 
 #ifndef LIGHT

@@ -641,6 +641,9 @@ wide screen and wraps early.
         assertEquals("night", Looks.at(2).id); assertEquals("sunset", Looks.at(18).id)
         val assets = generateSequence(java.io.File(".").absoluteFile) { it.parentFile }.map { java.io.File(it, "app/src/main/assets") }.first { it.isDirectory }
         for (r in Looks.rooms) if (r.id !in setOf("clock", "own", "sunset")) for (e in listOf("", "_soft")) assertTrue(r.id + e, java.io.File(assets, "rooms/${r.id}$e.webp").isFile)
+        // Every theme has all hours too, and says where its things are.
+        for (t in java.io.File(assets, "themes").listFiles()!!) { for (h in Looks.hours) if (h.id != "clock") for (e in listOf("", "_soft")) assertTrue("$t ${h.id}$e", java.io.File(t, "${h.id}$e.webp").isFile); assertTrue(java.io.File(t, "theme.json").isFile && java.io.File(t, "cloth.png").isFile) }
+        val b = Looks.bedroom; assertEquals(.7247f, b.glass[0], .001f); assertEquals(.4285f, b.pane(0)[0], .001f); assertEquals(.0565f, b.pane(1)[2], .001f); assertEquals(0f, b.pane(2)[2], 0f)
     }
 
     @Test fun aLabelThatIsNearlyTheWholeCartIsStillCutOut() {

@@ -23,6 +23,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import app.mussi.fita.core.Effort
 import app.mussi.fita.core.Looks
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
 import java.time.LocalTime
@@ -33,12 +35,37 @@ object Look {
     private fun own(c: Context, soft: Boolean) = File(c.filesDir, if (soft) "room_soft.jpg" else "room.jpg")
     fun hasOwn(c: Context) = own(c, false).isFile && own(c, true).isFile
 
-    fun room(c: Context): Looks.Room = Looks.room(prefs(c).getString("room", null)) ?: Looks.rooms[0]
+    /** Bedroom, and those in assets/themes: a folder each, with theme.json, cloth.png and a picture for every hour. */
+    private var kinds: List<Looks.Theme>? = null
+    @Synchronized fun themes(c: Context): List<Looks.Theme> = kinds ?: (listOf(Looks.bedroom) + c.assets.list("themes").orEmpty().sorted().mapNotNull { id ->
+        runCatching { c.assets.open("themes/$id/theme.json").bufferedReader().use { read(id, JSONObject(it.readText())) } }.onFailure { android.util.Log.w("FITA", "The theme $id can't be read", it) }.getOrNull()
+    }).also { kinds = it }
+    private fun read(id: String, o: JSONObject): Looks.Theme {
+        fun row(a: JSONArray) = FloatArray(a.length()) { a.getDouble(it).toFloat() }
+        val f = o.getJSONObject("flag")
+        return Looks.Theme(id, o.getString("name"), row(o.getJSONArray("screen")), row(o.getJSONArray("lamp")), o.getJSONArray("window").let { w -> List(w.length()) { row(w.getJSONArray(it)) } }, row(o.getJSONArray("poster")), row(f.getJSONArray("at")),
+            row(f.getJSONArray("sag")), row(f.getJSONArray("cloth")), row(o.getJSONArray("light")), Looks.woods.indexOfFirst { it.first == o.optString("shelf") }.coerceAtLeast(0), Looks.colours.indexOfFirst { it.first == o.optString("color") }.coerceAtLeast(0), o.optString("hang").ifEmpty { null })
+    }
+    /** With the player's own picture there is no theme to it; the bedroom's stands in. */
+    fun isOwn(c: Context) = prefs(c).run { getString("theme", null)?.let { it == "own" } ?: (getString("room", null) == "own") } && hasOwn(c)
+    fun theme(c: Context): Looks.Theme = prefs(c).getString("theme", null).let { id -> if (isOwn(c)) Looks.bedroom else themes(c).firstOrNull { it.id == id } ?: Looks.bedroom }
+    /** Null: the player's own picture. Its shelf, colour and poster come with it, as they were left there. */
+    fun theme(c: Context, t: Looks.Theme?) { prefs(c).edit().putString("theme", t?.id ?: "own").apply(); dress(c) }
+    fun themeName(c: Context) = if (isOwn(c)) "My Picture" else theme(c).name
+    /** The next one, or the one before. */
+    fun turn(c: Context, by: Int) {
+        val all: List<Looks.Theme?> = themes(c) + if (hasOwn(c)) listOf(null) else emptyList()
+        theme(c, all[Math.floorMod(all.indexOf(if (isOwn(c)) null else theme(c)) + by, all.size)])
+    }
+    /** What is kept for each theme by itself. */
+    fun key(c: Context, what: String) = theme(c).let { if (it.id == "bedroom") what else "$what ${it.id}" }
+
+    fun room(c: Context): Looks.Room = Looks.room(prefs(c).getString("room", null))?.takeIf { it.id != "own" } ?: Looks.rooms[0]
     fun room(c: Context, r: Looks.Room) = prefs(c).edit().putString("room", r.id).apply()
     /** The room as it is now: the clock's, when it follows the clock. */
-    fun now(c: Context): Looks.Room = room(c).let { r -> if (r.id == "clock") Looks.at(LocalTime.now().hour) else if (r.id == "own" && !hasOwn(c)) Looks.room("sunset")!! else r }
+    fun now(c: Context): Looks.Room = if (isOwn(c)) Looks.room("own")!! else room(c).let { r -> if (r.id == "clock") Looks.at(LocalTime.now().hour) else r }
     /** Differs when the picture does. */
-    fun mark(c: Context): String = now(c).id.let { if (it == "own") it + own(c, false).lastModified() else it + Decor.mark(c) }
+    fun mark(c: Context): String = now(c).id.let { if (it == "own") it + own(c, false).lastModified() else theme(c).id + " " + it + Decor.mark(c) }
 
     private var kept: Pair<String, Bitmap>? = null
     /** The room, with what the player hung in it. */
@@ -49,23 +76,24 @@ object Look {
         val mark = mark(c); if (soft) synchronized(this) { kept?.takeIf { it.first == mark }?.let { return it.second } }
         val hung = read(false, true).also { Decor.hangIn(c, it, id) }
         if (!soft) return hung
-        return read(true, true).also { Decor.blurIn(it, read(false, false), hung, id); synchronized(this) { kept = mark to it } }
+        return read(true, true).also { Decor.blurIn(it, read(false, false), hung, if (theme(c).id == "bedroom" && id == "sunset") 3f else 5f); synchronized(this) { kept = mark to it } }
     }
 
     private fun open(c: Context, soft: Boolean): InputStream = now(c).id.let { id ->
-        if (id == "own") own(c, soft).inputStream() else c.assets.open((if (id == "sunset") "bedroom" else "rooms/$id") + (if (soft) "_soft" else "") + ".webp")
+        if (id == "own") own(c, soft).inputStream() else c.assets.open((if (theme(c).id != "bedroom") "themes/${theme(c).id}/$id" else if (id == "sunset") "bedroom" else "rooms/$id") + (if (soft) "_soft" else "") + ".webp")
     }
 
     var wood: Int = 0; private set
-    fun wood(c: Context, i: Int) { prefs(c).edit().putInt("wood", i).apply(); wood = Looks.woods[i].second }
-    fun woodAt(c: Context) = prefs(c).getInt("wood", 0).coerceIn(Looks.woods.indices)
-    fun colour(c: Context, i: Int) { prefs(c).edit().putInt("colour", i).apply(); Glass.MINT = Looks.colours[i].second or (0xFF shl 24) }
-    fun colourAt(c: Context) = prefs(c).getInt("colour", 0).coerceIn(Looks.colours.indices)
+    fun wood(c: Context, i: Int) { prefs(c).edit().putInt(key(c, "wood"), i).apply(); wood = Looks.woods[i].second }
+    fun woodAt(c: Context) = prefs(c).getInt(key(c, "wood"), theme(c).wood).coerceIn(Looks.woods.indices)
+    fun colour(c: Context, i: Int) { prefs(c).edit().putInt(key(c, "colour"), i).apply(); Glass.MINT = Looks.colours[i].second or (0xFF shl 24) }
+    fun colourAt(c: Context) = prefs(c).getInt(key(c, "colour"), theme(c).colour).coerceIn(Looks.colours.indices)
     fun sounds(c: Context) = prefs(c).getBoolean("sounds", true)
     fun sounds(c: Context, on: Boolean) { prefs(c).edit().putBoolean("sounds", on).apply(); Sounds.on(c, on) }
 
     /** Before anything is drawn. */
-    fun start(c: Context) { wood = Looks.woods[woodAt(c)].second; Glass.MINT = Looks.colours[colourAt(c)].second or (0xFF shl 24); Sounds.on(c, sounds(c)) }
+    fun start(c: Context) { dress(c); Sounds.on(c, sounds(c)) }
+    private fun dress(c: Context) { wood = Looks.woods[woodAt(c)].second; Glass.MINT = Looks.colours[colourAt(c)].second or (0xFF shl 24) }
 
     /** A picture of the player's own, cut to the room's shape. Off the main thread. */
     fun take(c: Context, from: Uri) {
@@ -121,10 +149,8 @@ class LookPanel(private val activity: Activity, private val changed: () -> Unit,
     private val scroll = android.widget.ScrollView(activity).apply { isFocusable = false; isVerticalScrollBarEnabled = false; isVerticalFadingEdgeEnabled = true; overScrollMode = android.view.View.OVER_SCROLL_NEVER; addView(column) }
     private var lit = 0
     private val rows: List<Row> = listOf(
-        Row("Room", { Look.room(activity).name }, { by ->
-            val all = Looks.rooms.filter { it.id != "own" || Look.hasOwn(activity) }
-            Look.room(activity, all[Math.floorMod(all.indexOf(Look.room(activity)) + by, all.size)])
-        }),
+        Row("Theme", { Look.themeName(activity) }, { by -> Look.turn(activity, by) }),
+        Row("Time of Day", { if (Look.isOwn(activity)) "As It Is" else Look.room(activity).name }, { by -> if (!Look.isOwn(activity)) Look.room(activity, Looks.hours[Math.floorMod(Looks.hours.indexOf(Look.room(activity)) + by, Looks.hours.size)]) }),
         Row("Poster", { Decor.poster(activity) ?: "Space" }, {}, { dismiss(); poster() }),
         Row("Flag", { Decor.flagName(activity) }, {}, { dismiss(); flag() }),
         Row("Shelf", { Looks.woods[Look.woodAt(activity)].first }, { by -> Look.wood(activity, Math.floorMod(Look.woodAt(activity) + by, Looks.woods.size)) }),
