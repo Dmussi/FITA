@@ -56,6 +56,16 @@ class MainActivity : Activity() {
     private var index = 0
     private var stage = Shelf.Stage.BROWSING
     private var playing = false
+    private lateinit var stand: FrameLayout
+    /** Behind a game nothing of the shelf is left standing: when an emulator
+     *  misses a picture there is nothing of FITA's to see. */
+    private fun curtain(down: Boolean) {
+        foot.removeCallbacks(lower)
+        val to = if (down) View.INVISIBLE else View.VISIBLE
+        if (stand.visibility != to) { stand.visibility = to; shelf.visibility = to }
+    }
+    private val lower = Runnable { curtain(true) }
+    private val done = Runnable { Record.end() }
     private var played: Game? = null
     private lateinit var pages: LinearLayout
     private lateinit var sign: ImageView
@@ -88,7 +98,7 @@ class MainActivity : Activity() {
             setPadding(dp(36), dp(28), dp(36), dp(28))
             visibility = View.GONE
         }
-        val root = FrameLayout(this)
+        val root = FrameLayout(this).also { stand = it }
         root.addView(shelf, FrameLayout.LayoutParams(-1, -1))
         root.addView(head, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(18), dp(16), 0, 0) })
         root.addView(foot, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
@@ -231,6 +241,8 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        Record.note("Android shows FITA")
+        curtain(false)
         SyncEngine.asked = { s -> if (!isDestroyed) toast("$s. Look in Menu > Sync Saves > ${if (SyncEngine.simple(this)) "Device to Device" else "Syncthing"}.") }
         SyncEngine.wake(this)
         val news = android.content.IntentFilter().apply {
@@ -384,6 +396,7 @@ class MainActivity : Activity() {
     private fun go(game: Game) {
         // These emulators draw on both screens.
         val both = game.system.id in setOf("nds", "3ds")
+        Record.start(this, "${game.system.name} with ${Emulators.chosen(this, game.system.id)?.name}, on Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MODEL}")
         if (both) second.aside() else second.beside()
         plays.start(game)
         DriveSync.halt = true
@@ -403,6 +416,9 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Record.note("FITA came to the front")
+        foot.removeCallbacks(done); foot.postDelayed(done, 8000)
+        curtain(false)
         shelf.onResume()
         GuideButton.hide()
         if (playing) { playing = false; shelf.returned() }
@@ -433,6 +449,10 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         remember()
+        Record.note("FITA left the front")
+        foot.removeCallbacks(done)
+        // Some emulators let Android think the shelf can still be seen. It goes once the game has had time to come up.
+        if (playing) { foot.removeCallbacks(lower); foot.postDelayed(lower, 3000) }
         Store.front = null
         foot.removeCallbacks(idle)
         shelf.onPause()
@@ -440,6 +460,8 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
+        Record.note("FITA is out of sight")
+        curtain(true)
         unregisterReceiver(cards); foot.removeCallbacks(again)
         saver?.dismiss()
         second.stop()
@@ -571,6 +593,7 @@ class MainActivity : Activity() {
             Updater.look(this, true, { why -> toast("FITA couldn't look for a new version. $why") }) { v -> label(); if (v != null) update(v) else toast("You have the newest FITA.") }
         }
         menu.row("Set Up FITA Again") { setUp(0) }
+        Record.read(this)?.let { all -> menu.row("What FITA Did in the Last Game") { record(all) } }
         menu.row("Credits") { credits() }
         menu.open(at)
     }
@@ -1198,6 +1221,15 @@ class MainActivity : Activity() {
         busyTitle.text = "Getting the new FITA…"; busyLine.text = ""; busy.visibility = View.VISIBLE
         Store.onChange = { Store.state(self)?.let { s -> busyLine.text = s.says; if (!s.busy) { busy.visibility = View.GONE; Store.onChange = null; toast(s.says) } } }
         Store.get(this, self)
+    }
+
+    /** For when FITA is seen over a game: what to send its maker. */
+    private fun record(all: String) {
+        val lines = all.lines()
+        GlassMenu(this, "The last game", (if (lines.size > 12) "…\n" else "") + lines.takeLast(12).joinToString("\n"), R.drawable.capy_thinking)
+            .row("Copy All of It") { getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("FITA", all)); toast("Copied.") }
+            .row("Close") {}
+            .open()
     }
 
     private fun credits() {

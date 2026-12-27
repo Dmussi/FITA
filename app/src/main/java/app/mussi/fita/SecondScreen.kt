@@ -191,6 +191,8 @@ class SecondActivity : Activity() {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.setBackgroundDrawable(ColorDrawable(Color.rgb(14, 16, 24)))
+        at = display()
+        getSystemService(DisplayManager::class.java).registerDisplayListener(gone, Handler(Looper.getMainLooper()))
         setContentView(SecondView(this).apply { isFocusableInTouchMode = true; requestFocus() })
     }
 
@@ -198,13 +200,30 @@ class SecondActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        // Android may put it on the main screen when the other is gone.
-        if (display() == intent.getIntExtra("main", -1)) { finish(); return }
+        Record.note("The second screen's page is shown on screen ${display()}")
+        if (astray()) return
         // It was still opening when a game for both screens began.
         if (aside) { finishAndRemoveTask(); return }
         up = this
         hands()
     }
+
+    /** Android puts it on the main screen, over the game, when the other is gone: it leaves at once. */
+    private fun astray(): Boolean {
+        if (display() != intent.getIntExtra("main", -1)) return false
+        Record.note("The second screen's page was moved over the game, and left")
+        window.decorView.visibility = View.INVISIBLE; window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        leave(); return true
+    }
+    private fun leave() { if (up === this) up = null; if (!isFinishing) finishAndRemoveTask(); @Suppress("DEPRECATION") overridePendingTransition(0, 0) }
+    override fun onConfigurationChanged(to: android.content.res.Configuration) { super.onConfigurationChanged(to); astray() }
+    /** Before Android gets to move it. */
+    private val gone = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) {}
+        override fun onDisplayChanged(id: Int) {}
+        override fun onDisplayRemoved(id: Int) { if (id == at) { window.decorView.visibility = View.INVISIBLE; leave() } }
+    }
+    private var at = -1
 
     /** Beside a game it is touch only: the buttons are the game's. */
     fun hands() {
@@ -212,7 +231,7 @@ class SecondActivity : Activity() {
         if (beside) window.addFlags(f) else window.clearFlags(f)
     }
 
-    override fun onDestroy() { if (up === this) up = null; super.onDestroy() }
+    override fun onDestroy() { Record.note("The second screen's page closed"); getSystemService(DisplayManager::class.java).unregisterDisplayListener(gone); if (up === this) up = null; super.onDestroy() }
 
     companion object {
         internal var up: SecondActivity? = null
