@@ -53,8 +53,8 @@ class ControlsView(context: Context) : LinearLayout(context) {
         row(key("Save State") { Commands.send("SAVE_STATE") }, sure("Load State") { Commands.send("LOAD_STATE") })
         row(key("Slot  −") { Commands.send("STATE_SLOT_MINUS") }, key("Slot  +") { Commands.send("STATE_SLOT_PLUS") })
         row(key("Screenshot") { Commands.send("SCREENSHOT") }, key("RetroArch Menu") { Commands.send("MENU_TOGGLE") })
-        // RetroArch asks for a second press itself, unless told not to. Then nothing hears the second.
-        row(sure("Restart Game") { Commands.send("RESET") }, sure("Quit Game") { Commands.send("QUIT", "QUIT") })
+        // RetroArch asks for a second press itself, unless told not to, and a slow device can miss one. What comes after the end nothing hears.
+        row(sure("Restart Game") { Commands.send("RESET") }, sure("Quit Game") { Commands.send("QUIT", "QUIT", "QUIT") })
         addView(keys, LayoutParams(-1, -2)); addView(help, LayoutParams(-1, -2))
     }
 

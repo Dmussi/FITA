@@ -146,11 +146,23 @@ On a dual-screen handheld the second screen opens by itself. It shows the box, s
 
 **Settings > Change the Artwork There** turns the pictures by itself: stay on a game for 5, 10, 20 or 30 seconds, and the second screen goes on to its next picture, and the next. It's off until you choose a time. It goes on while you play, if a picture is what you left there. A guide, the achievements and Cappy stay where they are.
 
+### Built-in emulators
+
+FITA can play many systems by itself, with nothing else to install. In a game's or a system's emulator list, choose one marked **(Built In)**. When no other emulator is installed, FITA uses it on its own.
+
+- The first time you play a system, FITA gets its emulator from the internet. After that it works without.
+- Android asks once to let FITA reach your files, so it can read your games and write their saves.
+- It uses the same **RetroArch** folder as RetroArch's own app for saves, save states, BIOS files (`system`) and each core's settings.
+- **Start + Select** opens the emulator's menu.
+- The **Game controls** page works with it right away.
+
+Inside is RetroArch, built from its own source (`tools/retroarch/build.sh`).
+
 ### Game controls
 
 While you play in RetroArch, the second screen has a **Game controls** page beside the guide: pause, fast forward, save and load a state, change the slot, take a screenshot, open RetroArch's menu, restart or quit. Loading, restarting and quitting take two taps.
 
-RetroArch has to listen first, and **RetroArch 1.22.2 and older can't do that on Android**: the switch is in its menu, but it does nothing and isn't remembered. You need a newer one. Until the next stable version is out, that is the nightly version from [RetroArch's site](https://buildbot.libretro.com/nightly/android/).
+The built-in emulators can do this already. RetroArch's own app has to listen first, and **RetroArch 1.22.2 and older can't do that on Android**: the switch is in its menu, but it does nothing and isn't remembered. You need a newer one. Until the next stable version is out, that is the nightly version from [RetroArch's site](https://buildbot.libretro.com/nightly/android/).
 
 Then turn on **Settings > Network > Network Commands** in RetroArch, check that the port is **55355**, and close it once.
 
