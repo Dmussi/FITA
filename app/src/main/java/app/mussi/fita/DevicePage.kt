@@ -43,7 +43,7 @@ private object Vitals {
 
     private val cores by lazy { (0 until 16).map { "/sys/devices/system/cpu/cpu$it/cpufreq" }.filter { File(it).exists() } }
     /** The fastest core now, in MHz, and what that one can do. */
-    val cpu: Pair<Int, Float>? get() = cores.mapNotNull { c -> number("$c/scaling_cur_freq")?.let { it to c } }.maxByOrNull { it.first }?.let { (now, c) -> (now / 1000).toInt() to now / (number("$c/cpuinfo_max_freq") ?: now).toFloat() }
+    val cpu: Pair<Int, Float>? get() = cores.mapNotNull { c -> number("$c/scaling_cur_freq")?.let { it to c } }.maxByOrNull { it.first }?.takeIf { it.first > 100_000 }?.let { (now, c) -> (now / 1000).toInt() to now / (number("$c/cpuinfo_max_freq") ?: now).toFloat() }
     /** Where the graphics' speed is told: Qualcomm's own place, or a "devfreq" by its name. */
     private val gpuFrom: Pair<String, String>? by lazy {
         val k = "/sys/class/kgsl/kgsl-3d0"
