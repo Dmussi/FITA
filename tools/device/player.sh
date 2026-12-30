@@ -60,11 +60,11 @@ adb shell appops set $P MANAGE_EXTERNAL_STORAGE allow; sleep 2
 adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10
 focus() { echo "FOCUS $1:"; adb shell dumpsys window displays | grep -i "mCurrentFocus\|mFocusedApp\|TopFocusedDisplay" ; adb shell dumpsys window | grep -i "mTopFocusedDisplayId\|topFocusedDisplay"; }
 adb shell settings put global overlay_display_devices 720x540/160; sleep 4
-D=$(adb shell dumpsys display | grep -o "mDisplayId=[0-9]*" | sort -u | grep -v "=0" | head -1 | cut -d= -f2); echo "SECOND SCREEN $D"
+D=$(adb shell dumpsys display | grep -o "displayId [0-9]*" | sort -u | grep -v " 0$" | head -1 | cut -d" " -f2); D=${D:-2}; echo "SECOND SCREEN $D"
 adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10; up 40-two-screens
 play; up 41-game 40; focus before
 echo "STATUS untouched: $(ask GET_STATUS)"
-adb shell input -d $D tap 360 200; up 42-touched 4; focus after
+adb shell input -d $D swipe 600 480 100 480 200; up 42-touched 4; focus after
 echo "STATUS touched: $(ask GET_STATUS)"
 up 43-controls 8
 for y in 60 110 160; do adb shell input -d $D tap 180 $y; up "44-tap-$y" 4; echo "STATUS after $y: $(ask GET_STATUS)"; done
