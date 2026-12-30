@@ -400,6 +400,7 @@ class MainActivity : Activity() {
         Record.start(this, "${game.system.name} with ${Emulators.chosen(this, game.system.id)?.name}, on Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MODEL}")
         // Nano's own emulators take both screens, and nothing of Android's is seen over them.
         val outside = Emulators.chosen(this, game.system.id)?.outside == true
+        ControlsView.wanted = Emulators.chosen(this, game.system.id)?.core != null
         if (both || outside) second.aside() else second.beside()
         plays.start(game)
         DriveSync.halt = true
@@ -424,7 +425,7 @@ class MainActivity : Activity() {
         curtain(false)
         shelf.onResume()
         GuideButton.hide()
-        if (playing) { playing = false; shelf.returned() }
+        if (playing) { playing = false; shelf.returned(); if (Nano.here && !NanoActivity.ended) Nano.hush() }
         if (plays.finish()) label()
         fromNano()
         Unlocks.finish(this) { n, coins -> if (!isDestroyed) toast("$n new ${if (n == 1) "achievement" else "achievements"}! $coins ${if (coins == 1) "coin waits" else "coins wait"} for Cappy") }

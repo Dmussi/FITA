@@ -107,9 +107,10 @@ object Emulators {
             Systems[system]!!.cores.map { Choice("core:$it", "${coreNames[it] ?: it} (RetroArch)", pkg, null, it) }
         }.orEmpty()
         // Where Nano's own emulators are, they are the light ones.
-        val nano = Nano.kinds(system).map { Choice("nano:${it.tag}", "${it.title} (Nano)", "", null, null, it) } +
-            if (Nano.retroArch && here(context, RETROARCH) != null) Systems[system]!!.cores.map { Choice("nano:core:$it", "${coreNames[it] ?: it} (Nano)", here(context, RETROARCH)!!, null, null, Nano.Kind.RETROARCH, it) } else emptyList()
-        return nano + if (system in coreFirst) cores + own else own + cores
+        val nano = Nano.kinds(system).map { Choice("nano:${it.tag}", "${it.title} (Nano)", "", null, null, it) }
+        // Its RetroArch comes last: it needs both screens for itself, and FITA's guide has no place beside it.
+        val nanoCores = if (Nano.retroArch && here(context, RETROARCH) != null) Systems[system]!!.cores.map { Choice("nano:core:$it", "${coreNames[it] ?: it} (Nano)", here(context, RETROARCH)!!, null, null, Nano.Kind.RETROARCH, it) } else emptyList()
+        return nano + (if (system in coreFirst) cores + own else own + cores) + nanoCores
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences("emulators", Context.MODE_PRIVATE)

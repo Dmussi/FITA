@@ -1,0 +1,92 @@
+package app.mussi.fita
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.util.concurrent.Executors
+
+/** Talks to the RetroArch that runs on this device, when the player has turned on its Network Commands. */
+object Commands {
+    private const val PORT = 55355
+    private val line = Executors.newSingleThreadExecutor()
+    private val here get() = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+    private fun DatagramSocket.say(s: String) { val b = s.toByteArray(); send(DatagramPacket(b, b.size, here, PORT)) }
+
+    /** One after the other, with a little time between. */
+    fun send(vararg all: String) = line.execute { runCatching { DatagramSocket().use { s -> all.forEachIndexed { n, c -> if (n > 0) Thread.sleep(180); s.say(c) } } } }
+
+    /** What RetroArch says it is doing, or null when it doesn't listen. */
+    fun status(then: (String?) -> Unit) = line.execute {
+        then(runCatching { DatagramSocket().use { s -> s.soTimeout = 500; s.say("GET_STATUS"); val p = DatagramPacket(ByteArray(1024), 1024); s.receive(p); String(p.data, 0, p.length).trim() } }.getOrNull())
+    }
+}
+
+/** The page beside a RetroArch game: what one would open its menu for. */
+@SuppressLint("ViewConstructor")
+class ControlsView(context: Context) : LinearLayout(context) {
+    private val dp = { v: Int -> Glass.dp(context, v) }
+    private val keys = LinearLayout(context).apply { orientation = VERTICAL }
+    private val help = Glass.text(context, 16f, Glass.MUTED).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.25f); setPadding(dp(16), dp(8), dp(16), dp(8)); visibility = View.GONE }
+    private lateinit var pause: TextView
+    private var paused = false
+    private var misses = 0
+    /** Asked again and again while it can be seen: RetroArch takes a moment to come up, and the player can pause with its own buttons. */
+    private val ask = object : Runnable {
+        override fun run() {
+            Commands.status { s -> post { if (isAttachedToWindow && isShown) { heard(s) } } }
+            postDelayed(this, 2000)
+        }
+    }
+
+    init {
+        orientation = VERTICAL; gravity = Gravity.CENTER
+        fun row(vararg all: View) = keys.addView(LinearLayout(context).apply { for (v in all) addView(v, LayoutParams(0, dp(58), 1f).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) }) }, LayoutParams(-1, -2))
+        pause = key("Pause") { Commands.send("PAUSE_TOGGLE"); mark(!paused) }
+        row(pause, key("Fast Forward") { Commands.send("FAST_FORWARD") })
+        row(key("Save State") { Commands.send("SAVE_STATE") }, sure("Load State") { Commands.send("LOAD_STATE") })
+        row(key("Slot  −") { Commands.send("STATE_SLOT_MINUS") }, key("Slot  +") { Commands.send("STATE_SLOT_PLUS") })
+        row(key("Screenshot") { Commands.send("SCREENSHOT") }, key("RetroArch Menu") { Commands.send("MENU_TOGGLE") })
+        // RetroArch asks for a second press itself, unless told not to. Then nothing hears the second.
+        row(sure("Restart Game") { Commands.send("RESET") }, sure("Quit Game") { Commands.send("QUIT", "QUIT") })
+        addView(keys, LayoutParams(-1, -2)); addView(help, LayoutParams(-1, -2))
+    }
+
+    private fun plate(lit: Boolean) = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(android.graphics.Color.argb(if (lit) 84 else 30, 255, 255, 255)); setStroke(maxOf(1, dp(1)), android.graphics.Color.argb(if (lit) 150 else 50, 255, 255, 255)) }
+    private fun key(says: String, does: (TextView) -> Unit) = Glass.text(context, 16f, bold = true).apply {
+        text = says; gravity = Gravity.CENTER; maxLines = 1; background = plate(false); isFocusable = false
+        setOnClickListener { alpha = .5f; animate().alpha(1f).setDuration(220).start(); does(this) }
+    }
+    /** What can cost the player something takes two taps. */
+    private fun sure(says: String, does: () -> Unit): TextView {
+        val back = arrayOfNulls<Runnable>(1)
+        return key(says) { v ->
+            val open = back[0]
+            if (open != null) { v.removeCallbacks(open); open.run(); does() }
+            else { v.text = "Tap Again"; v.background = plate(true); back[0] = Runnable { back[0] = null; v.text = says; v.background = plate(false) }.also { v.postDelayed(it, 2500) } }
+        }
+    }
+
+    private fun mark(now: Boolean) { paused = now; pause.text = if (now) "Go On" else "Pause"; pause.background = plate(now) }
+
+    private fun heard(s: String?) {
+        if (s != null) { misses = 0; mark("PAUSED" in s) } else misses++
+        // Not at the first silence: the game may still be starting.
+        val deaf = misses >= 3
+        keys.visibility = if (deaf) View.GONE else View.VISIBLE; help.visibility = if (deaf) View.VISIBLE else View.GONE
+        help.text = "RetroArch isn't listening to FITA yet.\n\nIn RetroArch, open Settings > Network, turn on Network Commands, and close RetroArch once so that it remembers. If you don't see it, turn on Show Advanced Settings under User Interface."
+    }
+
+    fun show(on: Boolean) { removeCallbacks(ask); visibility = if (on) View.VISIBLE else View.GONE; if (on) { misses = 0; keys.visibility = View.VISIBLE; help.visibility = View.GONE; post(ask) } }
+    override fun onDetachedFromWindow() { removeCallbacks(ask); super.onDetachedFromWindow() }
+
+    companion object {
+        /** A game is on in RetroArch, and FITA is beside it. */
+        var wanted = false
+    }
+}

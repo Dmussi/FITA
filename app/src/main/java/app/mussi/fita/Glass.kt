@@ -79,6 +79,15 @@ abstract class GlassDialog(activity: Activity, theme: Int = android.R.style.Them
         super.onWindowFocusChanged(has)
         if (has) window?.let(Glass::bare)
     }
+
+    override fun onStart() { super.onStart(); all -= this; all += this }
+    override fun onStop() { all -= this; super.onStop() }
+
+    companion object {
+        private val all = ArrayList<GlassDialog>()
+        /** The window in front of the shelf, if one is open: buttons pressed on another screen are for it. */
+        val top: GlassDialog? get() = all.lastOrNull { it.isShowing }
+    }
 }
 
 /** Which presses belong to a window: not one that began before it opened. */

@@ -146,6 +146,12 @@ On a dual-screen handheld the second screen opens by itself. It shows the box, s
 
 **Settings > Change the Artwork There** turns the pictures by itself: stay on a game for 5, 10, 20 or 30 seconds, and the second screen goes on to its next picture, and the next. It's off until you choose a time. It goes on while you play, if a picture is what you left there. A guide, the achievements and Cappy stay where they are.
 
+### Game controls
+
+While you play in RetroArch, the second screen has a **Game controls** page beside the guide: pause, fast forward, save and load a state, change the slot, take a screenshot, open RetroArch's menu, restart or quit. Loading, restarting and quitting take two taps.
+
+RetroArch has to listen first. In RetroArch, turn on **Settings > Network > Network Commands**, then close it once.
+
 Turn it off or on in **Settings > Second Screen**.
 
 ## Game guides
@@ -313,6 +319,18 @@ She never gets sick or sad, and she never costs real money. After a long time aw
 - To call her in the middle of a game, add **Cappy's Board** to Android's quick settings: swipe down from the top, press the pencil and drag it in. The same button puts her away.
 
 Android asks once to let FITA display over other apps.
+
+## GammaOS Nano
+
+On a handheld with GammaOS Nano, FITA can take the place of Nano's home and play with Nano's own emulators. It needs no root. This leans on how GammaOS works today, so an update of GammaOS can break it.
+
+1. In Nano, open FITA's Options and turn on **Keep Running in Background**. With two screens, turn on **Run on Primary Screen** too.
+2. In FITA, turn on **Settings > Start the Device in FITA**. It asks for two permissions: to see notifications, which is how Nano wakes it, and to display over other apps.
+3. Start the device again. Nano's home shows first, and FITA follows a few seconds after Android is up.
+
+**melonDS (Nano)** and **Azahar (Nano)** come first for DS and 3DS. Nano's RetroArch is in the list of emulators too, at the end: it uses both screens itself, so the guide can't be beside it. **DraStic (Nano)** shows after you played one game with it from Nano's home.
+
+Settings > **Go to Nano's Home** brings you back there. **After a Nano Game** chooses what comes when you quit one of Nano's emulators.
 
 ## Fill the black bars
 

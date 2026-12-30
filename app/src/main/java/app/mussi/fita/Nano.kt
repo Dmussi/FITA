@@ -67,6 +67,13 @@ object Nano {
         @Suppress("DEPRECATION") from.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
 
+    /** An Android emulator was left: Nano may raise its home over FITA, as it does when the last app is closed. */
+    fun hush() {
+        kotlin.concurrent.thread(isDaemon = true, name = "fita-nano-hush") {
+            for (n in 1..12) { Thread.sleep(250); if (get("sys.gammaos.nano.overlay_wallpaper") == "1") { set("sys.gammaos.nano.show_overlay", "0"); set("sys.gammaos.nano.overlay_wallpaper", "0"); return@thread } }
+        }
+    }
+
     internal fun wait(ms: Long, going: () -> Boolean = { true }, until: () -> Boolean): Boolean {
         val end = SystemClock.elapsedRealtime() + ms
         while (going()) { if (until()) return true; if (SystemClock.elapsedRealtime() > end) return false; Thread.sleep(150) }
