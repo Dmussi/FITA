@@ -10,6 +10,7 @@ Everything FITA does, in the order you'll want it.
 - [Covers and artwork](#covers-and-artwork)
 - [Emulators](#emulators)
 - [The second screen](#the-second-screen)
+- [Built-in emulators](#built-in-emulators)
 - [Game guides](#game-guides)
 - [Favorites, collections and your profile](#favorites-collections-and-your-profile)
 - [RetroAchievements](#retroachievements)
@@ -114,7 +115,7 @@ A game without a cover gets a box with its name printed on it.
 
 ## Emulators
 
-FITA doesn't play games itself. It opens each one in an emulator you have installed. Press **Select** on a system to choose which one, or **Get More** to install another.
+FITA opens each game in an emulator you have installed, or plays it itself with one of its [built-in emulators](#built-in-emulators). Press **Select** on a system to choose which one, or **Get More** to install another.
 
 It knows RetroArch, and these on their own:
 

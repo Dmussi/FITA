@@ -57,8 +57,12 @@ private object Vitals {
     const val SPLIT = "persist.gammaos.multidisplay.split_brightness"
     private const val OTHER = "sys.gammaos.multidisplay.split_brightness.d1.override"; private const val KEPT = "persist.gammaos.multidisplay.split_brightness.d1.last"; private const val TOP = "persist.gammaos.nano.cc.d1_is_top"
     @Volatile private var props = emptyMap<String, String>()
+    private var asked = false
     /** All at once: asking for each alone would start a program for each. */
     fun ask() {
+        // Another system has none of these, and gets none.
+        if (asked && !gamma) return
+        asked = true
         props = runCatching { ProcessBuilder("getprop").redirectErrorStream(true).start().inputStream.bufferedReader().useLines { all -> all.filter { "gamma" in it }.mapNotNull { l -> l.split("]: [").takeIf { it.size == 2 }?.let { it[0].removePrefix("[") to it[1].removeSuffix("]") } }.toMap() } }.getOrDefault(props)
     }
     fun prop(name: String) = props[name].orEmpty()
