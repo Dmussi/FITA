@@ -107,7 +107,10 @@ object Decor {
     }
     /** Up to three colors of the flag that hangs there, in its own order. */
     private fun colors(c: Context): List<Int> = c.assets.open("flags/colors.txt").bufferedReader().useLines { l -> l.first { it.startsWith(flag(c) + "\t") } }.substringAfter('\t').split(' ').map { 0xff000000.toInt() or it.toInt(16) }
-    private fun mix(a: Int, b: Int, k: Float): Int { fun one(s: Int) = ((a shr s and 255) * (1 - k) + (b shr s and 255) * k).toInt().coerceIn(0, 255) shl s; return (255 shl 24) or one(16) or one(8) or one(0) }
+    private fun mix(a: Int, b: Int, k: Float): Int {
+        fun one(s: Int): Int { val v = (a shr s and 255) * (1 - k) + (b shr s and 255) * k; return v.toInt().coerceIn(0, 255) shl s }
+        return (255 shl 24) or one(16) or one(8) or one(0)
+    }
     private fun lum(p: Int) = .30f * (p shr 16 and 255) + .59f * (p shr 8 and 255) + .11f * (p and 255)
 
     /** Where in each room the box of its band.png lies. */
@@ -126,7 +129,7 @@ object Decor {
             val a = (m[i] ushr 24) / 255f; if (a == 0f) continue
             val at = (m[i] shr 16 and 255) / 255f; val was = dark + (bright - dark) * ((at - .42f) / .16f).coerceIn(0f, 1f); val k = (lum(px[i]) / was).coerceIn(.72f, 1.12f)
             val to = on[(at * on.size).toInt().coerceAtMost(on.lastIndex)]
-            fun lit(n: Int, s: Int) = ((to shr s and 255) * light[n] * k).toInt().coerceIn(0, 255) shl s
+            fun lit(n: Int, s: Int): Int { val v = (to shr s and 255) * light[n] * k; return v.toInt().coerceIn(0, 255) shl s }
             px[i] = mix(px[i], (255 shl 24) or lit(0, 16) or lit(1, 8) or lit(2, 0), a)
         }
         room.setPixels(px, 0, w, x, y, w, h)
