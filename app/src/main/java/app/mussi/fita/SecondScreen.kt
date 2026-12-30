@@ -65,6 +65,9 @@ class SecondScreen(private val main: Activity) : DisplayManager.DisplayListener 
         it.displayId != mine() && it.isValid && it.state != Display.STATE_OFF && it.flags and Display.FLAG_PRIVATE == 0
     }
 
+    /** Whether FITA's page there is a window of the shelf's. GammaOS Nano covers one with its Control Center, and leaves the screen only to an activity. */
+    private fun window(d: Display) = d.flags and Display.FLAG_PRESENTATION != 0 && !Nano.here
+
     /** Up on a screen made for presentations: a window of FITA's own. */
     private var shown: SecondWindow? = null
 
@@ -120,7 +123,7 @@ class SecondScreen(private val main: Activity) : DisplayManager.DisplayListener 
         SecondActivity.beside = false
         SecondView.play(false)
         val up = SecondActivity.up
-        if (other()?.let { it.flags and Display.FLAG_PRESENTATION != 0 } == true) {
+        if (other()?.let(::window) == true) {
             up?.finishAndRemoveTask()
             SecondActivity.up = null
             // The buttons go where Android last put a task: the shelf again.
@@ -141,7 +144,7 @@ class SecondScreen(private val main: Activity) : DisplayManager.DisplayListener 
         if (SecondActivity.up?.display() == display.displayId) return
         // A presentation is a window of the shelf's own activity: the buttons
         // stay with the shelf. An activity over there would take them.
-        if (display.flags and Display.FLAG_PRESENTATION != 0) {
+        if (window(display)) {
             shown?.let { runCatching { it.dismiss() } }
             shown = runCatching { SecondWindow(main, display).apply { show() } }.getOrNull()
             if (shown != null) return

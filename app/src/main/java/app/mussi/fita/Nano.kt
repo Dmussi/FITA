@@ -88,17 +88,29 @@ object Nano {
 
     /** Whether FITA comes up by itself when the device starts, in the place of Nano's home. */
     fun starts(c: Context) = prefs(c).getBoolean("nano start", false)
-    fun starts(c: Context, on: Boolean) = prefs(c).edit().putBoolean("nano start", on).putBoolean("nano start seen", false).apply()
+    fun starts(c: Context, on: Boolean) = prefs(c).edit().putBoolean("nano start", on).putBoolean("nano start seen", false).commit()
     /** Set when FITA took the screen at the start of the device. */
     @Volatile var started = false
     fun startSeen(c: Context) = prefs(c).getBoolean("nano start seen", false)
     fun startSeen(c: Context, yes: Boolean) = prefs(c).edit().putBoolean("nano start seen", yes).putBoolean("nano start", yes).apply()
 
+    private val begun = java.util.concurrent.atomic.AtomicBoolean()
+
+    /** FITA was woken, [by] whom. Nano's small Android doesn't tell apps that the device has started, but it does call those that read notifications. */
+    internal fun woken(c: Context, by: String, over: () -> Unit = {}) {
+        val app = c.applicationContext
+        // Only as the device starts, and once.
+        if (!starts(app) || SystemClock.elapsedRealtime() > 240_000 || !begun.compareAndSet(false, true)) return over()
+        android.util.Log.i("FITA", "Nano: woken by $by")
+        kotlin.concurrent.thread(isDaemon = true, name = "fita-nano-start") { try { begin(app, by) } catch (e: Exception) { android.util.Log.w("FITA", "Nano", e) } finally { over() } }
+    }
+    fun wakes(c: Context) = android.provider.Settings.Secure.getString(c.contentResolver, "enabled_notification_listeners").orEmpty().split(':').any { it.startsWith(c.packageName + "/") }
+
     /** The device is up. Nano's home has it until it is through with its own start. */
-    internal fun begin(c: Context) {
-        if (!here || !starts(c)) return
-        Handler(Looper.getMainLooper()).post { Record.start(c, "GammaOS Nano has started, and FITA is to be its home") }
-        if (!wait(15_000) { get("sys.gammaos.nano.alive") == "1" && get("sys.gammaos.nano.triggers_on") == "1" }) return
+    private fun begin(c: Context, by: String) {
+        if (!here) return
+        Handler(Looper.getMainLooper()).post { Record.start(c, "GammaOS Nano has started, FITA is to be its home, woken by $by") }
+        if (!wait(60_000) { get("sys.gammaos.nano.alive") == "1" && get("sys.gammaos.nano.triggers_on") == "1" }) return
         Thread.sleep(2500)
         // Not over a game that was resumed, an app the player already opened, or an update.
         fun idle() = get("init.svc.gammaos-nano") == "running" && get("sys.gammaos.nano.native_session") != "1" && get("sys.gammaos.nano.app_launched") != "1" && get("sys.gammaos.nano.ota_busy") != "1"
@@ -170,7 +182,6 @@ class NanoActivity : Activity() {
 class NanoStart : android.content.BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action != Intent.ACTION_BOOT_COMPLETED || !Nano.starts(c)) return
-        val on = goAsync(); val app = c.applicationContext
-        kotlin.concurrent.thread(isDaemon = true, name = "fita-nano-start") { try { Nano.begin(app) } catch (e: Exception) { android.util.Log.w("FITA", "Nano", e) } finally { on.finish() } }
+        val on = goAsync(); Nano.woken(c, "the start") { on.finish() }
     }
 }

@@ -35,7 +35,7 @@ import kotlin.math.roundToInt
 class Notes : NotificationListenerService() {
     class Note(val key: String, val app: String, val title: String, val text: String, val clear: Boolean, val open: PendingIntent?)
 
-    override fun onListenerConnected() { up = this; tell() }
+    override fun onListenerConnected() { up = this; tell(); Nano.woken(this, "its notifications") }
     override fun onListenerDisconnected() { if (up === this) up = null; tell() }
     override fun onNotificationPosted(n: StatusBarNotification?) = tell()
     override fun onNotificationRemoved(n: StatusBarNotification?) = tell()

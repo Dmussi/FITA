@@ -616,10 +616,12 @@ class MainActivity : Activity() {
             Updater.look(this, true, { why -> toast("FITA couldn't look for a new version. $why") }) { v -> label(); if (v != null) update(v) else toast("You have the newest FITA.") }
         }
         menu.row("Set Up FITA Again") { setUp(0) }
-        if (Nano.here) menu.row("Start the Device in FITA", if (Nano.starts(this)) "On" else "Off") {
+        if (Nano.here) menu.row("Start the Device in FITA", if (!Nano.starts(this)) "Off" else if (Nano.wakes(this)) "On" else "Needs Permission") {
             val on = !Nano.starts(this); Nano.starts(this, on)
-            if (on) toast("The next time the device starts, Nano's home shows first and FITA follows. In Nano, FITA's Options must have Keep Running in Background on.")
-            settings(menu.at)
+            if (on && !Nano.wakes(this)) GlassMenu(this, "Start the Device in FITA", "Nano doesn't tell apps that the device has started. It does call the ones that may see notifications, so FITA needs that permission to wake up. FITA only shows them in its Quick Panel.", R.drawable.capy_thinking)
+                .row("Open Android's Settings") { runCatching { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) }.onFailure { toast("This device has no page for that.") } }
+                .row("Not Now") { settings(menu.at) }.open()
+            else { if (on) toast("The next time the device starts, Nano's home shows first and FITA follows."); settings(menu.at) }
         }
         if (Nano.here) menu.row("Go to Nano's Home") { kotlin.concurrent.thread(isDaemon = true) { Nano.home() } }
         if (Nano.here) menu.row("After a Nano Game", if (Nano.comesBack(this)) "Back to FITA" else "Nano's Home") { Nano.comesBack(this, !Nano.comesBack(this)); settings() }
