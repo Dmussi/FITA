@@ -616,11 +616,15 @@ class MainActivity : Activity() {
             Updater.look(this, true, { why -> toast("FITA couldn't look for a new version. $why") }) { v -> label(); if (v != null) update(v) else toast("You have the newest FITA.") }
         }
         menu.row("Set Up FITA Again") { setUp(0) }
-        if (Nano.here) menu.row("Start the Device in FITA", if (!Nano.starts(this)) "Off" else if (Nano.wakes(this)) "On" else "Needs Permission") {
-            val on = !Nano.starts(this); Nano.starts(this, on)
-            if (on && !Nano.wakes(this)) GlassMenu(this, "Start the Device in FITA", "Nano doesn't tell apps that the device has started. It does call the ones that may see notifications, so FITA needs that permission to wake up. FITA only shows them in its Quick Panel.", R.drawable.capy_thinking)
-                .row("Open Android's Settings") { runCatching { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) }.onFailure { toast("This device has no page for that.") } }
-                .row("Not Now") { settings(menu.at) }.open()
+        if (Nano.here) menu.row("Start the Device in FITA", if (!Nano.starts(this)) "Off" else if (Nano.able(this)) "On" else "Needs Permission") {
+            // While something is missing, this asks for it and doesn't turn it off.
+            val on = !Nano.starts(this) || !Nano.able(this); Nano.starts(this, on)
+            if (on && !Nano.able(this)) {
+                val ask = GlassMenu(this, "Start the Device in FITA", "FITA needs two permissions to come up by itself: to see notifications, which is how Nano wakes it, and to display over other apps, so that it may open without a touch.", R.drawable.capy_thinking)
+                if (!Nano.wakes(this)) ask.row("Allow Notifications") { runCatching { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) }.onFailure { toast("This device has no page for that.") } }
+                if (!android.provider.Settings.canDrawOverlays(this)) ask.row("Allow Display over Other Apps") { runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }.onFailure { toast("This device has no page for that.") } }
+                ask.row("Not Now") { settings(menu.at) }.open()
+            }
             else { if (on) toast("The next time the device starts, Nano's home shows first and FITA follows."); settings(menu.at) }
         }
         if (Nano.here) menu.row("Go to Nano's Home") { kotlin.concurrent.thread(isDaemon = true) { Nano.home() } }

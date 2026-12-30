@@ -106,6 +106,8 @@ object Nano {
         android.util.Log.i("FITA", "Nano: woken by $by")
         kotlin.concurrent.thread(isDaemon = true, name = "fita-nano-start") { try { begin(app, by) } catch (e: Exception) { android.util.Log.w("FITA", "Nano", e) } finally { over() } }
     }
+    /** What FITA still needs for it: to be woken, and to open itself without having been touched. */
+    fun able(c: Context) = wakes(c) && android.provider.Settings.canDrawOverlays(c)
     fun wakes(c: Context) = android.provider.Settings.Secure.getString(c.contentResolver, "enabled_notification_listeners").orEmpty().split(':').any { it.startsWith(c.packageName + "/") }
 
     /** The device is up. Nano's home has it until it is through with its own start. */
@@ -113,14 +115,21 @@ object Nano {
         if (!here) return
         Handler(Looper.getMainLooper()).post { Record.start(c, "GammaOS Nano has started, FITA is to be its home, woken by $by") }
         if (!wait(60_000) { get("sys.gammaos.nano.alive") == "1" && get("sys.gammaos.nano.triggers_on") == "1" }) return
-        Thread.sleep(2500)
+        // The games are on a card the system only now lets apps see.
+        wait(10_000) { get("sys.gammaos.nano.ext_storage_ready") == "1" }
+        Thread.sleep(700)
         // Not over a game that was resumed, an app the player already opened, or an update.
         fun idle() = get("init.svc.gammaos-nano") == "running" && get("sys.gammaos.nano.native_session") != "1" && get("sys.gammaos.nano.app_launched") != "1" && get("sys.gammaos.nano.ota_busy") != "1"
         if (!idle()) { android.util.Log.i("FITA", "Nano: busy, FITA stays away"); Handler(Looper.getMainLooper()).post { Record.note("Nano is busy: FITA stays away") }; return }
         android.util.Log.i("FITA", "Nano: FITA takes the screen")
         taken(c); take(c) {}
-        // The system was asked to show FITA. If it didn't, nobody has the screen: Nano's home gets it back.
-        if (!wait(12_000) { Store.front != null }) { android.util.Log.i("FITA", "Nano: FITA wasn't shown"); home() } else android.util.Log.i("FITA", "Nano: FITA is shown")
+        // The system now expects an app, but starts none itself. When it finds none after five seconds Nano's home is back.
+        val open = c.packageManager.getLaunchIntentForPackage(c.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        for (n in 1..8) {
+            runCatching { c.startActivity(open) }.onFailure { android.util.Log.w("FITA", "Nano: couldn't open FITA", it) }
+            if (wait(500) { Store.front != null }) { android.util.Log.i("FITA", "Nano: FITA is shown, asked $n times"); return }
+        }
+        android.util.Log.i("FITA", "Nano: FITA wasn't shown")
     }
 
     /** Nano's home over all, as when an app was closed. */
