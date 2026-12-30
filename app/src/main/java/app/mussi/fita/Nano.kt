@@ -89,8 +89,10 @@ object Nano {
     /** Whether FITA comes up by itself when the device starts, in the place of Nano's home. */
     fun starts(c: Context) = prefs(c).getBoolean("nano start", false)
     fun starts(c: Context, on: Boolean) = prefs(c).edit().putBoolean("nano start", on).putBoolean("nano start seen", false).commit()
-    /** Set when FITA took the screen at the start of the device. */
-    @Volatile var started = false
+    /** FITA took the screen as the device started. Kept on the device: the system may end FITA in between, and it is then to know. */
+    private fun taken(c: Context) = prefs(c).edit().putLong("nano taken", System.currentTimeMillis()).commit()
+    /** Whether that was just now. Asked once. */
+    fun started(c: Context): Boolean { val at = prefs(c).getLong("nano taken", 0); if (at == 0L) return false; prefs(c).edit().remove("nano taken").apply(); return System.currentTimeMillis() - at in 0..90_000 }
     fun startSeen(c: Context) = prefs(c).getBoolean("nano start seen", false)
     fun startSeen(c: Context, yes: Boolean) = prefs(c).edit().putBoolean("nano start seen", yes).putBoolean("nano start", yes).apply()
 
@@ -114,8 +116,11 @@ object Nano {
         Thread.sleep(2500)
         // Not over a game that was resumed, an app the player already opened, or an update.
         fun idle() = get("init.svc.gammaos-nano") == "running" && get("sys.gammaos.nano.native_session") != "1" && get("sys.gammaos.nano.app_launched") != "1" && get("sys.gammaos.nano.ota_busy") != "1"
-        if (!idle()) { Handler(Looper.getMainLooper()).post { Record.note("Nano is busy: FITA stays away") }; return }
-        take(c) { started = true }
+        if (!idle()) { android.util.Log.i("FITA", "Nano: busy, FITA stays away"); Handler(Looper.getMainLooper()).post { Record.note("Nano is busy: FITA stays away") }; return }
+        android.util.Log.i("FITA", "Nano: FITA takes the screen")
+        taken(c); take(c) {}
+        // The system was asked to show FITA. If it didn't, nobody has the screen: Nano's home gets it back.
+        if (!wait(12_000) { Store.front != null }) { android.util.Log.i("FITA", "Nano: FITA wasn't shown"); home() } else android.util.Log.i("FITA", "Nano: FITA is shown")
     }
 
     /** Nano's home over all, as when an app was closed. */

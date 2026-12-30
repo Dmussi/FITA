@@ -454,7 +454,7 @@ class MainActivity : Activity() {
     /** After a game in one of Nano's own emulators. The first time FITA makes sure that it can be seen. */
     private fun fromNano() {
         NanoActivity.toldTo?.let { NanoActivity.toldTo = null; NanoActivity.ended = false; toast(it); return }
-        val start = Nano.started; val end = NanoActivity.ended; Nano.started = false; NanoActivity.ended = false
+        val start = Nano.started(this); val end = NanoActivity.ended; NanoActivity.ended = false
         if (start && !Nano.startSeen(this)) unsure("FITA is your home now", "every time the device starts") { Nano.startSeen(this, it) }
         else if (end && Nano.comesBack(this) && !Nano.seen(this)) unsure("Back in FITA", "after games") { Nano.seen(this, it) }
     }
