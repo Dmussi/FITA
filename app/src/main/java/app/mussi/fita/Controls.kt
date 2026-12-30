@@ -14,10 +14,10 @@ import java.util.concurrent.Executors
 /** Talks to the RetroArch that runs on this device, when the player has turned on its Network Commands. */
 object Commands {
     /** RetroArch's own, or the one of FITA's player. */
-    @Volatile var port = 55355
+    @Volatile var target = 55355
     private val line = Executors.newSingleThreadExecutor()
     private val here get() = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
-    private fun DatagramSocket.say(s: String) { val b = s.toByteArray(); send(DatagramPacket(b, b.size, here, port)) }
+    private fun DatagramSocket.say(s: String) { val b = s.toByteArray(); send(DatagramPacket(b, b.size, here, target)) }
 
     /** One after the other, with a little time between. */
     fun send(vararg all: String) = line.execute { runCatching { DatagramSocket().use { s -> all.forEachIndexed { n, c -> if (n > 0) Thread.sleep(180); s.say(c) } } } }
@@ -83,9 +83,9 @@ class ControlsView(context: Context) : LinearLayout(context) {
         if (s != null) { misses = 0; mark("PAUSED" in s) } else misses++
         // Not at the first silence: the game may still be starting.
         val deaf = misses >= 3
-        if (misses == 3) Record.note("The game doesn't answer on ${Commands.port}: ${Commands.why}")
+        if (misses == 3) Record.note("The game doesn't answer on ${Commands.target}: ${Commands.why}")
         keys.visibility = if (deaf) View.GONE else View.VISIBLE; help.visibility = if (deaf) View.VISIBLE else View.GONE
-        help.text = if (Commands.port == Player.PORT) "The game doesn't answer FITA." else "RetroArch isn't listening to FITA.\n\nRetroArch 1.22.2 and older can't do this on Android, even with the switch on. It needs a newer RetroArch: today that is the nightly version from retroarch.com. The emulators marked Built In can do it already.\n\nThen turn on Settings > Network > Network Commands, with port 55355, and close RetroArch once."
+        help.text = if (Commands.target == Player.PORT) "The game doesn't answer FITA." else "RetroArch isn't listening to FITA.\n\nRetroArch 1.22.2 and older can't do this on Android, even with the switch on. It needs a newer RetroArch: today that is the nightly version from retroarch.com. The emulators marked Built In can do it already.\n\nThen turn on Settings > Network > Network Commands, with port 55355, and close RetroArch once."
     }
 
     fun show(on: Boolean) { removeCallbacks(ask); visibility = if (on) View.VISIBLE else View.GONE; if (on) { misses = 0; keys.visibility = View.VISIBLE; help.visibility = View.GONE; post(ask) } }

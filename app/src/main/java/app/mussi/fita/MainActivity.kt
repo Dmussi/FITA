@@ -420,7 +420,7 @@ class MainActivity : Activity() {
         Record.start(this, "${game.system.name} with ${Emulators.chosen(this, game.system.id)?.name}, on Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MODEL}")
         // Nano's own emulators take both screens, and nothing of Android's is seen over them.
         val outside = Emulators.chosen(this, game.system.id)?.outside == true
-        Emulators.chosen(this, game.system.id).let { ControlsView.wanted = it?.core != null; Commands.port = if (it?.player == true) Player.PORT else 55355 }
+        Emulators.chosen(this, game.system.id).let { ControlsView.wanted = it?.core != null; Commands.target = if (it?.player == true) Player.PORT else 55355 }
         if (both || outside) second.aside() else second.beside()
         plays.start(game)
         DriveSync.halt = true
