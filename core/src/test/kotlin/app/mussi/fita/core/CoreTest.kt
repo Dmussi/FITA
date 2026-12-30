@@ -636,6 +636,13 @@ wide screen and wraps early.
         assertTrue("$a and $b", a in 25..70 && b < a / 2)
     }
 
+    @Test fun everyFlagHasColorsForTheHeadband() {
+        val assets = java.io.File(System.getProperty("user.dir")).let { d -> generateSequence(d) { it.parentFile }.first { java.io.File(it, "app/src/main/assets").isDirectory } }.let { java.io.File(it, "app/src/main/assets") }
+        val colors = java.io.File(assets, "flags/colors.txt").readLines().associate { it.substringBefore('\t') to it.substringAfter('\t').split(' ') }
+        for (l in java.io.File(assets, "flags/names.txt").readLines().filter { it.isNotBlank() }) assertTrue(l, colors[l.substringBefore('\t')].let { c -> c != null && c.size in 1..3 && c.all { it.length == 6 && it.toIntOrNull(16) != null } })
+        for (t in java.io.File(assets, "themes").listFiles()!!.filter { it.isDirectory }) assertTrue("$t", java.io.File(t, "band.png").isFile)
+    }
+
     @Test fun cappyWritesNamesInSquares() {
         for (c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:!?'-_/+&@()# ") assertNotNull("$c", PixelType.write("A$c" + "A"))
         // "I" is three wide, all others here five, with one between.

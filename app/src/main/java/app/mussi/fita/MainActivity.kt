@@ -726,7 +726,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 val menu = GlassMenu(this, "Flag", "It hangs on the board, above the lamp. L1 and R1 go faster.")
-                for (f in all) menu.row(f.name, if (f.code == now) "✓" else null, thumb = f.picture) { Decor.flag(this, f.code); looked(); looks() }
+                for (f in all) menu.row(f.name, if (f.code == now) "✓" else null, thumb = f.picture) { Decor.flag(this, f.code); if (NameBoard.up) NameBoard.stamp(this); looked(); looks() }
                 menu.open(all.indexOfFirst { it.code == now })
             }
         }

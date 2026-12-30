@@ -275,7 +275,7 @@ Press **L3**: brightness, volume, Wi-Fi, Bluetooth, quiet mode, battery and your
 - **Theme:** the whole room at once. **Bedroom**, **90s Arcade**, **Beach House** in Rio, **Space Station**, **Video Store** or **Winter Cabin**. Each theme keeps its own shelf, color and poster.
 - **Time of Day:** morning, day, sunset, night, a rainy evening, or **Follow the Clock**. In the cabin it snows instead, and from the station you see a meteor shower.
 - **Poster** by the window: one of your games' boxes, a picture of your own, or one of FITA's posters.
-- **Flag** on the board: choose from 248, of countries and regions.
+- **Flag** on the board: choose from 248, of countries and regions. Cappy's headband takes its colors, in the room and on her name board.
 - **Shelf:** walnut, oak, cherry, ebony or white.
 - **Color** of the menus, **Sounds** on or off, and **your own picture** behind the shelf. It becomes the theme **My Picture**.
 

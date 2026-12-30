@@ -130,7 +130,7 @@ object NameBoard {
 
 /** Cappy and what she wrote. */
 private class BoardView(context: Context, private val name: String) : View(context) {
-    private val capy = BitmapFactory.decodeResource(resources, R.drawable.capy_sign, BitmapFactory.Options().apply { inScaled = false })!!
+    private val capy = Decor.dress(context, BitmapFactory.decodeResource(resources, R.drawable.capy_sign, BitmapFactory.Options().apply { inScaled = false })!!)
     private val date = LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))
     private val fine = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     /** Squares stay squares. */

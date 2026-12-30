@@ -85,7 +85,8 @@ object Decor {
 
     /** Lays them over the painted ones in [room], whose name is [id]. */
     fun hangIn(c: Context, room: Bitmap, id: String) {
-        val theme = Look.theme(c); if (theme.blank) return hangOn(c, room, theme)
+        val theme = Look.theme(c); if (flag(c) != "br") runCatching { band(c, room, theme) }
+        if (theme.blank) return hangOn(c, room, theme)
         val light = lights[id] ?: return; val on = Canvas(room); val (x, y) = theme.cloth
         if (flag(c) != "br") runCatching {
             val f = Bitmap.createScaledBitmap(asset(c, flag(c) + ".webp"), W, W * 3 / 4, true); val cloth = asset(c, "cloth.png")
@@ -104,6 +105,45 @@ object Decor {
             on.drawBitmap(b, over(b, theme.poster, 0f, 0f), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply { colorFilter = tint(FloatArray(3) { light.poster[it] * 1.12f }) })
         }
     }
+    /** Up to three colors of the flag that hangs there, in its own order. */
+    private fun colors(c: Context): List<Int> = c.assets.open("flags/colors.txt").bufferedReader().useLines { l -> l.first { it.startsWith(flag(c) + "\t") } }.substringAfter('\t').split(' ').map { 0xff000000.toInt() or it.toInt(16) }
+    private fun mix(a: Int, b: Int, k: Float): Int { fun one(s: Int) = ((a shr s and 255) * (1 - k) + (b shr s and 255) * k).toInt().coerceIn(0, 255) shl s; return (255 shl 24) or one(16) or one(8) or one(0) }
+    private fun lum(p: Int) = .30f * (p shr 16 and 255) + .59f * (p shr 8 and 255) + .11f * (p and 255)
+
+    /** Where in each room the box of its band.png lies. */
+    private val bands = mapOf("bedroom" to (1430 to 448), "arcade" to (1480 to 392), "beach" to (1440 to 462), "space" to (1440 to 458), "video" to (1400 to 444), "winter" to (1482 to 392))
+
+    /** The plush Cappy wears a headband in the flag's colors, lit as the painted green and yellow one is. */
+    private fun band(c: Context, room: Bitmap, theme: Looks.Theme) {
+        val (x, y) = bands[theme.id] ?: return; val from = mask(c, if (theme.blank) "themes/${theme.id}/band.png" else "flags/band.png"); val w = from.width; val h = from.height
+        val m = IntArray(w * h); from.getPixels(m, 0, w, 0, 0, w, h); val px = IntArray(w * h); room.getPixels(px, 0, w, x, y, w, h); val on = colors(c)
+        fun middle(of: (Float) -> Boolean) = px.indices.filter { m[it] ushr 24 > 242 && of((m[it] shr 16 and 255) / 255f) }
+        val green = middle { it < .45f }; val yellow = middle { it > .55f }; if (green.isEmpty() || yellow.isEmpty()) return
+        val dark = green.map { lum(px[it]) }.average().toFloat(); val bright = yellow.map { lum(px[it]) }.average().toFloat()
+        // What the light does to a yellow that is known.
+        val r = yellow.map { px[it] shr 16 and 255 }.average().toFloat() / 250; val g = yellow.map { px[it] shr 8 and 255 }.average().toFloat() / 205; val light = floatArrayOf(r, g, g * .86f)
+        for (i in px.indices) {
+            val a = (m[i] ushr 24) / 255f; if (a == 0f) continue
+            val at = (m[i] shr 16 and 255) / 255f; val was = dark + (bright - dark) * ((at - .42f) / .16f).coerceIn(0f, 1f); val k = (lum(px[i]) / was).coerceIn(.72f, 1.12f)
+            val to = on[(at * on.size).toInt().coerceAtMost(on.lastIndex)]
+            fun lit(n: Int, s: Int) = ((to shr s and 255) * light[n] * k).toInt().coerceIn(0, 255) shl s
+            px[i] = mix(px[i], (255 shl 24) or lit(0, 16) or lit(1, 8) or lit(2, 0), a)
+        }
+        room.setPixels(px, 0, w, x, y, w, h)
+    }
+
+    /** The same for the Cappy who holds the board: hers has three rows of squares. */
+    fun dress(c: Context, capy: Bitmap): Bitmap {
+        if (flag(c) == "br") return capy
+        val made = capy.copy(Bitmap.Config.ARGB_8888, true); val from = mask(c, "flags/board.png"); val w = from.width; val h = from.height; val y = 90
+        val m = IntArray(w * h); from.getPixels(m, 0, w, 0, 0, w, h); val px = IntArray(w * h); made.getPixels(px, 0, w, 0, y, w, h); val on = colors(c)
+        val rows = if (on.size > 2) on else listOf(on[0], mix(on[0], Color.BLACK, .22f), on.last())
+        for (i in px.indices) { val a = (m[i] ushr 24) / 255f; if (a > 0f) px[i] = (px[i] and (255 shl 24)) or (mix(px[i], rows[when (m[i] shr 16 and 255) { in 0..63 -> 0; in 64..191 -> 1; else -> 2 }], a) and 0xffffff) }
+        made.setPixels(px, 0, w, 0, y, w, h); return made
+    }
+    /** A mask: its colors count also where nothing is to be seen. */
+    private fun mask(c: Context, name: String) = c.assets.open(name).use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inPremultiplied = false })!! }
+
     /** The poster's picture, about as big as it hangs. */
     private fun sheet(c: Context): Bitmap = (ours(c)?.let { picture(c, it, false) } ?: BitmapFactory.decodeFile(file(c).path))!!.let { b ->
         // A frame can be a little wider or narrower than FITA's posters.

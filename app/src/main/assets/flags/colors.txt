@@ -1,0 +1,248 @@
+ad	0019a9 fee000 cf103a
+ae	ffffff c9102e 000002
+af	000002 bf0001 009900
+ag	000002 0072c7 cd1125
+ai	c7102e fffefe 012168
+al	030000 ff0100
+am	da0113 0032a1 f1a900
+ao	cd0930 000002
+ar	ffffff 74abdf
+as	ba1123 000066 ffffff
+at	c9102e ffffff
+au	e4012b fffdff 012168
+aw	3299cd fdff02
+ax	d21034 fece00 0153a4
+az	01b9e6 ed2939 409c34
+ba	fcfdff 000099 ffcc00
+bb	012680 ffc827
+bd	f42a40 006a4f
+be	000002 fed90b f21830
+bf	f02c2e 019e49
+bg	ffffff 00956e d72612
+bh	ffffff cd1125
+bi	ffffff cf0921 18b537
+bj	018750 fbd115 e8122d
+bl	002654 ffffff cd1125
+bm	032168 fffefe ce142a
+bn	ffffff f7e117 000002
+bo	d52a1d ffe101 007935
+bq	ae1c29 ffffff 21458b
+br	229e44 f8e609 2c4aa3
+bs	000002 00788b ffc62d
+bt	fed51f fdf8f3 ff4f12
+bw	6ea9d2 000002 fdfefe
+by	fff3f3 cf1721 007c30
+bz	d90f18 171796 fafff8
+ca	ffffff d52a1d
+cc	fce203 018001
+cd	f7d61c cd1020 007fff
+cf	ffffff 279728 fece00
+cg	009839 ffd100 dc251e
+ch	ffffff ff0100
+ci	ff8200 ffffff 009a44
+ck	c7102e fffdff 012168
+cl	0039a5 ffffff d52a1d
+cm	007b5f cd1125 fbd115
+cn	ef1c26
+co	ffcd01 002f86 c9102e
+cr	011589 ffffff da281b
+cu	ffffff 002a90 cb1515
+cv	071872 de3a29 ffffff
+cw	002b7e fae813
+cx	0db02b 012168
+cy	d57600 ffffff
+cz	ffffff 11467f d7141b
+de	000002 dd0000 fece00
+dj	6ab3e8 ffffff 12ad2b
+dk	c9102e ffffff
+dm	fed600 046a38 d40132
+do	ffffff 002d62 cd1125
+dz	006233 d21136 ffffff
+ec	ffe801 00148f db0011
+ee	0073ce 000002 ffffff
+eg	cd1125 ffffff 000002
+eh	000002 c5111c 017b3d
+er	43b029 e4002b 4190de
+es	f1be00 aa151a
+et	078a30 0f47af da131b
+fi	ffffff 002f6c
+fj	c81130 fffdfd 69c0e7
+fk	c7112e fefdff 012168
+fm	6798d7
+fo	ffffff 023797 d72828
+fr	002654 ffffff cd1125
+ga	009e60 fbd115 3975c3
+gb-eng	ffffff cf1123
+gb-nir	ffffff cc0000
+gb-sct	ffffff 0065bd
+gb-wls	ffffff ca1336 00ab39
+gb	c9102e 012168 ffffff
+gd	cd1125 fbd115 007b5f
+ge	ffffff ff0100
+gf	002654 ffffff cd1125
+gg	fadd18 ffffff e8122d
+gh	cd1125 fbd115 006b40
+gi	ffffff da000c
+gl	ffffff cf0c32
+gm	cd1125 0c1c8d 3a7728
+gn	cd1125 fbd115 009460
+gp	002654 ffffff cd1125
+gq	3f9a01 ffffff e32117
+gr	0c5fb0 ffffff
+gs	c7112e fffdfe 012168
+gt	ffffff 4997cf
+gu	cbe1e2 c62139 00297b
+gw	cd1125 fbd115 019e49
+gy	2a9369 ffc20f bd1e2d
+hk	ec1c2e fffdfd
+hn	0d3b99 ffffff
+hr	ff0100 ffffff 171796
+ht	0120a0 ffffff d21034
+hu	cd293a ffffff 477151
+id	e70011 ffffff
+ie	169a62 ffffff fe883e
+il	0038b7 ffffff
+im	bb0000
+in	ff9a33 ffffff 128807
+io	c8102e feffff 020164
+iq	cd1125 ffffff 000002
+ir	229f40 ffffff da0001
+is	fffeff 003897 d72828
+it	009346 ffffff ce2b37
+je	ce152b ffffff
+jm	007748 feb81c 000002
+jo	000002 cd1125 017b3d
+jp	bc012e ffffff
+ke	000002 bb0000 006600
+kg	ff0100 ffe91a
+kh	e00025 032ea2 fdfdfd
+ki	e63f2c ffffff 005988
+km	ffd100 009638 003da6
+kn	009839 000002 c9102e
+kp	fffeff ec1d26 024da1
+kr	010101 ffffff 0047a0
+kw	017b3d 000002 cd1125
+ky	c7112e fffdfe 012168
+kz	c4f675 ffec2e 00abc1
+la	ffffff 002768 cd1125
+lb	ffffff ed161f 03a751
+lc	fece00 000001 65cfff
+li	002b7e cd1125
+lk	015640 ffb700 8e1f29
+lr	00205c fffffd c00a31
+ls	0120a0 ffffff 009643
+lt	fdb913 006a44 c1282e
+lu	ed2939 ffffff 00a1df
+lv	981e33 ffffff
+ly	e70013 000002 239f47
+ma	c1282e
+mc	f21830 ffffff
+md	0046ae ffd100 cd0930
+me	c50309 d3af3b
+mg	ffffff fc3c32 017d3a
+mh	dd7600 ffffff 013893
+mk	ffe700 d20000
+ml	14b53a fbd115 cd1125
+mm	ffcc00 34b233 ea283a
+mn	ffd903 0166b3 db2031
+mo	00795e fcffff
+mp	8c898d 0032a1 ffffff
+mq	00a751 ee1923 241f1f
+mr	00a95b d11c20 fed703
+ms	c7112e fffcfe 012168
+mt	ffffff ce142a
+mu	ed2738 151f6e 00a04c
+mv	d21034 017d3a
+mw	000002 f4150a 20873b
+mx	006747 ffffff cd1125
+my	000066 cb0002 fffffd
+mz	007168 000002 fce100
+na	002f6c c9102e 009a44
+nc	0073ce fedc00 009638
+ne	e15305 ffffff 0db02b
+nf	ffffff 198200
+ng	008752 ffffff
+ni	0067c6 ffffff
+nl	ae1c29 ffffff 21458b
+no	ba0b2f 00205c fffffd
+np	000000 cd0100 020062
+nr	012171 ffb30d
+nu	c5112f fffdfe fede00
+nz	c7112e fffcff 012168
+om	ffffff ee2d2a 009024
+pa	da131b ffffff 072357
+pe	d91022 ffffff
+pf	df2011 ffffff
+pg	ffcd02 c9102e 000002
+ph	0039a9 ffffff cd1125
+pk	ffffff 02411c
+pl	ffffff db133c
+pm	002654 ffffff cd1125
+pn	c8102e fffdff 012168
+pr	ffffff ed0000 0051f0
+ps	000000 ed2f38 009638
+pt	ff0100 006600
+pw	ffdf00 4aacd6
+py	d52a1d ffffff 0039a9
+qa	ffffff 8e1b3d
+re	002654 ffffff cd1125
+ro	002b7e fbd115 cd1125
+rs	ffffff c6363b 0c4077
+ru	ffffff 0039a5 d52a1d
+rw	00a1df f9d200 20613d
+sa	165d30 f4fff8
+sb	0051ba fecc01 205b33
+sc	003d88 da2122 007a3a
+sd	d21034 00732a 000002
+se	005294 ffcc00
+sg	ed2939 ffffff
+sh	c9102e 012168 ffffff
+si	ffffff 0001c0 d60000
+sk	ffffff 0a4ea2 ef1c26
+sl	1eb63a ffffff 0072c7
+sm	ffffff 1ab7ef
+sn	00843f feef42 e41a23
+so	40a6fe ffffff
+sr	b40b2d 377e40 ffffff
+ss	000002 01b7f2 078a30
+st	fece00 d21034 12ad2b
+sv	ffffff 0f47af
+sx	ed2939 ffffff 012294
+sy	017b3d ffffff 000000
+sz	ffd900 b20c0b 3d5eb9
+tc	c7112e fffdfe 002768
+td	002664 ffcc00 c60d30
+tf	ffffff ed2939 012294
+tg	d21034 fece00 006a4f
+th	a61932 2d2a4b f4f6fa
+tj	cc0000 ffffff 006600
+tk	00247c ffd100
+tl	f8c10c 000002 cb010e
+tm	c52d2d 00853d
+tn	fffefe e70013
+to	ffffff c20000
+tr	e40a16 fffefe
+tt	db1934 000002 fffefe
+tv	c7102e fffdff 009fc9
+tw	000197 ff0100
+tz	1eb63a 000002 00a3de
+ua	0057b7 ffd701
+ug	000002 ffe700 df3a09
+us	192f5d fffffd be3d44
+uy	ffffff 0039a7
+uz	0099b5 ffffff 1eb63a
+va	ffe101 ffffff
+vc	012675 fdd022 007c2e
+ve	ffcc00 00247c ce142a
+vg	c7112e fffdfe 012168
+vi	f2c74a ffffff
+vn	db261e ffff01
+vu	d21034 000000 009643
+wf	002654 ffffff cd1125
+ws	002b7e cd1125
+xk	254aa6 cfa750
+ye	f20601 ffffff 000002
+yt	002654 ffffff cd1125
+za	e2392d 007746 010c8a
+zm	198a00 000002 ef7d00
+zw	ffd100 006400 ffffff

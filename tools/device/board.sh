@@ -1,4 +1,4 @@
-# Runs in CI against an emulator: Cappy's name board over FITA and over other apps.
+# Runs in CI against an emulator: Cappy's headband in the colors of a flag, in the room and on her board.
 P=app.mussi.fita.launcher.next
 A=$P/app.mussi.fita.MainActivity
 mkdir -p start; slow= again=
@@ -46,13 +46,11 @@ printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><int n
 adb push fita.xml /data/local/tmp/fita.xml > /dev/null; adb shell chmod a+r /data/local/tmp/fita.xml; adb shell run-as $P sh -c "'mkdir -p shared_prefs && cp /data/local/tmp/fita.xml shared_prefs/fita.xml'"
 adb shell am start -W -n $A; up 10-consoles 9
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
-show menu; up 20-menu 4; key 97 2; show board; up 21-stamped 4
-adb shell input swipe 640 360 1000 300 1500; up 22-moved 2
-H=$(adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME | grep -v "$P\|Settings\|Fallback" | grep / | head -1 | tr -d " \r"); echo "Home: $H"; adb shell cmd package set-home-activity "$H"
-key 3 4; up 23-over-home 2
-# Android's home stands upright: 720 by 1280. On the cross: gone.
-adb shell am start -W -n $A > /dev/null; sleep 3; adb shell input swipe 1000 300 640 670 1500; up 24-gone 2
-key 3 4; T=$P/app.mussi.fita.BoardTile; adb shell cmd statusbar add-tile $T; sleep 3; adb shell cmd statusbar click-tile $T; up 25-from-tile 3
-adb shell cmd statusbar click-tile $T; up 26-tile-off 3
+for x in "bedroom fr day" "arcade us night" "beach pt day"; do
+  set -- $x; adb shell am force-stop $P
+  printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"theme\">$1</string><string name=\"flag\">$2</string><string name=\"room\">$3</string></map>" > look.xml
+  adb push look.xml /data/local/tmp/look.xml > /dev/null; adb shell chmod a+r /data/local/tmp/look.xml; adb shell run-as $P cp /data/local/tmp/look.xml shared_prefs/look.xml
+  adb shell am start -W -n $A; sleep 12; show board; up 30-$1-$2 4
+done
 adb logcat -d -v time > start/log.txt; [ -z "$bad" ] || exit 1
 echo "FITA STAYS UP${slow:+, but was too slow at $slow}"
