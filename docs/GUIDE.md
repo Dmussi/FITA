@@ -148,7 +148,11 @@ On a dual-screen handheld the second screen opens by itself. It shows the box, s
 
 ### The device page
 
-Swipe on to **Device** for the heat of the processor, the memory and the battery, and sliders for brightness and volume. It's there on the shelf and during a game. The first time you move the brightness, tap the line below it and allow FITA to change it. On **GammaOS** you can also change the performance and the fan there, and with split brightness on there, each screen has its own slider. What your device doesn't let FITA read isn't shown.
+Swipe on to **Device**, on the shelf or during a game. It shows the clock, the battery, how fast and how hot the chip is, and the memory, with sliders for brightness and volume. What your device doesn't let FITA read isn't shown.
+
+- The first time you move the brightness, tap the line that appears and allow FITA to change it.
+- **Sleep Screen** makes the second screen dark while you play. Touch it to wake it.
+- On **GammaOS** you can also change the performance, the fan, the equalizer and the shader there, and give each screen its own brightness.
 
 ### Built-in emulators
 

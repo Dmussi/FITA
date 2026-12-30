@@ -283,7 +283,10 @@ class SecondView(context: Context) : FrameLayout(context) {
     private var cappy: FrameLayout? = null
     private lateinit var trophies: TrophyView
     private lateinit var controls: ControlsView
-    private lateinit var device: DevicePage
+    private lateinit var stage: FrameLayout
+    /** Made when it is first looked at. */
+    private var device: DevicePage? = null
+    private fun device() { (device ?: DevicePage(context, ::sleep).also { device = it; stage.addView(it, FrameLayout.LayoutParams(-1, -1)) }).show(true) }
     private var loader = Executors.newSingleThreadExecutor()
     private val prefs = context.getSharedPreferences("fita", Context.MODE_PRIVATE)
     @Volatile private var token = 0
@@ -309,8 +312,7 @@ class SecondView(context: Context) : FrameLayout(context) {
             addView(cardSays); addView(cardDoes, LinearLayout.LayoutParams(-2, -2))
         }
         controls = ControlsView(context).apply { visibility = View.GONE }
-        device = DevicePage(context).apply { visibility = View.GONE }
-        val stage = FrameLayout(context).apply { addView(controls, FrameLayout.LayoutParams(-1, -1)); addView(device, FrameLayout.LayoutParams(-1, -1)); addView(picture, FrameLayout.LayoutParams(-1, -1)); addView(scroll, FrameLayout.LayoutParams(-1, -1)); addView(card, FrameLayout.LayoutParams(-1, -1)); addView(trophies, FrameLayout.LayoutParams(-1, -1)) }
+        stage = FrameLayout(context).apply { addView(controls, FrameLayout.LayoutParams(-1, -1)); addView(picture, FrameLayout.LayoutParams(-1, -1)); addView(scroll, FrameLayout.LayoutParams(-1, -1)); addView(card, FrameLayout.LayoutParams(-1, -1)); addView(trophies, FrameLayout.LayoutParams(-1, -1)) }
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = Glass.panel(context, 26).apply { alpha = 175 }
@@ -331,15 +333,26 @@ class SecondView(context: Context) : FrameLayout(context) {
         GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             // On the guide's page the page itself is the button.
-            override fun onSingleTapUp(e: MotionEvent): Boolean { val c = cappy; if (c != null) (c.getChildAt(0) as CompanyView).touch(e.x, e.y) else if (card.isShown && e.y < title.top) open() else if ((controls.isShown || device.isShown) && e.y < title.top) Unit else turn(1); return true }
+            override fun onSingleTapUp(e: MotionEvent): Boolean { val c = cappy; if (c != null) (c.getChildAt(0) as CompanyView).touch(e.x, e.y) else if (card.isShown && e.y < title.top) open() else if ((controls.isShown || device?.isShown == true) && e.y < dots.top) Unit else turn(1); return true }
             override fun onFling(a: MotionEvent?, b: MotionEvent, vx: Float, vy: Float): Boolean {
-                if (!device.held && abs(vx) > abs(vy) * 1.3f) turn(if (vx < 0) 1 else -1)
+                if (device?.held != true && abs(vx) > abs(vy) * 1.3f) turn(if (vx < 0) 1 else -1)
                 return true
             }
         })
     }
+    /** Dark until it is touched, for playing in bed. The game goes on. */
+    private var dark: View? = null
+    private fun sleep() {
+        if (dark != null) return
+        dark = View(context).apply { setBackgroundColor(Color.BLACK) }.also { addView(it, LayoutParams(-1, -1)) }
+        glow(0f)
+    }
+    private fun wake() { dark?.let { removeView(it); glow(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) }; dark = null }
+    private fun glow(to: Float) { (context as? Activity)?.window?.apply { attributes = attributes.apply { screenBrightness = to } } }
+
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
         touched?.invoke()
+        if (dark != null) { if (e.actionMasked == MotionEvent.ACTION_UP) wake(); return true }
         if (guide != null) return super.dispatchTouchEvent(e)
         swipes.onTouchEvent(e); super.dispatchTouchEvent(e); return true
     }
@@ -416,11 +429,13 @@ class SecondView(context: Context) : FrameLayout(context) {
     private fun render() {
         val mine = ++token
         removeCallbacks(cycle)
+        if (!SecondActivity.beside) wake()
+        title.visibility = View.VISIBLE
         (showing as? Showing.OneGame)?.game?.id.let { if (it != turnedFor) { turned = null; turnedFor = it } }
         // Another game is in front: its guide isn't this one.
         val open = reading != null && reading == (showing as? Showing.OneGame)?.game?.id
         if (!open) { reading = null; shut() }
-        card.visibility = View.GONE; trophies.visibility = View.GONE; controls.show(false); device.show(false); line.visibility = View.VISIBLE
+        card.visibility = View.GONE; trophies.visibility = View.GONE; controls.show(false); device?.show(false); line.visibility = View.VISIBLE
         // Under the guide she would only cost the game its speed.
         val with = (showing as? Showing.OneGame)?.game?.takeIf { here && !open && SecondActivity.beside && wanted }
         if (with != null) { trophies.show(null); visit(with, pages(with).joinToString(" ") { if (it == Page.CAPPY) "●" else "○" } + "   Swipe for more"); return }
@@ -432,7 +447,7 @@ class SecondView(context: Context) : FrameLayout(context) {
                 title.text = now.place.name
                 line.text = now.place.count
                 dots.text = if (aboutDevice) "○ ●   Device" else "● ○"
-                if (aboutDevice) { picture.visibility = View.GONE; scroll.visibility = View.GONE; line.visibility = View.GONE; device.show(true) }
+                if (aboutDevice) { picture.visibility = View.GONE; scroll.visibility = View.GONE; line.visibility = View.GONE; title.visibility = View.GONE; device() }
                 else put(mine) { Consoles.picture(context, now.place) }
             }
             is Showing.OneGame -> {
@@ -446,7 +461,7 @@ class SecondView(context: Context) : FrameLayout(context) {
                 if (at == Page.PLAY) {
                     picture.visibility = View.GONE; scroll.visibility = View.GONE; line.visibility = View.GONE; controls.show(true)
                 } else if (at == Page.DEVICE) {
-                    picture.visibility = View.GONE; scroll.visibility = View.GONE; line.visibility = View.GONE; device.show(true)
+                    picture.visibility = View.GONE; scroll.visibility = View.GONE; line.visibility = View.GONE; title.visibility = View.GONE; device()
                 } else if (at == Page.ABOUT) {
                     picture.visibility = View.GONE; scroll.visibility = View.VISIBLE; scroll.scrollTo(0, 0)
                     about.text = listOf(g.facts, g.about).filter { it.isNotBlank() }.joinToString("\n\n")

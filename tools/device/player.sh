@@ -59,6 +59,7 @@ play; up 20-asks-leave 6; key 97 3
 adb shell appops set $P MANAGE_EXTERNAL_STORAGE allow; sleep 2
 adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10
 focus() { echo "FOCUS $1:"; adb shell dumpsys window displays | grep -i "mCurrentFocus\|mFocusedApp\|TopFocusedDisplay" ; adb shell dumpsys window | grep -i "mTopFocusedDisplayId\|topFocusedDisplay"; }
+adb shell su 0 setprop persist.gammaos.performance_mode max; adb shell su 0 setprop persist.gammaos.fan_mode auto; adb shell su 0 setprop persist.gammaos.multidisplay.split_brightness 1; adb shell su 0 setprop persist.sys.gammaeq.enable 1
 adb shell settings put global overlay_display_devices 720x540/160; sleep 4
 D=$(adb shell dumpsys display | grep -o "displayId [0-9]*" | sort -u | grep -v " 0$" | head -1 | cut -d" " -f2); D=${D:-2}; echo "SECOND SCREEN $D"
 adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10; up 40-two-screens
@@ -69,7 +70,7 @@ echo "STATUS touched: $(ask GET_STATUS)"
 up 43-controls 8
 for y in 60 110 160; do adb shell input -d $D tap 180 $y; up "44-tap-$y" 4; echo "STATUS after $y: $(ask GET_STATUS)"; done
 adb shell input -d $D tap 180 90; sleep 2; adb shell appops set $P WRITE_SETTINGS allow
-adb shell input -d $D swipe 600 480 100 480 200; up 46-device 6; adb shell input -d $D swipe 200 170 600 170 400; up 47-slid 4; adb shell settings get system screen_brightness
+adb shell input -d $D swipe 600 480 100 480 200; up 46-device 6; adb shell input -d $D swipe 90 345 250 345 400; up 47-slid 4; adb shell input -d $D tap 250 90; up 48-performance 4; adb shell input -d $D tap 100 90; up 49-dark 3; adb shell input -d $D tap 100 90; sleep 1; adb shell settings get system screen_brightness
 adb shell input keyevent 96; focus keys
 adb shell input keyevent 3; up 45-home 5; echo "STATUS behind: $(ask GET_STATUS)"
 adb shell run-as $P cat files/last-game.txt

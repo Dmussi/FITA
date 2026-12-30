@@ -8,7 +8,7 @@ import android.graphics.RectF
 import android.view.View
 
 /** Quick Settings' little pictures, drawn in one colour. */
-enum class Glyph { WIFI, WIFI_OFF, BLUETOOTH, QUIET, GEAR, BELL, BATTERY, SUN_LOW, SUN_HIGH, SOUND_LOW, SOUND_HIGH, SCREENS }
+enum class Glyph { WIFI, WIFI_OFF, BLUETOOTH, QUIET, GEAR, BELL, BATTERY, SUN_LOW, SUN_HIGH, SOUND_LOW, SOUND_HIGH, SCREENS, MOON, SPEED, FAN, EQUALIZER, LINES }
 
 object Glyphs {
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -45,6 +45,40 @@ object Glyphs {
                 val r = s * 0.06f
                 canvas.drawRoundRect(RectF(X(0.16f), Y(0.12f), X(0.84f), Y(0.48f)), r, r, pen)
                 canvas.drawRoundRect(RectF(X(0.24f), Y(0.58f), X(0.76f), Y(0.88f)), r, r, pen)
+            }
+            Glyph.MOON -> {
+                pen.style = Paint.Style.FILL
+                canvas.drawPath(Path().apply {
+                    addCircle(X(0.48f), Y(0.52f), s * 0.34f, Path.Direction.CW)
+                    op(Path().apply { addCircle(X(0.64f), Y(0.4f), s * 0.3f, Path.Direction.CW) }, Path.Op.DIFFERENCE)
+                }, pen)
+            }
+            Glyph.SPEED -> {
+                canvas.drawArc(RectF(X(0.14f), Y(0.2f), X(0.86f), Y(0.92f)), 160f, 220f, false, pen)
+                canvas.drawLine(X(0.5f), Y(0.58f), X(0.68f), Y(0.38f), pen)
+                pen.style = Paint.Style.FILL
+                canvas.drawCircle(X(0.5f), Y(0.58f), s * 0.07f, pen)
+            }
+            Glyph.FAN -> {
+                for (i in 0 until 3) {
+                    canvas.save(); canvas.rotate(i * 120f, X(0.5f), Y(0.5f))
+                    canvas.drawPath(Path().apply { moveTo(X(0.5f), Y(0.42f)); cubicTo(X(0.36f), Y(0.3f), X(0.4f), Y(0.1f), X(0.56f), Y(0.12f)); cubicTo(X(0.72f), Y(0.14f), X(0.68f), Y(0.36f), X(0.5f), Y(0.42f)); close() }, pen)
+                    canvas.restore()
+                }
+                pen.style = Paint.Style.FILL
+                canvas.drawCircle(X(0.5f), Y(0.5f), s * 0.07f, pen)
+            }
+            Glyph.EQUALIZER -> for ((n, at) in listOf(0.62f, 0.32f, 0.54f).withIndex()) {
+                val across = 0.24f + n * 0.26f
+                pen.style = Paint.Style.STROKE
+                canvas.drawLine(X(across), Y(0.16f), X(across), Y(0.84f), pen)
+                pen.style = Paint.Style.FILL
+                canvas.drawCircle(X(across), Y(at), s * 0.1f, pen)
+            }
+            Glyph.LINES -> {
+                canvas.drawRoundRect(RectF(X(0.12f), Y(0.18f), X(0.88f), Y(0.82f)), s * 0.08f, s * 0.08f, pen)
+                pen.strokeWidth = s * 0.05f
+                for (n in 1..3) canvas.drawLine(X(0.24f), Y(0.18f + n * 0.16f), X(0.76f), Y(0.18f + n * 0.16f), pen)
             }
             Glyph.GEAR -> {
                 canvas.drawCircle(X(0.5f), Y(0.5f), s * 0.12f, pen)
