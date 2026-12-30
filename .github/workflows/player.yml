@@ -1,0 +1,14 @@
+name: Player
+on:
+  push:
+    branches: ['try/player']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;22.0.7026061" > /dev/null
+          RETROARCH_NDK="$ANDROID_HOME/ndk/22.0.7026061" bash tools/retroarch/build.sh arm64-v8a x86_64
