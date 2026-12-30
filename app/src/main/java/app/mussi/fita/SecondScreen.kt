@@ -75,7 +75,14 @@ class SecondScreen(private val main: Activity) : DisplayManager.DisplayListener 
         // The shelf can be in front for a moment while an emulator is still coming up.
         if (SecondActivity.aside) { handler.removeCallbacks(again); handler.postDelayed(again, 1200) } else open()
     }
-    private val again = Runnable { if (watching && Store.front === main) { SecondActivity.aside = false; open() } }
+    private val again = Runnable {
+        if (watching && Store.front === main) {
+            SecondActivity.aside = false; open()
+            Record.note("Second screen: " + (if (!on) "off in Settings" else if (shown?.isShowing == true) "shown as a window" else if (SecondActivity.up != null) "shown" else "not shown") + displays.displays.joinToString("") { "; ${it.displayId} ${it.name}, state ${it.state}, flags ${it.flags}" })
+            // A display that slept behind another system's game can be late.
+            handler.postDelayed({ if (watching && Store.front === main) open() }, 3500)
+        }
+    }
 
     /**
      * A game that needs both screens is about to start: nothing of FITA's is

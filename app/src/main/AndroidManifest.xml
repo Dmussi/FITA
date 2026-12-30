@@ -106,6 +106,13 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Syncs the player's save folders with their own other devices while a game is played."/>
         </service>
         <receiver
+            android:name=".NanoStart"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+            </intent-filter>
+        </receiver>
+        <receiver
             android:name=".SyncStart"
             android:exported="true">
             <intent-filter>

@@ -454,14 +454,17 @@ class MainActivity : Activity() {
     /** After a game in one of Nano's own emulators. The first time FITA makes sure that it can be seen. */
     private fun fromNano() {
         NanoActivity.toldTo?.let { NanoActivity.toldTo = null; NanoActivity.ended = false; toast(it); return }
-        if (!NanoActivity.ended) return
-        NanoActivity.ended = false
-        if (!Nano.comesBack(this) || Nano.seen(this)) return
-        val menu = GlassMenu(this, "Back in FITA", "Can you see this? If nothing is pressed for 20 seconds, Nano's home comes back, and FITA leaves the screen to it after games.", R.drawable.capy_thinking)
+        val start = Nano.started; val end = NanoActivity.ended; Nano.started = false; NanoActivity.ended = false
+        if (start && !Nano.startSeen(this)) unsure("FITA is your home now", "every time the device starts") { Nano.startSeen(this, it) }
+        else if (end && Nano.comesBack(this) && !Nano.seen(this)) unsure("Back in FITA", "after games") { Nano.seen(this, it) }
+    }
+    /** FITA took the screen from Nano's home. Someone has to say that it can be seen, or Nano's home has it again. */
+    private fun unsure(title: String, whenever: String, tell: (Boolean) -> Unit) {
+        val menu = GlassMenu(this, title, "Can you see this? If nothing is pressed for 20 seconds, Nano's home comes back and FITA won't take its place $whenever.", R.drawable.capy_thinking)
         var answered = false
-        val giveUp = Runnable { if (!answered) { answered = true; Record.note("Nobody saw FITA"); Nano.seen(this, false); kotlin.concurrent.thread(isDaemon = true) { Nano.home() }; if (!isDestroyed) menu.dismiss() } }
-        menu.row("Yes, I See It") { answered = true; Nano.seen(this, true) }
-        menu.setOnDismissListener { if (!answered) { answered = true; Nano.seen(this, true) }; foot.removeCallbacks(giveUp) }
+        val giveUp = Runnable { if (!answered) { answered = true; Record.note("Nobody saw FITA"); tell(false); kotlin.concurrent.thread(isDaemon = true) { Nano.home() }; if (!isDestroyed) menu.dismiss() } }
+        menu.row("Yes, I See It") { if (!answered) { answered = true; tell(true) } }
+        menu.setOnDismissListener { if (!answered) { answered = true; tell(true) }; foot.removeCallbacks(giveUp) }
         menu.open(); foot.postDelayed(giveUp, 20_000)
     }
 
@@ -613,6 +616,12 @@ class MainActivity : Activity() {
             Updater.look(this, true, { why -> toast("FITA couldn't look for a new version. $why") }) { v -> label(); if (v != null) update(v) else toast("You have the newest FITA.") }
         }
         menu.row("Set Up FITA Again") { setUp(0) }
+        if (Nano.here) menu.row("Start the Device in FITA", if (Nano.starts(this)) "On" else "Off") {
+            val on = !Nano.starts(this); Nano.starts(this, on)
+            if (on) toast("The next time the device starts, Nano's home shows first and FITA follows. In Nano, FITA's Options must have Keep Running in Background on.")
+            settings(menu.at)
+        }
+        if (Nano.here) menu.row("Go to Nano's Home") { kotlin.concurrent.thread(isDaemon = true) { Nano.home() } }
         if (Nano.here) menu.row("After a Nano Game", if (Nano.comesBack(this)) "Back to FITA" else "Nano's Home") { Nano.comesBack(this, !Nano.comesBack(this)); settings() }
         Record.read(this)?.let { all -> menu.row("What FITA Did in the Last Game") { record(all) } }
         menu.row("Credits") { credits() }

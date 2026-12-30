@@ -67,6 +67,45 @@ object Nano {
         @Suppress("DEPRECATION") from.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
 
+    internal fun wait(ms: Long, going: () -> Boolean = { true }, until: () -> Boolean): Boolean {
+        val end = SystemClock.elapsedRealtime() + ms
+        while (going()) { if (until()) return true; if (SystemClock.elapsedRealtime() > end) return false; Thread.sleep(150) }
+        return false
+    }
+
+    /** The screen goes from Nano's home to FITA, step by step as when Nano opens an app. Not on the main thread. */
+    internal fun take(c: Context, before: () -> Unit) {
+        set("sys.gammaos.nano.launch_app", c.packageName)
+        set("sys.gammaos.nano.show_overlay", "0"); set("sys.gammaos.nano.overlay_wallpaper", "0")
+        set("ctl.stop", "gammaos-nano")
+        wait(3000) { get("init.svc.gammaos-nano") != "running" }
+        set("sys.gammaos.nano.drm_active", "0")
+        set("sys.gammaos.nano.app_launched", "1")
+        // The system may bring FITA forward before this is over.
+        before()
+        set("service.bootanim.nano_retroarch", "0"); set("service.bootanim.nano_retroarch", "1")
+    }
+
+    /** Whether FITA comes up by itself when the device starts, in the place of Nano's home. */
+    fun starts(c: Context) = prefs(c).getBoolean("nano start", false)
+    fun starts(c: Context, on: Boolean) = prefs(c).edit().putBoolean("nano start", on).putBoolean("nano start seen", false).apply()
+    /** Set when FITA took the screen at the start of the device. */
+    @Volatile var started = false
+    fun startSeen(c: Context) = prefs(c).getBoolean("nano start seen", false)
+    fun startSeen(c: Context, yes: Boolean) = prefs(c).edit().putBoolean("nano start seen", yes).putBoolean("nano start", yes).apply()
+
+    /** The device is up. Nano's home has it until it is through with its own start. */
+    internal fun begin(c: Context) {
+        if (!here || !starts(c)) return
+        Handler(Looper.getMainLooper()).post { Record.start(c, "GammaOS Nano has started, and FITA is to be its home") }
+        if (!wait(15_000) { get("sys.gammaos.nano.alive") == "1" && get("sys.gammaos.nano.triggers_on") == "1" }) return
+        Thread.sleep(2500)
+        // Not over a game that was resumed, an app the player already opened, or an update.
+        fun idle() = get("init.svc.gammaos-nano") == "running" && get("sys.gammaos.nano.native_session") != "1" && get("sys.gammaos.nano.app_launched") != "1" && get("sys.gammaos.nano.ota_busy") != "1"
+        if (!idle()) { Handler(Looper.getMainLooper()).post { Record.note("Nano is busy: FITA stays away") }; return }
+        take(c) { started = true }
+    }
+
     /** Nano's home over all, as when an app was closed. */
     fun home() = set("sys.gammaos.nano.restart", "1")
 }
@@ -86,7 +125,7 @@ class NanoActivity : Activity() {
         kotlin.concurrent.thread(isDaemon = true, name = "fita-nano") { val problem = runCatching { whole(kind, says) }.getOrElse { it.message ?: "Nano's emulator didn't start." }; main.post { done(problem) } }
     }
 
-    private fun wait(ms: Long, until: () -> Boolean): Boolean { val end = SystemClock.elapsedRealtime() + ms; while (!gone) { if (until()) return true; if (SystemClock.elapsedRealtime() > end) return false; Thread.sleep(150) }; return false }
+    private fun wait(ms: Long, until: () -> Boolean) = Nano.wait(ms, { !gone }, until)
 
     /** From here to the end of the game. What went wrong, or null. */
     private fun whole(kind: Nano.Kind, says: String): String? {
@@ -104,15 +143,7 @@ class NanoActivity : Activity() {
         if (gone || !Nano.comesBack(this)) return null
         // The system starts Nano's home again. FITA asks for the screen the way Nano gives it to an app.
         wait(4000) { Nano.get("init.svc.gammaos-nano") == "running" && Nano.get("sys.gammaos.nano.native_session") != "1" }
-        Nano.set("sys.gammaos.nano.launch_app", packageName)
-        Nano.set("sys.gammaos.nano.show_overlay", "0"); Nano.set("sys.gammaos.nano.overlay_wallpaper", "0")
-        Nano.set("ctl.stop", "gammaos-nano")
-        wait(3000) { Nano.get("init.svc.gammaos-nano") != "running" }
-        Nano.set("sys.gammaos.nano.drm_active", "0")
-        Nano.set("sys.gammaos.nano.app_launched", "1")
-        // The system may bring FITA forward before this screen is gone.
-        ended = true
-        Nano.set("service.bootanim.nano_retroarch", "0"); Nano.set("service.bootanim.nano_retroarch", "1")
+        Nano.take(this) { ended = true }
         return null
     }
 
@@ -132,5 +163,14 @@ class NanoActivity : Activity() {
         /** For FITA when it is back: what to tell the player, and that a game was over. */
         var toldTo: String? = null
         @Volatile var ended = false
+    }
+}
+
+/** The device started. */
+class NanoStart : android.content.BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        if (i.action != Intent.ACTION_BOOT_COMPLETED || !Nano.starts(c)) return
+        val on = goAsync(); val app = c.applicationContext
+        kotlin.concurrent.thread(isDaemon = true, name = "fita-nano-start") { try { Nano.begin(app) } catch (e: Exception) { android.util.Log.w("FITA", "Nano", e) } finally { on.finish() } }
     }
 }
