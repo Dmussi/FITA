@@ -51,7 +51,7 @@ class ControlsView(context: Context) : LinearLayout(context) {
 
     init {
         orientation = VERTICAL; gravity = Gravity.CENTER
-        fun row(vararg all: View) = keys.addView(LinearLayout(context).apply { for (v in all) addView(v, LayoutParams(0, dp(58), 1f).apply { setMargins(dp(5), dp(5), dp(5), dp(5)) }) }, LayoutParams(-1, -2))
+        fun row(vararg all: View) = keys.addView(LinearLayout(context).apply { for (v in all) addView(v, LayoutParams(0, -1, 1f).apply { setMargins(dp(5), dp(4), dp(5), dp(4)) }) }, LayoutParams(-1, dp(64)))
         pause = key("Pause") { Commands.send("PAUSE_TOGGLE"); mark(!paused) }
         row(pause, key("Fast Forward") { Commands.send("FAST_FORWARD") })
         row(key("Save State") { Commands.send("SAVE_STATE") }, sure("Load State") { Commands.send("LOAD_STATE") })
@@ -60,6 +60,12 @@ class ControlsView(context: Context) : LinearLayout(context) {
         // RetroArch asks for a second press itself, unless told not to, and a slow device can miss one. What comes after the end nothing hears.
         row(sure("Restart Game") { Commands.send("RESET") }, sure("Quit Game") { Commands.send("QUIT", "QUIT", "QUIT") })
         addView(keys, LayoutParams(-1, -2)); addView(help, LayoutParams(-1, -2))
+    }
+
+    /** Every row is seen, also on a low screen. */
+    override fun onMeasure(w: Int, h: Int) {
+        if (MeasureSpec.getMode(h) != MeasureSpec.UNSPECIFIED) { val each = (MeasureSpec.getSize(h) / keys.childCount).coerceIn(dp(34), dp(64)); for (i in 0 until keys.childCount) keys.getChildAt(i).layoutParams.height = each }
+        super.onMeasure(w, h)
     }
 
     private fun plate(lit: Boolean) = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(android.graphics.Color.argb(if (lit) 84 else 30, 255, 255, 255)); setStroke(maxOf(1, dp(1)), android.graphics.Color.argb(if (lit) 150 else 50, 255, 255, 255)) }

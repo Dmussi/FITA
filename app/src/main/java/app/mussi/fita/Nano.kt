@@ -38,6 +38,9 @@ object Nano {
     internal fun get(name: String) = run("getprop", name).orEmpty()
     internal fun set(name: String, value: String): Boolean = (run("setprop", name, value) != null).also { ok -> Handler(Looper.getMainLooper()).post { Record.note("Nano: $name = $value${if (ok) "" else ", refused"}") } }
 
+    /** For what changes with a finger: nothing is written down. */
+    internal fun quietly(name: String, value: String) { run("setprop", name, value) }
+
     /** Nano's home is what this device started with, not Android's. */
     val here: Boolean by lazy { File("/system/bin/gammaos-nano").exists() && get("ro.gammaos.nano.available") == "true" && get("sys.gammaos.minimal_boot") == "1" }
 

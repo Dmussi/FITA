@@ -264,7 +264,7 @@ class SecondActivity : Activity() {
 class SecondView(context: Context) : FrameLayout(context) {
     private enum class Page(val title: String, vararg val art: String) {
         BOX("Box", "covers"), SCREEN("Screenshot", "screenshots"), TITLE("Title screen", "titlescreens"), BACK("Back of the box", "backcovers"),
-        MEDIA("Cartridge or disc", "physicalmedia"), LOGO("Logo", "marquees"), ART("Fan art", "fanart"), ABOUT("About"), GUIDE("Guide"), TROPHIES("Achievements"), CAPPY("Cappy"), PLAY("Game controls"),
+        MEDIA("Cartridge or disc", "physicalmedia"), LOGO("Logo", "marquees"), ART("Fan art", "fanart"), ABOUT("About"), GUIDE("Guide"), TROPHIES("Achievements"), CAPPY("Cappy"), PLAY("Game controls"), DEVICE("Device"),
     }
 
     private lateinit var room: ImageView
@@ -283,6 +283,7 @@ class SecondView(context: Context) : FrameLayout(context) {
     private var cappy: FrameLayout? = null
     private lateinit var trophies: TrophyView
     private lateinit var controls: ControlsView
+    private lateinit var device: DevicePage
     private var loader = Executors.newSingleThreadExecutor()
     private val prefs = context.getSharedPreferences("fita", Context.MODE_PRIVATE)
     @Volatile private var token = 0
@@ -308,7 +309,8 @@ class SecondView(context: Context) : FrameLayout(context) {
             addView(cardSays); addView(cardDoes, LinearLayout.LayoutParams(-2, -2))
         }
         controls = ControlsView(context).apply { visibility = View.GONE }
-        val stage = FrameLayout(context).apply { addView(controls, FrameLayout.LayoutParams(-1, -1)); addView(picture, FrameLayout.LayoutParams(-1, -1)); addView(scroll, FrameLayout.LayoutParams(-1, -1)); addView(card, FrameLayout.LayoutParams(-1, -1)); addView(trophies, FrameLayout.LayoutParams(-1, -1)) }
+        device = DevicePage(context).apply { visibility = View.GONE }
+        val stage = FrameLayout(context).apply { addView(controls, FrameLayout.LayoutParams(-1, -1)); addView(device, FrameLayout.LayoutParams(-1, -1)); addView(picture, FrameLayout.LayoutParams(-1, -1)); addView(scroll, FrameLayout.LayoutParams(-1, -1)); addView(card, FrameLayout.LayoutParams(-1, -1)); addView(trophies, FrameLayout.LayoutParams(-1, -1)) }
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = Glass.panel(context, 26).apply { alpha = 175 }
@@ -329,9 +331,9 @@ class SecondView(context: Context) : FrameLayout(context) {
         GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             // On the guide's page the page itself is the button.
-            override fun onSingleTapUp(e: MotionEvent): Boolean { val c = cappy; if (c != null) (c.getChildAt(0) as CompanyView).touch(e.x, e.y) else if (card.isShown && e.y < title.top) open() else if (controls.isShown && e.y < title.top) Unit else turn(1); return true }
+            override fun onSingleTapUp(e: MotionEvent): Boolean { val c = cappy; if (c != null) (c.getChildAt(0) as CompanyView).touch(e.x, e.y) else if (card.isShown && e.y < title.top) open() else if ((controls.isShown || device.isShown) && e.y < title.top) Unit else turn(1); return true }
             override fun onFling(a: MotionEvent?, b: MotionEvent, vx: Float, vy: Float): Boolean {
-                if (abs(vx) > abs(vy) * 1.3f) turn(if (vx < 0) 1 else -1)
+                if (!device.held && abs(vx) > abs(vy) * 1.3f) turn(if (vx < 0) 1 else -1)
                 return true
             }
         })
@@ -379,7 +381,7 @@ class SecondView(context: Context) : FrameLayout(context) {
     }
     private fun leave() { cappy?.let { removeView(it) }; cappy = null }
 
-    private fun pages(game: Game) = (if (SecondActivity.beside && wanted) listOf(Page.CAPPY) else emptyList()) + (if (SecondActivity.beside && ControlsView.wanted) listOf(Page.PLAY) else emptyList()) + Page.entries.filter { p -> p == Page.BOX || p == Page.GUIDE || p == Page.TROPHIES && Trophies.has(game) || p.art.any { it in game.art } || p == Page.ABOUT && (game.about.isNotBlank() || game.facts.isNotBlank()) }
+    private fun pages(game: Game) = (if (SecondActivity.beside && wanted) listOf(Page.CAPPY) else emptyList()) + (if (SecondActivity.beside && ControlsView.wanted) listOf(Page.PLAY) else emptyList()) + (if (SecondActivity.beside) listOf(Page.DEVICE) else emptyList()) + Page.entries.filter { p -> p == Page.BOX || p == Page.GUIDE || p == Page.TROPHIES && Trophies.has(game) || p.art.any { it in game.art } || p == Page.ABOUT && (game.about.isNotBlank() || game.facts.isNotBlank()) } + (if (SecondActivity.beside) emptyList() else listOf(Page.DEVICE))
 
     /** The picture it turned to by itself. What the player chose is there again with the next game. */
     private var turned: Page? = null
@@ -398,7 +400,10 @@ class SecondView(context: Context) : FrameLayout(context) {
         if (s > 0 && guide == null && (page.art.isNotEmpty() || page !in pages(game)) && pictures(game).size > 1) postDelayed(cycle, s * 1000L)
     }
 
+    /** While consoles are looked through: the device's page instead of the console. */
+    private var aboutDevice = false
     private fun turn(by: Int) {
+        if (showing is Showing.Console) { aboutDevice = !aboutDevice; render(); return }
         val game = (showing as? Showing.OneGame)?.game ?: return
         val all = pages(game)
         val at = all.indexOf(if (here && Page.CAPPY in all) Page.CAPPY else turned ?: page).coerceAtLeast(0); turned = null
@@ -415,7 +420,7 @@ class SecondView(context: Context) : FrameLayout(context) {
         // Another game is in front: its guide isn't this one.
         val open = reading != null && reading == (showing as? Showing.OneGame)?.game?.id
         if (!open) { reading = null; shut() }
-        card.visibility = View.GONE; trophies.visibility = View.GONE; controls.show(false)
+        card.visibility = View.GONE; trophies.visibility = View.GONE; controls.show(false); device.show(false); line.visibility = View.VISIBLE
         // Under the guide she would only cost the game its speed.
         val with = (showing as? Showing.OneGame)?.game?.takeIf { here && !open && SecondActivity.beside && wanted }
         if (with != null) { trophies.show(null); visit(with, pages(with).joinToString(" ") { if (it == Page.CAPPY) "●" else "○" } + "   Swipe for more"); return }
@@ -426,8 +431,9 @@ class SecondView(context: Context) : FrameLayout(context) {
             is Showing.Console -> {
                 title.text = now.place.name
                 line.text = now.place.count
-                dots.text = ""
-                put(mine) { Consoles.picture(context, now.place) }
+                dots.text = if (aboutDevice) "○ ●   Device" else "● ○"
+                if (aboutDevice) { picture.visibility = View.GONE; scroll.visibility = View.GONE; line.visibility = View.GONE; device.show(true) }
+                else put(mine) { Consoles.picture(context, now.place) }
             }
             is Showing.OneGame -> {
                 val g = now.game
@@ -438,7 +444,9 @@ class SecondView(context: Context) : FrameLayout(context) {
                 line.text = listOf(if (at == Page.ABOUT || g.facts.isBlank()) g.system.name else g.facts, now.played).filter { it.isNotBlank() }.joinToString("\n")
                 dots.text = if (all.size < 2) "" else all.joinToString(" ") { if (it == at) "●" else "○" } + "   " + at.title
                 if (at == Page.PLAY) {
-                    picture.visibility = View.GONE; scroll.visibility = View.GONE; controls.show(true)
+                    picture.visibility = View.GONE; scroll.visibility = View.GONE; line.visibility = View.GONE; controls.show(true)
+                } else if (at == Page.DEVICE) {
+                    picture.visibility = View.GONE; scroll.visibility = View.GONE; line.visibility = View.GONE; device.show(true)
                 } else if (at == Page.ABOUT) {
                     picture.visibility = View.GONE; scroll.visibility = View.VISIBLE; scroll.scrollTo(0, 0)
                     about.text = listOf(g.facts, g.about).filter { it.isNotBlank() }.joinToString("\n\n")

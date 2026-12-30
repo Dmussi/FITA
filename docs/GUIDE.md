@@ -146,6 +146,10 @@ On a dual-screen handheld the second screen opens by itself. It shows the box, s
 
 **Settings > Change the Artwork There** turns the pictures by itself: stay on a game for 5, 10, 20 or 30 seconds, and the second screen goes on to its next picture, and the next. It's off until you choose a time. It goes on while you play, if a picture is what you left there. A guide, the achievements and Cappy stay where they are.
 
+### The device page
+
+Swipe on to **Device** for the heat of the processor, the memory and the battery, and sliders for brightness and volume. It's there on the shelf and during a game. The first time you move the brightness, tap the line below it and allow FITA to change it. On **GammaOS** you can also change the performance and the fan there, and with split brightness on there, each screen has its own slider. What your device doesn't let FITA read isn't shown.
+
 ### Built-in emulators
 
 FITA can play many systems by itself, with nothing else to install. In a game's or a system's emulator list, choose one marked **(Built In)**. When no other emulator is installed, FITA uses it on its own.
