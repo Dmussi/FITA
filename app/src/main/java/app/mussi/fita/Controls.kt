@@ -79,7 +79,7 @@ class ControlsView(context: Context) : LinearLayout(context) {
         // Not at the first silence: the game may still be starting.
         val deaf = misses >= 3
         keys.visibility = if (deaf) View.GONE else View.VISIBLE; help.visibility = if (deaf) View.VISIBLE else View.GONE
-        help.text = "RetroArch isn't listening to FITA yet.\n\nIn RetroArch, open Settings > Network, turn on Network Commands, and close RetroArch once so that it remembers. If you don't see it, turn on Show Advanced Settings under User Interface."
+        help.text = "RetroArch isn't listening to FITA.\n\nRetroArch 1.22.2 and older can't do this on Android, even with the switch on. It needs a newer RetroArch: today that is the nightly version from retroarch.com.\n\nThen turn on Settings > Network > Network Commands, with port 55355, and close RetroArch once."
     }
 
     fun show(on: Boolean) { removeCallbacks(ask); visibility = if (on) View.VISIBLE else View.GONE; if (on) { misses = 0; keys.visibility = View.VISIBLE; help.visibility = View.GONE; post(ask) } }

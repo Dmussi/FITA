@@ -150,7 +150,9 @@ On a dual-screen handheld the second screen opens by itself. It shows the box, s
 
 While you play in RetroArch, the second screen has a **Game controls** page beside the guide: pause, fast forward, save and load a state, change the slot, take a screenshot, open RetroArch's menu, restart or quit. Loading, restarting and quitting take two taps.
 
-RetroArch has to listen first. In RetroArch, turn on **Settings > Network > Network Commands**, then close it once.
+RetroArch has to listen first, and **RetroArch 1.22.2 and older can't do that on Android**: the switch is in its menu, but it does nothing and isn't remembered. You need a newer one. Until the next stable version is out, that is the nightly version from [RetroArch's site](https://buildbot.libretro.com/nightly/android/).
+
+Then turn on **Settings > Network > Network Commands** in RetroArch, check that the port is **55355**, and close it once.
 
 Turn it off or on in **Settings > Second Screen**.
 
