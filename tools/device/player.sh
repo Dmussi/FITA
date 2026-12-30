@@ -5,7 +5,7 @@ mkdir -p start; slow= again=
 adb install -r "$1" || exit 1
 # Small: it draws on the processor. Too slow for Android now and then, which
 # is said but stops nothing. FITA closing does.
-adb shell wm size 720x1280; adb shell wm density 267
+adb shell wm size 1280x720; adb shell wm density 267
 adb shell settings put global hide_error_dialogs 1
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c; adb logcat -b crash -c
@@ -63,7 +63,7 @@ for n in 1 2; do
   adb shell ps -A | grep "$P"; adb shell dumpsys activity activities | grep -m3 -i resumed
   echo "STATUS: $(ask GET_STATUS)"; ask SAVE_STATE; up "3$n-saved" 3
   ask MENU_TOGGLE; up "3$n-menu" 4; ask MENU_TOGGLE; sleep 1
-  ask QUIT; ask QUIT; up "3$n-after" 10
+  timeout 6 adb shell "(printf QUIT; sleep 0.2; printf QUIT) | timeout 3 nc -u -w 2 127.0.0.1 55377" < /dev/null; up "3$n-after" 10
   adb shell dumpsys activity activities | grep -m3 -i resumed
 done
 adb shell "ls -lR /sdcard/RetroArch | head -40; head -c 600 /sdcard/Android/data/$P/files/player.cfg; grep -c = /sdcard/Android/data/$P/files/player.cfg; grep network_cmd /sdcard/Android/data/$P/files/player.cfg"

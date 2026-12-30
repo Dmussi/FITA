@@ -73,7 +73,9 @@ object Player {
         val old = if (f.isFile) f.readLines() else listOf(
             // The small menu: it needs no pictures.
             "menu_driver = \"rgui\"", "input_menu_toggle_gamepad_combo = \"4\"", "input_overlay_enable = \"false\"",
-            "config_save_on_exit = \"true\"", "video_driver = \"${if (Bars(c).driver == app.mussi.fita.core.Mirror.Driver.VULKAN) "vulkan" else "gl"}\"",
+            "config_save_on_exit = \"true\"",
+            // What a game saved is written soon, also when the game is never quit.
+            "autosave_interval = \"10\"", "video_driver = \"${if (Bars(c).driver == app.mussi.fita.core.Mirror.Driver.VULKAN) "vulkan" else "gl"}\"",
             "notification_show_autoconfig = \"false\"", "notification_show_config_override_load = \"false\"", "notification_show_remap_load = \"false\"")
         val mine = mapOf("network_cmd_enable" to "true", "network_cmd_port" to "$PORT",
             // The second screen can be touched, and the game goes on.
