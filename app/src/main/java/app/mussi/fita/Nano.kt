@@ -132,8 +132,18 @@ object Nano {
         android.util.Log.i("FITA", "Nano: FITA wasn't shown")
     }
 
-    /** Nano's home over all, as when an app was closed. */
-    fun home() = set("sys.gammaos.nano.restart", "1")
+    /**
+     * To Nano's home. Since the first app was opened it waits, hidden, over
+     * Android: it is shown and FITA closes, as with any app the player leaves.
+     * Starting the one from before that again would leave both without a picture.
+     */
+    fun home(from: Activity) {
+        kotlin.concurrent.thread(isDaemon = true, name = "fita-nano-home") {
+            if (get("init.svc.gammaos-nano-overlay") == "running") { set("sys.gammaos.nano.overlay_wallpaper", "1"); set("sys.gammaos.nano.show_overlay", "0"); set("sys.gammaos.nano.show_overlay", "1") }
+            else set("sys.gammaos.nano.restart", "1")
+            Handler(Looper.getMainLooper()).post { if (!from.isDestroyed) from.finishAndRemoveTask() }
+        }
+    }
 }
 
 /** Black, and waits: in front of it Nano's emulator has the screen. When that is over FITA comes back as from any other game. */

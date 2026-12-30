@@ -462,7 +462,7 @@ class MainActivity : Activity() {
     private fun unsure(title: String, whenever: String, tell: (Boolean) -> Unit) {
         val menu = GlassMenu(this, title, "Can you see this? If nothing is pressed for 20 seconds, Nano's home comes back and FITA won't take its place $whenever.", R.drawable.capy_thinking)
         var answered = false
-        val giveUp = Runnable { if (!answered) { answered = true; Record.note("Nobody saw FITA"); tell(false); kotlin.concurrent.thread(isDaemon = true) { Nano.home() }; if (!isDestroyed) menu.dismiss() } }
+        val giveUp = Runnable { if (!answered) { answered = true; Record.note("Nobody saw FITA"); tell(false); if (!isDestroyed) menu.dismiss(); Nano.home(this) } }
         menu.row("Yes, I See It") { if (!answered) { answered = true; tell(true) } }
         menu.setOnDismissListener { if (!answered) { answered = true; tell(true) }; foot.removeCallbacks(giveUp) }
         menu.open(); foot.postDelayed(giveUp, 20_000)
@@ -627,7 +627,7 @@ class MainActivity : Activity() {
             }
             else { if (on) toast("The next time the device starts, Nano's home shows first and FITA follows."); settings(menu.at) }
         }
-        if (Nano.here) menu.row("Go to Nano's Home") { kotlin.concurrent.thread(isDaemon = true) { Nano.home() } }
+        if (Nano.here) menu.row("Go to Nano's Home") { Nano.home(this) }
         if (Nano.here) menu.row("After a Nano Game", if (Nano.comesBack(this)) "Back to FITA" else "Nano's Home") { Nano.comesBack(this, !Nano.comesBack(this)); settings() }
         Record.read(this)?.let { all -> menu.row("What FITA Did in the Last Game") { record(all) } }
         menu.row("Credits") { credits() }
