@@ -51,6 +51,19 @@ jobs:
       - name: Build Syncthing
         if: steps.syncthing.outputs.cache-hit != 'true'
         run: bash tools/syncthing/build.sh ${{ steps.engine.outputs.abis }}
+      # FITA's own player, from RetroArch's source. Built once for each version of it, then kept.
+      - uses: actions/cache@v4
+        id: player
+        with:
+          path: |
+            app/src/main/jniLibs/*/libretroarch-activity.so
+            app/src/main/assets/player
+          key: player-${{ steps.engine.outputs.abis }}-${{ hashFiles('tools/retroarch/build.sh') }}
+      - name: Build the player
+        if: steps.player.outputs.cache-hit != 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;22.0.7026061" > /dev/null
+          RETROARCH_NDK="$ANDROID_HOME/ndk/22.0.7026061" bash tools/retroarch/build.sh ${{ steps.engine.outputs.abis }}
       - run: gradle :core:test :app:assembleDebug :app:assembleRelease
         env:
           FITA_PREVIEW_KEY: /home/runner/.android/debug.keystore
@@ -83,7 +96,7 @@ jobs:
                   print('Secret:', c, b.get('error'), '(authorization_pending is right)')
           PY
       - name: Syncthing is in both
-        run: for a in debug/app-debug release/app-release-unsigned; do unzip -l app/build/outputs/apk/$a.apk | grep "lib/arm64-v8a/libsyncthing.so"; ls -l app/build/outputs/apk/$a.apk; done
+        run: for a in debug/app-debug release/app-release-unsigned; do unzip -l app/build/outputs/apk/$a.apk | grep "lib/arm64-v8a/libsyncthing.so"; unzip -l app/build/outputs/apk/$a.apk | grep "lib/arm64-v8a/libretroarch-activity.so"; ls -l app/build/outputs/apk/$a.apk; done
       - name: Preview's key
         run: $(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1) verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep SHA-256
       - name: Report provider availability
@@ -142,7 +155,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: sh tools/device/${{ startsWith(github.ref, 'refs/heads/check/themes') && 'themes' || startsWith(github.ref, 'refs/heads/check/decor') && 'decor' || startsWith(github.ref, 'refs/heads/check/apps') && 'apps' || startsWith(github.ref, 'refs/heads/check/syncpair') && 'pair' || startsWith(github.ref, 'refs/heads/check/sync') && 'sync' || startsWith(github.ref, 'refs/heads/check/speed') && 'speed' || startsWith(github.ref, 'refs/heads/check/shots') && 'shots' || startsWith(github.ref, 'refs/heads/check/board') && 'board' || 'start' }}.sh apk/app-debug.apk
+          script: sh tools/device/${{ startsWith(github.ref, 'refs/heads/check/themes') && 'themes' || startsWith(github.ref, 'refs/heads/check/decor') && 'decor' || startsWith(github.ref, 'refs/heads/check/apps') && 'apps' || startsWith(github.ref, 'refs/heads/check/syncpair') && 'pair' || startsWith(github.ref, 'refs/heads/check/sync') && 'sync' || startsWith(github.ref, 'refs/heads/check/speed') && 'speed' || startsWith(github.ref, 'refs/heads/check/shots') && 'shots' || startsWith(github.ref, 'refs/heads/check/board') && 'board' || startsWith(github.ref, 'refs/heads/check/player') && 'player' || 'start' }}.sh apk/app-debug.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:

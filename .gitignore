@@ -7,3 +7,5 @@ local.properties
 .kotlin/
 __pycache__/
 app/src/main/jniLibs/
+# RetroArch, built by tools/retroarch
+app/src/main/assets/player/

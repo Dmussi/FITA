@@ -1,0 +1,35 @@
+#!/bin/bash
+# Builds the RetroArch inside FITA from its own source:
+#   bash tools/retroarch/build.sh arm64-v8a [x86_64]
+# Needs Android's NDK. The versions and their commits are fixed here.
+# What is different from RetroArch's own app:
+#   - it hears commands (HAVE_COMMAND: RetroArch did the same after 1.22.2)
+#   - no Storage Access Framework: FITA hands it real paths
+#   - its screen on Android is FITA's (PlayerActivity.kt)
+set -euo pipefail
+VERSION=v1.22.2
+COMMIT=69a4f0ea1e8aaf442ae4858f2e7f2b31a1776576
+here="$(cd "$(dirname "$0")/../.." && pwd)"
+ndk="${RETROARCH_NDK:?Where NDK 22 is}"
+src="$(mktemp -d)"; trap 'rm -rf "$src"' EXIT
+git clone -q --depth 1 -b "$VERSION" https://github.com/libretro/RetroArch "$src/ra"
+[[ "$(git -C "$src/ra" rev-parse HEAD)" == "$COMMIT" ]] || { echo "Not the RetroArch FITA knows"; exit 1; }
+mk="$src/ra/pkg/android/phoenix-common/jni/Android.mk"
+sed -i 's/-DHAVE_NETWORK_CMD \\/-DHAVE_NETWORK_CMD -DHAVE_COMMAND \\/; s/^HAVE_SAF := 1/HAVE_SAF := 0/; s/^LOCAL_LDLIBS += -lOpenSLES -lz/&\nLOCAL_LDFLAGS += -Wl,-z,max-page-size=16384/' "$mk"
+[[ $(grep -c 'HAVE_COMMAND\|^HAVE_SAF := 0\|max-page-size' "$mk") == 3 ]] || { echo "The changes don't fit"; exit 1; }
+"$ndk/ndk-build" -j"$(nproc)" -C "$src/ra/pkg/android/phoenix-common/jni" APP_ABI="$*" APP_PLATFORM=android-28 NDK_OUT="$src/obj" NDK_LIBS_OUT="$src/libs" > "$src/log" 2>&1 || { grep -n "error" "$src/log" | head -40; tail -20 "$src/log"; exit 1; }
+for abi in "$@"; do
+  out="$here/app/src/main/jniLibs/$abi"; mkdir -p "$out"; find "$src/libs/$abi" -name '*.so' -exec cp {} "$out/" \;
+  ls -l "$out"
+done
+
+# How each controller's buttons lie, and what RetroArch knows about each core.
+pick() { git init -q "$src/$1"; git -C "$src/$1" fetch -q --depth 1 "https://github.com/libretro/$1" "${2:-HEAD}"; git -C "$src/$1" checkout -q FETCH_HEAD; echo "$1 $(git -C "$src/$1" rev-parse HEAD)"; }
+pick retroarch-joypad-autoconfig
+pick libretro-core-info
+mkdir -p "$src/pack/autoconfig" "$src/pack/info" "$here/app/src/main/assets/player"
+cp -r "$src/retroarch-joypad-autoconfig/android" "$src/pack/autoconfig/"
+cp "$src/libretro-core-info"/*_libretro.info "$src/pack/info/"
+rm -f "$here/app/src/main/assets/player/pack.zip"
+( cd "$src/pack" && zip -qr -9 "$here/app/src/main/assets/player/pack.zip" . )
+ls -l "$here/app/src/main/assets/player"

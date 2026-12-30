@@ -24,7 +24,9 @@ object Emulators {
     /** One way to play a system here: an app, and for RetroArch a core. */
     class Choice internal constructor(val id: String, val name: String, internal val pkg: String, internal val app: App?, internal val core: String?,
                                         /** One of GammaOS Nano's own, with the core it needs. */
-                                        internal val nano: Nano.Kind? = null, internal val nanoCore: String? = null) { val outside get() = nano != null }
+                                        internal val nano: Nano.Kind? = null, internal val nanoCore: String? = null,
+                                        /** FITA plays it itself. */
+                                        val player: Boolean = false) { val outside get() = nano != null }
 
     private val RETROARCH = listOf("com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32")
     private const val SWITCH = "android.nfc.action.TECH_DISCOVERED"
@@ -110,7 +112,9 @@ object Emulators {
         val nano = Nano.kinds(system).map { Choice("nano:${it.tag}", "${it.title} (Nano)", "", null, null, it) }
         // Its RetroArch comes last: it needs both screens for itself, and FITA's guide has no place beside it.
         val nanoCores = if (Nano.retroArch && here(context, RETROARCH) != null) Systems[system]!!.cores.map { Choice("nano:core:$it", "${coreNames[it] ?: it} (Nano)", here(context, RETROARCH)!!, null, null, Nano.Kind.RETROARCH, it) } else emptyList()
-        return nano + (if (system in coreFirst) cores + own else own + cores) + nanoCores
+        // FITA's own player comes after what the player chose to install, and is there when nothing is.
+        val mine = if (Player.here(context)) Systems[system]!!.cores.map { Choice("fita:$it", "${coreNames[it] ?: it} (Built In)", context.packageName, null, it, player = true) } else emptyList()
+        return nano + (if (system in coreFirst) cores + own else own + cores) + mine + nanoCores
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences("emulators", Context.MODE_PRIVATE)
@@ -128,6 +132,7 @@ object Emulators {
             if (game.path == null) return "Nano can't reach this folder. Pick ROMs on the device or its card."
             Nano.play(activity, choice.nano, game, choice.nanoCore?.let { "/data/data/${choice.pkg}/cores/${it}_libretro_android.so" }); return null
         }
+        if (choice.player) return runCatching { Player.play(activity, choice.core!!, game.path ?: return "FITA can't play from this folder. Pick ROMs on the device or its card.") }.fold({ null }, { "FITA couldn't start this game." })
         val intent = if (choice.core != null) retroArch(choice.pkg, choice.core, game.path ?: return "RetroArch can't reach this folder. Pick ROMs on the device or its card.")
             else open(activity, choice.pkg, choice.app!!, game) ?: return "${choice.name} can't reach this folder."
         return try { activity.startActivity(intent); null }

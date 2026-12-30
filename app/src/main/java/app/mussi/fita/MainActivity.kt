@@ -390,6 +390,26 @@ class MainActivity : Activity() {
     }
 
     private fun start(game: Game) {
+        val mine = Emulators.chosen(this, game.system.id)?.takeIf { it.player && !app.mussi.fita.core.SwitchFiles.native(game.file) } ?: return dress(game)
+        if (!SyncEngine.allowed(this)) {
+            var left = false
+            GlassMenu(this, "Let FITA play it", "To play games itself, FITA needs Android's leave to read your games and write their saves. Turn it on, come back and start the game again.", R.drawable.capy_thinking)
+                .row("Open Android's Settings") { left = true; SyncEngine.allow(this) }.row("Not Now") {}
+                .also { m -> m.setOnDismissListener { shelf.returned() } }.open()
+            return
+        }
+        val get = !Player.has(this, mine.core!!)
+        if (get) { busyTitle.text = "Getting ${mine.name.substringBefore(" (")}…"; busyLine.text = "Only this once"; busy.visibility = View.VISIBLE }
+        kotlin.concurrent.thread(isDaemon = true, name = "fita-player") {
+            val r = runCatching { Player.unpack(this); Player.fetch(this, mine.core) }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (get) busy.visibility = View.GONE
+                r.onSuccess { dress(game) }.onFailure { Record.note("The player isn't ready: ${it.message}"); toast(if (it is java.io.IOException) "FITA needs the internet to get this emulator, only the first time." else it.message ?: "It didn't work."); shelf.returned() }
+            }
+        }
+    }
+    private fun dress(game: Game) {
         val core = if (bars.on) Emulators.chosen(this, game.system.id)?.core else null
         if (core == null || bars.worn(core, game.system.id)) return go(game)
         kotlin.concurrent.thread(isDaemon = true) { runCatching { bars.dress(core, game.system.id) }; runOnUiThread { if (!isDestroyed) go(game) } }
@@ -400,7 +420,7 @@ class MainActivity : Activity() {
         Record.start(this, "${game.system.name} with ${Emulators.chosen(this, game.system.id)?.name}, on Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MODEL}")
         // Nano's own emulators take both screens, and nothing of Android's is seen over them.
         val outside = Emulators.chosen(this, game.system.id)?.outside == true
-        ControlsView.wanted = Emulators.chosen(this, game.system.id)?.core != null
+        Emulators.chosen(this, game.system.id).let { ControlsView.wanted = it?.core != null; Commands.port = if (it?.player == true) Player.PORT else 55355 }
         if (both || outside) second.aside() else second.beside()
         plays.start(game)
         DriveSync.halt = true
@@ -1289,7 +1309,7 @@ class MainActivity : Activity() {
         GlassMenu(this, "Credits", "FITA and Cappy the capybara are made by Diego Mussi, with ChatGPT and Claude. FITA is free software under the GNU GPL, version 3.\n\n" +
             "Cartridge art for Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, Lynx, " +
             "Neo Geo Pocket and WonderSwan: slot. for Android by Baggio94, a port of slot. by Brandon Kowalski, with artwork by Markus. GPL-3.0.\n\n" +
-            "Syncing is done by Syncthing, by the Syncthing Authors, MPL-2.0.\n\nCovers, game details and RetroArch's shaders come from libretro, and game details from ScreenScraper too.\n\nThe flags are from flag-icons by Panayiotis Lipiridis, MIT.\n\nConsole and game names, designs and covers belong to their makers. FITA isn't connected with them.", R.drawable.capy_wink)
+            "Games marked Built In are played by RetroArch, by the libretro team, GPL-3.0, built with small changes, and each core is by its own makers under its own licence.\n\nSyncing is done by Syncthing, by the Syncthing Authors, MPL-2.0.\n\nCovers, game details and RetroArch's shaders come from libretro, and game details from ScreenScraper too.\n\nThe flags are from flag-icons by Panayiotis Lipiridis, MIT.\n\nConsole and game names, designs and covers belong to their makers. FITA isn't connected with them.", R.drawable.capy_wink)
             .row("FITA on GitHub", "Source and licences") { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Dmussi/FITA"))) } }
             .row("Close") {}
             .open(1)
