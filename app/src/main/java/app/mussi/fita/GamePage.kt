@@ -167,7 +167,7 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
         list?.let { removeView(it) }; list = null; scroll.visibility = if (on) View.GONE else View.VISIBLE
         if (!on) return
         val first = listOf("handheld", "crt", "scanlines")
-        val groups = bars.shaders.groupBy { it.substringBefore('/') }.toList().sortedBy { (k, _) -> first.indexOf(k).let { if (it < 0) 9 else it } }
+        val groups = bars.shaders.groupBy { it.substringBefore('/', "misc") }.toList().sortedBy { (k, _) -> first.indexOf(k).let { if (it < 0) 9 else it } }
         val recent = bars.recent
         if (kind.isEmpty() || kind == RECENT && recent.isEmpty()) kind = if (recent.isEmpty()) "handheld" else RECENT
         fun chip(says: String, lit: Boolean, does: () -> Unit) = Glass.text(context, 14f, bold = true).apply { text = says; gravity = Gravity.CENTER; setPadding(dp(14), 0, dp(14), 0); background = tinted(lit, 20); setTextColor(if (lit) Glass.MINT else Glass.INK); pressed(does) }
@@ -178,7 +178,7 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
         val chips = LinearLayout(context).apply {
             fun add(v: View) = addView(v, LinearLayout.LayoutParams(-2, dp(38)).apply { rightMargin = dp(8) })
             if (recent.isNotEmpty()) add(chip("Recent", kind == RECENT) { kind = RECENT; shaders(true) })
-            for ((k, all) in groups) add(chip(Slang.kind(all.first()), kind == k) { kind = k; shaders(true) })
+            for ((k, all) in groups) add(chip(Slang.kind(all.firstOrNull { '/' in it } ?: all.first()), kind == k) { kind = k; shaders(true) })
         }
         list = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL

@@ -7,6 +7,7 @@
 #   - no Storage Access Framework: FITA hands it real paths
 #   - with "Pause when not in focus" off it goes on when the other screen is touched
 #   - it tells how the game is going (FITA_GAME) and takes a save slot by its number (FITA_SLOT)
+#   - no command is lost: each is kept until RetroArch has acted on it
 #   - its screen on Android is FITA's (PlayerActivity.kt)
 set -euo pipefail
 VERSION=v1.22.2
@@ -99,6 +100,41 @@ bool command_fita_slot(command_t *cmd, const char* arg)
 
 bool command_get_status(command_t *cmd, const char* arg)
 {""")
+put("input/input_driver.c", """void input_driver_poll(void)
+{
+""", """/* Input is polled more than once a frame. A command is kept until it was looked at. */
+static bool fita_heard = true;
+
+void input_driver_poll(void)
+{
+""")
+put("input/input_driver.c", """         memset(input_st->command[i]->state,
+                0, sizeof(input_st->command[i]->state));
+
+         input_st->command[i]->poll(
+            input_st->command[i]);
+      }
+   }
+""", """         if (fita_heard)
+            memset(input_st->command[i]->state,
+                   0, sizeof(input_st->command[i]->state));
+
+         input_st->command[i]->poll(
+            input_st->command[i]);
+      }
+   }
+   fita_heard = false;
+""")
+put("runloop.c", """   input_driver_collect_system_input(input_st, settings, &current_bits);
+""", """   input_driver_collect_system_input(input_st, settings, &current_bits);
+   fita_input_heard();
+""")
+put("input/input_driver.h", """void input_driver_collect_system_input(input_driver_state_t *input_st,""", """void fita_input_heard(void);
+
+void input_driver_collect_system_input(input_driver_state_t *input_st,""")
+put("input/input_driver.c", """void input_driver_collect_system_input(input_driver_state_t *input_st,""", """void fita_input_heard(void) { fita_heard = true; }
+
+void input_driver_collect_system_input(input_driver_state_t *input_st,""")
 put("command.c", """#include "autosave.h"
 """, """#include <features/features_cpu.h>
 #include "autosave.h"
