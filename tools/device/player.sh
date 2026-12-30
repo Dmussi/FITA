@@ -58,14 +58,19 @@ adb shell am start -W -n $A; up 10-consoles 9
 play; up 20-asks-leave 6; key 97 3
 adb shell appops set $P MANAGE_EXTERNAL_STORAGE allow; sleep 2
 adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10
-for n in 1 2; do
-  play; up "3$n-getting" 1; up "3$n-game" 40
-  adb shell ps -A | grep "$P"; adb shell dumpsys activity activities | grep -m3 -i resumed
-  echo "STATUS: $(ask GET_STATUS)"; ask SAVE_STATE; up "3$n-saved" 3
-  ask MENU_TOGGLE; up "3$n-menu" 4; ask MENU_TOGGLE; sleep 1
-  timeout 6 adb shell "(printf QUIT; sleep 0.2; printf QUIT) | timeout 3 nc -u -w 2 127.0.0.1 55377" < /dev/null; up "3$n-after" 10
-  adb shell dumpsys activity activities | grep -m3 -i resumed
-done
+focus() { echo "FOCUS $1:"; adb shell dumpsys window displays | grep -i "mCurrentFocus\|mFocusedApp\|TopFocusedDisplay" ; adb shell dumpsys window | grep -i "mTopFocusedDisplayId\|topFocusedDisplay"; }
+adb shell settings put global overlay_display_devices 720x540/160; sleep 4
+D=$(adb shell dumpsys display | grep -o "mDisplayId=[0-9]*" | sort -u | grep -v "=0" | head -1 | cut -d= -f2); echo "SECOND SCREEN $D"
+adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10; up 40-two-screens
+play; up 41-game 40; focus before
+echo "STATUS untouched: $(ask GET_STATUS)"
+adb shell input -d $D tap 360 200; up 42-touched 4; focus after
+echo "STATUS touched: $(ask GET_STATUS)"
+up 43-controls 8
+for y in 60 110 160; do adb shell input -d $D tap 180 $y; up "44-tap-$y" 4; echo "STATUS after $y: $(ask GET_STATUS)"; done
+adb shell input keyevent 96; focus keys
+adb shell input keyevent 3; up 45-home 5; echo "STATUS behind: $(ask GET_STATUS)"
+adb shell run-as $P cat files/last-game.txt
 adb shell "ls -lR /sdcard/RetroArch | head -40; head -c 600 /sdcard/Android/data/$P/files/player.cfg; grep -c = /sdcard/Android/data/$P/files/player.cfg; grep network_cmd /sdcard/Android/data/$P/files/player.cfg"
 adb logcat -d -v time | grep -i "RetroArch\|libretro\|linker\|dlopen" | tail -80
 adb logcat -d -v time > start/log.txt

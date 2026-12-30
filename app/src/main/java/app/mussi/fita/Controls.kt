@@ -22,9 +22,13 @@ object Commands {
     /** One after the other, with a little time between. */
     fun send(vararg all: String) = line.execute { runCatching { DatagramSocket().use { s -> all.forEachIndexed { n, c -> if (n > 0) Thread.sleep(180); s.say(c) } } } }
 
+    /** What was wrong when nothing was heard. */
+    @Volatile var why = ""
     /** What RetroArch says it is doing, or null when it doesn't listen. */
     fun status(then: (String?) -> Unit) = line.execute {
-        then(runCatching { DatagramSocket().use { s -> s.soTimeout = 500; s.say("GET_STATUS"); val p = DatagramPacket(ByteArray(1024), 1024); s.receive(p); String(p.data, 0, p.length).trim() } }.getOrNull())
+        val r = runCatching { DatagramSocket().use { s -> s.soTimeout = 500; s.say("GET_STATUS"); val p = DatagramPacket(ByteArray(1024), 1024); s.receive(p); String(p.data, 0, p.length).trim() } }
+        r.exceptionOrNull()?.let { why = it.javaClass.simpleName + (it.message?.let { m -> ": $m" } ?: "") }
+        then(r.getOrNull())
     }
 }
 
@@ -79,6 +83,7 @@ class ControlsView(context: Context) : LinearLayout(context) {
         if (s != null) { misses = 0; mark("PAUSED" in s) } else misses++
         // Not at the first silence: the game may still be starting.
         val deaf = misses >= 3
+        if (misses == 3) Record.note("The game doesn't answer on ${Commands.port}: ${Commands.why}")
         keys.visibility = if (deaf) View.GONE else View.VISIBLE; help.visibility = if (deaf) View.VISIBLE else View.GONE
         help.text = if (Commands.port == Player.PORT) "The game doesn't answer FITA." else "RetroArch isn't listening to FITA.\n\nRetroArch 1.22.2 and older can't do this on Android, even with the switch on. It needs a newer RetroArch: today that is the nightly version from retroarch.com. The emulators marked Built In can do it already.\n\nThen turn on Settings > Network > Network Commands, with port 55355, and close RetroArch once."
     }

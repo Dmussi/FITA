@@ -5,6 +5,7 @@
 # What is different from RetroArch's own app:
 #   - it hears commands (HAVE_COMMAND: RetroArch did the same after 1.22.2)
 #   - no Storage Access Framework: FITA hands it real paths
+#   - with "Pause when not in focus" off it goes on when the other screen is touched
 #   - its screen on Android is FITA's (PlayerActivity.kt)
 set -euo pipefail
 VERSION=v1.22.2
@@ -17,6 +18,35 @@ git clone -q --depth 1 -b "$VERSION" https://github.com/libretro/RetroArch "$src
 mk="$src/ra/pkg/android/phoenix-common/jni/Android.mk"
 sed -i 's/-DHAVE_NETWORK_CMD \\/-DHAVE_NETWORK_CMD -DHAVE_COMMAND \\/; s/^HAVE_SAF := 1/HAVE_SAF := 0/; s/^LOCAL_LDLIBS += -lOpenSLES -lz/&\nLOCAL_LDFLAGS += -Wl,-z,max-page-size=16384/' "$mk"
 [[ $(grep -c 'HAVE_COMMAND\|^HAVE_SAF := 0\|max-page-size' "$mk") == 3 ]] || { echo "The changes don't fit"; exit 1; }
+python3 - "$src/ra/input/drivers/android_input.c" <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+def put(old, new):
+    global s
+    assert s.count(old) == 1, old
+    s = s.replace(old, new)
+# Behind another app it still has to stop: before Android takes its window away.
+put("""         android_app->activityState = cmd;
+         scond_broadcast(android_app->cond);
+         slock_unlock(android_app->mutex);
+""", """         android_app->activityState = cmd;
+         if (cmd == APP_CMD_PAUSE && !config_get_ptr()->bools.pause_nonactive)
+            android_app->unfocused = true;
+         scond_broadcast(android_app->cond);
+         slock_unlock(android_app->mutex);
+         if (cmd == APP_CMD_PAUSE && !config_get_ptr()->bools.pause_nonactive)
+         {
+            runloop_state_get_ptr()->flags |= (RUNLOOP_FLAG_PAUSED | RUNLOOP_FLAG_IDLE);
+            video_driver_set_stub_frame();
+         }
+""")
+put("""      case APP_CMD_LOST_FOCUS:
+""", """      case APP_CMD_LOST_FOCUS:
+         if (!config_get_ptr()->bools.pause_nonactive)
+            break;
+""")
+open(p, "w").write(s)
+PY
 "$ndk/ndk-build" -j"$(nproc)" -C "$src/ra/pkg/android/phoenix-common/jni" APP_ABI="$*" APP_PLATFORM=android-28 NDK_OUT="$src/obj" NDK_LIBS_OUT="$src/libs" > "$src/log" 2>&1 || { grep -n "error" "$src/log" | head -40; tail -20 "$src/log"; exit 1; }
 for abi in "$@"; do
   out="$here/app/src/main/jniLibs/$abi"; mkdir -p "$out"; find "$src/libs/$abi" -name '*.so' -exec cp {} "$out/" \;
