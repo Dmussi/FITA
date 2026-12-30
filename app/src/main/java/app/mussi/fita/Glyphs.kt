@@ -8,7 +8,7 @@ import android.graphics.RectF
 import android.view.View
 
 /** Quick Settings' little pictures, drawn in one colour. */
-enum class Glyph { WIFI, WIFI_OFF, BLUETOOTH, QUIET, GEAR, BELL, BATTERY, SUN_LOW, SUN_HIGH, SOUND_LOW, SOUND_HIGH, SCREENS, MOON, SPEED, FAN, EQUALIZER, LINES }
+enum class Glyph { WIFI, WIFI_OFF, BLUETOOTH, QUIET, GEAR, BELL, BATTERY, SUN_LOW, SUN_HIGH, SOUND_LOW, SOUND_HIGH, SCREENS, MOON, SPEED, FAN, EQUALIZER, LINES, FAST, SLOW, PAUSE, PLAY, MUTED, SHUTTER, ROWS, AGAIN, SAVE, LOAD, LEAVE, FPS }
 
 object Glyphs {
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -79,6 +79,41 @@ object Glyphs {
                 canvas.drawRoundRect(RectF(X(0.12f), Y(0.18f), X(0.88f), Y(0.82f)), s * 0.08f, s * 0.08f, pen)
                 pen.strokeWidth = s * 0.05f
                 for (n in 1..3) canvas.drawLine(X(0.24f), Y(0.18f + n * 0.16f), X(0.76f), Y(0.18f + n * 0.16f), pen)
+            }
+            Glyph.FAST -> for (n in 0..1) canvas.drawPath(Path().apply { moveTo(X(0.26f + n * 0.26f), Y(0.26f)); lineTo(X(0.48f + n * 0.26f), Y(0.5f)); lineTo(X(0.26f + n * 0.26f), Y(0.74f)) }, pen)
+            Glyph.SLOW -> {
+                canvas.drawCircle(X(0.5f), Y(0.56f), s * 0.3f, pen)
+                canvas.drawLine(X(0.5f), Y(0.56f), X(0.5f), Y(0.38f), pen); canvas.drawLine(X(0.4f), Y(0.12f), X(0.6f), Y(0.12f), pen)
+            }
+            Glyph.PAUSE -> { pen.strokeWidth = s * 0.12f; canvas.drawLine(X(0.37f), Y(0.28f), X(0.37f), Y(0.72f), pen); canvas.drawLine(X(0.63f), Y(0.28f), X(0.63f), Y(0.72f), pen) }
+            Glyph.PLAY -> { pen.style = Paint.Style.FILL_AND_STROKE; canvas.drawPath(Path().apply { moveTo(X(0.36f), Y(0.28f)); lineTo(X(0.72f), Y(0.5f)); lineTo(X(0.36f), Y(0.72f)); close() }, pen) }
+            Glyph.MUTED -> {
+                pen.style = Paint.Style.FILL
+                canvas.drawPath(Path().apply { moveTo(X(0.12f), Y(0.4f)); lineTo(X(0.28f), Y(0.4f)); lineTo(X(0.48f), Y(0.22f)); lineTo(X(0.48f), Y(0.78f)); lineTo(X(0.28f), Y(0.6f)); lineTo(X(0.12f), Y(0.6f)); close() }, pen)
+                pen.style = Paint.Style.STROKE
+                canvas.drawLine(X(0.62f), Y(0.38f), X(0.86f), Y(0.62f), pen); canvas.drawLine(X(0.86f), Y(0.38f), X(0.62f), Y(0.62f), pen)
+            }
+            Glyph.SHUTTER -> {
+                canvas.drawPath(Path().apply { moveTo(X(0.14f), Y(0.3f)); lineTo(X(0.32f), Y(0.3f)); lineTo(X(0.4f), Y(0.18f)); lineTo(X(0.6f), Y(0.18f)); lineTo(X(0.68f), Y(0.3f)); lineTo(X(0.86f), Y(0.3f)); lineTo(X(0.86f), Y(0.8f)); lineTo(X(0.14f), Y(0.8f)); close() }, pen)
+                canvas.drawCircle(X(0.5f), Y(0.54f), s * 0.14f, pen)
+            }
+            Glyph.ROWS -> for (n in 0..2) canvas.drawLine(X(0.22f), Y(0.3f + n * 0.2f), X(0.78f), Y(0.3f + n * 0.2f), pen)
+            Glyph.AGAIN -> {
+                canvas.drawArc(RectF(X(0.2f), Y(0.2f), X(0.8f), Y(0.8f)), -40f, 290f, false, pen)
+                canvas.drawPath(Path().apply { moveTo(X(0.76f), Y(0.1f)); lineTo(X(0.74f), Y(0.33f)); lineTo(X(0.52f), Y(0.3f)) }, pen)
+            }
+            Glyph.SAVE, Glyph.LOAD -> {
+                canvas.drawPath(Path().apply { moveTo(X(0.18f), Y(0.56f)); lineTo(X(0.18f), Y(0.82f)); lineTo(X(0.82f), Y(0.82f)); lineTo(X(0.82f), Y(0.56f)) }, pen)
+                canvas.drawLine(X(0.5f), Y(0.16f), X(0.5f), Y(0.6f), pen); val tip = if (glyph == Glyph.SAVE) 0.62f else 0.14f; val back = if (glyph == Glyph.SAVE) 0.44f else 0.32f
+                canvas.drawPath(Path().apply { moveTo(X(0.32f), Y(back)); lineTo(X(0.5f), Y(tip)); lineTo(X(0.68f), Y(back)) }, pen)
+            }
+            Glyph.LEAVE -> {
+                canvas.drawPath(Path().apply { moveTo(X(0.5f), Y(0.16f)); lineTo(X(0.18f), Y(0.16f)); lineTo(X(0.18f), Y(0.84f)); lineTo(X(0.5f), Y(0.84f)) }, pen)
+                canvas.drawLine(X(0.42f), Y(0.5f), X(0.86f), Y(0.5f), pen); canvas.drawPath(Path().apply { moveTo(X(0.68f), Y(0.32f)); lineTo(X(0.86f), Y(0.5f)); lineTo(X(0.68f), Y(0.68f)) }, pen)
+            }
+            Glyph.FPS -> {
+                pen.style = Paint.Style.FILL; pen.textSize = s * 0.4f; pen.textAlign = Paint.Align.CENTER; pen.isFakeBoldText = true
+                canvas.drawText("FPS", X(0.5f), Y(0.64f), pen); pen.isFakeBoldText = false
             }
             Glyph.GEAR -> {
                 canvas.drawCircle(X(0.5f), Y(0.5f), s * 0.12f, pen)

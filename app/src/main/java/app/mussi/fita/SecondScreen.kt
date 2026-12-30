@@ -333,13 +333,17 @@ class SecondView(context: Context) : FrameLayout(context) {
         GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             // On the guide's page the page itself is the button.
-            override fun onSingleTapUp(e: MotionEvent): Boolean { val c = cappy; if (c != null) (c.getChildAt(0) as CompanyView).touch(e.x, e.y) else if (card.isShown && e.y < title.top) open() else if ((controls.isShown || device?.isShown == true) && e.y < dots.top) Unit else turn(1); return true }
+            override fun onSingleTapUp(e: MotionEvent): Boolean { val c = cappy; if (c != null) (c.getChildAt(0) as CompanyView).touch(e.x, e.y) else if (card.isShown && e.y < title.top) open() else if ((controls.isShown || device?.isShown == true || own?.isShown == true) && e.y < dots.top) Unit else turn(1); return true }
             override fun onFling(a: MotionEvent?, b: MotionEvent, vx: Float, vy: Float): Boolean {
-                if (device?.held != true && abs(vx) > abs(vy) * 1.3f) turn(if (vx < 0) 1 else -1)
+                if (device?.held != true && own?.held != true && abs(vx) > abs(vy) * 1.3f) turn(if (vx < 0) 1 else -1)
                 return true
             }
         })
     }
+    /** The game in FITA's own player: it can do more than another app's. */
+    private var own: GamePage? = null
+    private fun own(g: Game) { (own ?: GamePage(context).also { own = it; stage.addView(it, FrameLayout.LayoutParams(-1, -1)) }).show(g) }
+
     /** Dark until it is touched, for playing in bed. The game goes on. */
     private var dark: View? = null
     private fun sleep() {
@@ -435,7 +439,7 @@ class SecondView(context: Context) : FrameLayout(context) {
         // Another game is in front: its guide isn't this one.
         val open = reading != null && reading == (showing as? Showing.OneGame)?.game?.id
         if (!open) { reading = null; shut() }
-        card.visibility = View.GONE; trophies.visibility = View.GONE; controls.show(false); device?.show(false); line.visibility = View.VISIBLE
+        card.visibility = View.GONE; trophies.visibility = View.GONE; controls.show(false); own?.show(null); device?.show(false); line.visibility = View.VISIBLE
         // Under the guide she would only cost the game its speed.
         val with = (showing as? Showing.OneGame)?.game?.takeIf { here && !open && SecondActivity.beside && wanted }
         if (with != null) { trophies.show(null); visit(with, pages(with).joinToString(" ") { if (it == Page.CAPPY) "●" else "○" } + "   Swipe for more"); return }
@@ -459,7 +463,8 @@ class SecondView(context: Context) : FrameLayout(context) {
                 line.text = listOf(if (at == Page.ABOUT || g.facts.isBlank()) g.system.name else g.facts, now.played).filter { it.isNotBlank() }.joinToString("\n")
                 dots.text = if (all.size < 2) "" else all.joinToString(" ") { if (it == at) "●" else "○" } + "   " + at.title
                 if (at == Page.PLAY) {
-                    picture.visibility = View.GONE; scroll.visibility = View.GONE; line.visibility = View.GONE; controls.show(true)
+                    picture.visibility = View.GONE; scroll.visibility = View.GONE; line.visibility = View.GONE
+                    if (Commands.target == Player.PORT) { title.visibility = View.GONE; own(g) } else controls.show(true)
                 } else if (at == Page.DEVICE) {
                     picture.visibility = View.GONE; scroll.visibility = View.GONE; line.visibility = View.GONE; title.visibility = View.GONE; device()
                 } else if (at == Page.ABOUT) {

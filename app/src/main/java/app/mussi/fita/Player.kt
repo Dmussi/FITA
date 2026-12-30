@@ -79,7 +79,9 @@ object Player {
             "notification_show_autoconfig = \"false\"", "notification_show_config_override_load = \"false\"", "notification_show_remap_load = \"false\"")
         val mine = mapOf("network_cmd_enable" to "true", "network_cmd_port" to "$PORT",
             // The second screen can be touched, and the game goes on.
-            "pause_nonactive" to "false")
+            "pause_nonactive" to "false",
+            // The pictures of the save states on FITA's page.
+            "savestate_thumbnail_enable" to "true")
         val next = old.filter { it.substringBefore('=').trim() !in mine } + mine.map { (k, v) -> "$k = \"$v\"" }
         if (next != old) { f.parentFile!!.mkdirs(); f.writeText(next.joinToString("\n", postfix = "\n")) }
         return f

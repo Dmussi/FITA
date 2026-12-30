@@ -154,6 +154,10 @@ class Bars(context: Context) {
             }
         } finally { hands.shutdownNow() }
     }
+    /** Where a fetched shader is. FITA's own player reads it there. */
+    fun file(path: String) = File(home(path), path)
+    /** Tried last, first in the lists. */
+    fun tried(path: String) = prefs.edit().putString("recent", (listOf(path) + recent.filter { it != path }).take(6).joinToString("\n")).apply()
     private val placed = HashSet<String>()
     /** Puts a shader that was fetched in RetroArch's folder, once while FITA runs. */
     @Synchronized private fun place(path: String) {

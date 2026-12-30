@@ -6,6 +6,7 @@
 #   - it hears commands (HAVE_COMMAND: RetroArch did the same after 1.22.2)
 #   - no Storage Access Framework: FITA hands it real paths
 #   - with "Pause when not in focus" off it goes on when the other screen is touched
+#   - it tells how the game is going (FITA_GAME) and takes a save slot by its number (FITA_SLOT)
 #   - its screen on Android is FITA's (PlayerActivity.kt)
 set -euo pipefail
 VERSION=v1.22.2
@@ -46,6 +47,62 @@ put("""      case APP_CMD_LOST_FOCUS:
             break;
 """)
 open(p, "w").write(s)
+PY
+python3 - "$src/ra" <<'PY'
+import sys
+def put(name, old, new):
+    p = sys.argv[1] + "/" + name; s = open(p).read()
+    assert s.count(old) == 1, old
+    open(p, "w").write(s.replace(old, new))
+put("command.h", """bool command_get_status(command_t *cmd, const char* arg);
+""", """bool command_get_status(command_t *cmd, const char* arg);
+bool command_fita_game(command_t *cmd, const char* arg);
+bool command_fita_slot(command_t *cmd, const char* arg);
+""")
+put("command.h", """   { "GET_STATUS",       command_get_status,       "No argument" },
+""", """   { "GET_STATUS",       command_get_status,       "No argument" },
+   { "FITA_GAME",        command_fita_game,        "No argument" },
+   { "FITA_SLOT",        command_fita_slot,        "<slot number>" },
+""")
+put("command.c", """bool command_get_status(command_t *cmd, const char* arg)
+{""", """/* FITA_GAME paused fast slow mute shown slot frames microseconds path-of-the-states */
+bool command_fita_game(command_t *cmd, const char* arg)
+{
+   char reply[PATH_MAX_LENGTH + 256];
+   settings_t *settings        = config_get_ptr();
+   runloop_state_t *runloop_st = runloop_state_get_ptr();
+   int _len                    = snprintf(reply, sizeof(reply),
+         "FITA_GAME %d %d %d %d %d %d %llu %lld %s",
+         (runloop_st->flags & RUNLOOP_FLAG_PAUSED)     ? 1 : 0,
+         (runloop_st->flags & RUNLOOP_FLAG_FASTMOTION) ? 1 : 0,
+         (runloop_st->flags & RUNLOOP_FLAG_SLOWMOTION) ? 1 : 0,
+         *(audio_get_bool_ptr(AUDIO_ACTION_MUTE_ENABLE)) ? 1 : 0,
+         settings->bools.video_fps_show ? 1 : 0,
+         settings->ints.state_slot,
+         (unsigned long long)video_state_get_ptr()->frame_count,
+         (long long)cpu_features_get_time_usec(),
+         runloop_st->name.savestate);
+   if (_len <= 0 || _len >= (int)sizeof(reply))
+      return false;
+   cmd->replier(cmd, reply, (size_t)_len);
+   return true;
+}
+
+bool command_fita_slot(command_t *cmd, const char* arg)
+{
+   int slot = (int)strtol(arg, NULL, 10);
+   if (slot < 0 || slot > 999)
+      return false;
+   config_get_ptr()->ints.state_slot = slot;
+   return true;
+}
+
+bool command_get_status(command_t *cmd, const char* arg)
+{""")
+put("command.c", """#include "autosave.h"
+""", """#include <features/features_cpu.h>
+#include "autosave.h"
+""")
 PY
 "$ndk/ndk-build" -j"$(nproc)" -C "$src/ra/pkg/android/phoenix-common/jni" APP_ABI="$*" APP_PLATFORM=android-28 NDK_OUT="$src/obj" NDK_LIBS_OUT="$src/libs" > "$src/log" 2>&1 || { grep -n "error" "$src/log" | head -40; tail -20 "$src/log"; exit 1; }
 for abi in "$@"; do

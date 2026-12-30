@@ -428,6 +428,7 @@ class MainActivity : Activity() {
         if (problem != null) DriveSync.halt = false
         if (problem == null) {
             playing = true; played = game
+            if (Commands.target == Player.PORT) GamePage.dress(this, game.system.id)
             // Without a second screen the guide goes over the game.
             val alone = both || outside || !second.on || second.other() == null
             if (alone && !outside) GuideButton.show(this, game)

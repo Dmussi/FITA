@@ -68,8 +68,8 @@ echo "STATUS untouched: $(ask GET_STATUS)"
 adb shell input -d $D swipe 600 480 100 480 200; up 42-touched 4; focus after
 echo "STATUS touched: $(ask GET_STATUS)"
 up 43-controls 8
-for y in 60 110 160; do adb shell input -d $D tap 180 $y; up "44-tap-$y" 4; echo "STATUS after $y: $(ask GET_STATUS)"; done
-adb shell input -d $D tap 180 90; sleep 2; adb shell appops set $P WRITE_SETTINGS allow
+echo "GAME: $(ask FITA_GAME)"; ask FITA_SLOT 1; ask "FITA_SLOT 1"; ask SAVE_STATE; up 44-saved 5; ask FAST_FORWARD; up 44-fast 4; ask FAST_FORWARD; ask FPS_TOGGLE; up 44-fps 4; ask FPS_TOGGLE; echo "GAME: $(ask FITA_GAME)"; adb shell "ls -lR /sdcard/RetroArch/states"
+adb shell appops set $P WRITE_SETTINGS allow
 adb shell input -d $D swipe 600 480 100 480 200; up 46-device 6; adb shell input -d $D swipe 180 393 500 393 400; up 47-slid 4; adb shell input -d $D tap 280 159; up 48-performance 4; adb shell input -d $D tap 110 159; up 49-dark 3; adb shell input -d $D tap 110 159; up 50-awake 2; adb shell settings get system screen_brightness
 adb shell input keyevent 96; focus keys
 adb shell input keyevent 3; up 45-home 5; echo "STATUS behind: $(ask GET_STATUS)"

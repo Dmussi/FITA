@@ -25,8 +25,8 @@ object Commands {
     /** What was wrong when nothing was heard. */
     @Volatile var why = ""
     /** What RetroArch says it is doing, or null when it doesn't listen. */
-    fun status(then: (String?) -> Unit) = line.execute {
-        val r = runCatching { DatagramSocket().use { s -> s.soTimeout = 500; s.say("GET_STATUS"); val p = DatagramPacket(ByteArray(1024), 1024); s.receive(p); String(p.data, 0, p.length).trim() } }
+    fun status(ask: String = "GET_STATUS", then: (String?) -> Unit) = line.execute {
+        val r = runCatching { DatagramSocket().use { s -> s.soTimeout = 500; s.say(ask); val p = DatagramPacket(ByteArray(8192), 8192); s.receive(p); String(p.data, 0, p.length, Charsets.UTF_8).trim() } }
         r.exceptionOrNull()?.let { why = it.javaClass.simpleName + (it.message?.let { m -> ": $m" } ?: "") }
         then(r.getOrNull())
     }
