@@ -69,6 +69,7 @@ adb shell input -d $D swipe 600 480 100 480 200; up 42-touched 4; focus after
 echo "STATUS touched: $(ask GET_STATUS)"
 up 43-controls 8
 echo "GAME: $(ask FITA_GAME)"; ask FITA_SLOT 1; ask "FITA_SLOT 1"; ask SAVE_STATE; up 44-saved 5; ask FAST_FORWARD; up 44-fast 4; ask FAST_FORWARD; ask FPS_TOGGLE; up 44-fps 4; ask FPS_TOGGLE; echo "GAME: $(ask FITA_GAME)"; adb shell "ls -lR /sdcard/RetroArch/states"
+adb shell input -d $D tap 110 379; up 45-shaders 5; adb shell input -d $D tap 200 200; up 45-shader-on 25; adb shell input -d $D tap 70 90; up 45-shader-back 4
 adb shell appops set $P WRITE_SETTINGS allow
 adb shell input -d $D swipe 600 480 100 480 200; up 46-device 6; adb shell input -d $D swipe 180 393 500 393 400; up 47-slid 4; adb shell input -d $D tap 280 159; up 48-performance 4; adb shell input -d $D tap 110 159; up 49-dark 3; adb shell input -d $D tap 110 159; up 50-awake 2; adb shell settings get system screen_brightness
 adb shell input keyevent 96; focus keys

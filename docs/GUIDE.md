@@ -162,7 +162,9 @@ FITA can play many systems by itself, with nothing else to install. In a game's 
 - Android asks once to let FITA reach your files, so it can read your games and write their saves.
 - It uses the same **RetroArch** folder as RetroArch's own app for saves, save states, BIOS files (`system`) and each core's settings.
 - **Start + Select** opens the emulator's menu.
-- The **Game controls** page works with it right away.
+- On a second screen, the **Game controls** page has your save states as pictures. Tap one, then **Save** or **Load** (Load takes two taps). The buttons below pause, go fast or slow, mute, take a screenshot, restart and open the emulator's menu.
+- The page shows the game's frames a second. **FPS on Top** shows them over the game too.
+- **Shader** lists RetroArch's shaders. Tap one and it's on the game at once. FITA keeps it for that system, and gets it from the internet the first time.
 
 Inside is RetroArch, built from its own source (`tools/retroarch/build.sh`).
 

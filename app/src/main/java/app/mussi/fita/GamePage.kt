@@ -33,7 +33,7 @@ private class Going(val paused: Boolean, val fast: Boolean, val slow: Boolean, v
 
 /** The page beside a game in FITA's own player: its save states as pictures, how fast it runs, and all one would open a menu for. */
 @SuppressLint("ViewConstructor")
-class GamePage(context: Context) : FrameLayout(context) {
+class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(context) {
     private val dp = { v: Int -> Glass.dp(context, v) }
     private var hands = Executors.newSingleThreadExecutor()
     private var game: Game? = null
@@ -125,8 +125,9 @@ class GamePage(context: Context) : FrameLayout(context) {
     private val slow = Round(Glyph.SLOW, "Slow") { Commands.send("SLOWMOTION"); soon() }
     private val mute = Round(Glyph.MUTED, "Mute") { Commands.send("MUTE"); soon() }
     private val shader = Round(Glyph.LINES, "Shader") { shaders(true) }
-    private val shown = Round(Glyph.FPS, "On Screen") { Commands.send("FPS_TOGGLE"); soon() }
+    private val shown = Round(Glyph.FPS, "FPS on Top") { Commands.send("FPS_TOGGLE"); soon() }
     private val shot = Round(Glyph.SHUTTER, "Screenshot") { Commands.send("SCREENSHOT"); say("Saved in RetroArch's screenshots folder") }
+    private val dark = Round(Glyph.MOON, "Sleep Screen") { sleep() }
     private val menu = Round(Glyph.ROWS, "Menu") { Commands.send("MENU_TOGGLE") }
     private val again = Round(Glyph.AGAIN, "Restart", sure = true) { Commands.send("RESET") }
     private val save = Pill(Glyph.SAVE, "Save", false) { val s = slots.getOrNull(slot); Commands.send("FITA_SLOT ${maxOf(slot, 0)}", "SAVE_STATE"); say("Saved to ${s?.n ?: 0}"); postDelayed({ read() }, 900) }
@@ -141,7 +142,7 @@ class GamePage(context: Context) : FrameLayout(context) {
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         addView(strip)
         addView(LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; addView(save.view, LinearLayout.LayoutParams(-2, dp(40)).apply { rightMargin = dp(10) }); addView(load.view, LinearLayout.LayoutParams(-2, dp(40))); addView(says, LinearLayout.LayoutParams(0, dp(40), 1f)) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(10) })
-        for (some in listOf(listOf(pause, fast, slow, mute, again), listOf(shader, shown, shot, menu))) addView(LinearLayout(context).apply { for (b in some) addView(b.view, LinearLayout.LayoutParams(0, -2, 1f)) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+        for (some in listOf(listOf(pause, fast, slow, mute, again), listOf(shader, shown, shot, dark, menu))) addView(LinearLayout(context).apply { for (b in some) addView(b.view, LinearLayout.LayoutParams(0, -2, 1f)) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
     }
     private val scroll = ScrollView(context).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(page) }
 

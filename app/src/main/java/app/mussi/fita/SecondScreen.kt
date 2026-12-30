@@ -342,7 +342,7 @@ class SecondView(context: Context) : FrameLayout(context) {
     }
     /** The game in FITA's own player: it can do more than another app's. */
     private var own: GamePage? = null
-    private fun own(g: Game) { (own ?: GamePage(context).also { own = it; stage.addView(it, FrameLayout.LayoutParams(-1, -1)) }).show(g) }
+    private fun own(g: Game) { (own ?: GamePage(context, ::sleep).also { own = it; stage.addView(it, FrameLayout.LayoutParams(-1, -1)) }).show(g) }
 
     /** Dark until it is touched, for playing in bed. The game goes on. */
     private var dark: View? = null
