@@ -398,7 +398,9 @@ class MainActivity : Activity() {
         // These emulators draw on both screens.
         val both = game.system.id in setOf("nds", "3ds")
         Record.start(this, "${game.system.name} with ${Emulators.chosen(this, game.system.id)?.name}, on Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MODEL}")
-        if (both) second.aside() else second.beside()
+        // Nano's own emulators take both screens, and nothing of Android's is seen over them.
+        val outside = Emulators.chosen(this, game.system.id)?.outside == true
+        if (both || outside) second.aside() else second.beside()
         plays.start(game)
         DriveSync.halt = true
         val problem = Emulators.play(this, game)
@@ -406,8 +408,8 @@ class MainActivity : Activity() {
         if (problem == null) {
             playing = true; played = game
             // Without a second screen the guide goes over the game.
-            val alone = both || !second.on || second.other() == null
-            if (alone) GuideButton.show(this, game)
+            val alone = both || outside || !second.on || second.other() == null
+            if (alone && !outside) GuideButton.show(this, game)
             Unlocks.start(this, game, if (alone) null else SecondView::cheer)
         } else {
             plays.forget(); second.back(); second.alone(); second.start(); shelf.returned()
@@ -424,6 +426,7 @@ class MainActivity : Activity() {
         GuideButton.hide()
         if (playing) { playing = false; shelf.returned() }
         if (plays.finish()) label()
+        fromNano()
         Unlocks.finish(this) { n, coins -> if (!isDestroyed) toast("$n new ${if (n == 1) "achievement" else "achievements"}! $coins ${if (coins == 1) "coin waits" else "coins wait"} for Cappy") }
         settle()
         reach()
@@ -446,6 +449,20 @@ class MainActivity : Activity() {
         val fresh = !asksNew; asksNew = true
         Updater.look(this, fresh) { if (!isDestroyed) label() }
         label()
+    }
+
+    /** After a game in one of Nano's own emulators. The first time FITA makes sure that it can be seen. */
+    private fun fromNano() {
+        NanoActivity.toldTo?.let { NanoActivity.toldTo = null; NanoActivity.ended = false; toast(it); return }
+        if (!NanoActivity.ended) return
+        NanoActivity.ended = false
+        if (!Nano.comesBack(this) || Nano.seen(this)) return
+        val menu = GlassMenu(this, "Back in FITA", "Can you see this? If nothing is pressed for 20 seconds, Nano's home comes back, and FITA leaves the screen to it after games.", R.drawable.capy_thinking)
+        var answered = false
+        val giveUp = Runnable { if (!answered) { answered = true; Record.note("Nobody saw FITA"); Nano.seen(this, false); kotlin.concurrent.thread(isDaemon = true) { Nano.home() }; if (!isDestroyed) menu.dismiss() } }
+        menu.row("Yes, I See It") { answered = true; Nano.seen(this, true) }
+        menu.setOnDismissListener { if (!answered) { answered = true; Nano.seen(this, true) }; foot.removeCallbacks(giveUp) }
+        menu.open(); foot.postDelayed(giveUp, 20_000)
     }
 
     override fun onPause() {
@@ -596,6 +613,7 @@ class MainActivity : Activity() {
             Updater.look(this, true, { why -> toast("FITA couldn't look for a new version. $why") }) { v -> label(); if (v != null) update(v) else toast("You have the newest FITA.") }
         }
         menu.row("Set Up FITA Again") { setUp(0) }
+        if (Nano.here) menu.row("After a Nano Game", if (Nano.comesBack(this)) "Back to FITA" else "Nano's Home") { Nano.comesBack(this, !Nano.comesBack(this)); settings() }
         Record.read(this)?.let { all -> menu.row("What FITA Did in the Last Game") { record(all) } }
         menu.row("Credits") { credits() }
         menu.open(at)

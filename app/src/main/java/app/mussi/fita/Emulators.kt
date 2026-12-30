@@ -22,7 +22,9 @@ object Emulators {
     )
 
     /** One way to play a system here: an app, and for RetroArch a core. */
-    class Choice internal constructor(val id: String, val name: String, internal val pkg: String, internal val app: App?, internal val core: String?)
+    class Choice internal constructor(val id: String, val name: String, internal val pkg: String, internal val app: App?, internal val core: String?,
+                                        /** One of GammaOS Nano's own, with the core it needs. */
+                                        internal val nano: Nano.Kind? = null, internal val nanoCore: String? = null) { val outside get() = nano != null }
 
     private val RETROARCH = listOf("com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32")
     private const val SWITCH = "android.nfc.action.TECH_DISCOVERED"
@@ -104,7 +106,10 @@ object Emulators {
         val cores = here(context, RETROARCH)?.let { pkg ->
             Systems[system]!!.cores.map { Choice("core:$it", "${coreNames[it] ?: it} (RetroArch)", pkg, null, it) }
         }.orEmpty()
-        return if (system in coreFirst) cores + own else own + cores
+        // Where Nano's own emulators are, they are the light ones.
+        val nano = Nano.kinds(system).map { Choice("nano:${it.tag}", "${it.title} (Nano)", "", null, null, it) } +
+            if (Nano.retroArch && here(context, RETROARCH) != null) Systems[system]!!.cores.map { Choice("nano:core:$it", "${coreNames[it] ?: it} (Nano)", here(context, RETROARCH)!!, null, null, Nano.Kind.RETROARCH, it) } else emptyList()
+        return nano + if (system in coreFirst) cores + own else own + cores
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences("emulators", Context.MODE_PRIVATE)
@@ -118,6 +123,10 @@ object Emulators {
         val choice = if (SwitchFiles.native(game.file)) here(activity, native.packages)?.let { Choice(it, native.name, it, native, null) }
                 ?: return "This game needs Peanuts Native, which isn't installed."
             else chosen(activity, game.system.id) ?: return "No emulator for ${game.system.name} is installed."
+        if (choice.nano != null) {
+            if (game.path == null) return "Nano can't reach this folder. Pick ROMs on the device or its card."
+            Nano.play(activity, choice.nano, game, choice.nanoCore?.let { "/data/data/${choice.pkg}/cores/${it}_libretro_android.so" }); return null
+        }
         val intent = if (choice.core != null) retroArch(choice.pkg, choice.core, game.path ?: return "RetroArch can't reach this folder. Pick ROMs on the device or its card.")
             else open(activity, choice.pkg, choice.app!!, game) ?: return "${choice.name} can't reach this folder."
         return try { activity.startActivity(intent); null }

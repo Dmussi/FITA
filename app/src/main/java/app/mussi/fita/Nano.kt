@@ -1,0 +1,136 @@
+package app.mussi.fita
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.WindowManager
+import java.io.File
+
+/**
+ * GammaOS Nano: a home and emulators of its own, beside Android and not in it.
+ * They draw straight to the panels. Nano's home starts one by writing which
+ * game into a file and setting a property; the system then puts the home away,
+ * and starts it again when the game is over. FITA does the same, and only
+ * where the system lets it: elsewhere none of this is offered.
+ */
+object Nano {
+    /** One of Nano's emulators: its name in the system, and the file it reads the game from. */
+    internal enum class Kind(val tag: String, val file: String, val title: String) {
+        MELONDS("melonds_nano", "nano_melonds_nano_rom.txt", "melonDS"), DRASTIC("drastic_nano", "nano_drastic_nano_rom.txt", "DraStic"),
+        AZAHAR("azahar_nano", "nano_azahar_nano_rom.txt", "Azahar"), RETROARCH("retroarch_nano", "nano_retroarch_nano.txt", "RetroArch");
+        val service get() = tag.replace('_', '-')
+        val at get() = File("/data/system", file)
+        /** It is there, and the system lets an app say which game. */
+        val ready get() = runCatching { File("/system/bin/$service").exists() && at.canWrite() }.getOrDefault(false)
+    }
+
+    private fun run(vararg c: String): String? = runCatching {
+        val p = ProcessBuilder(*c).redirectErrorStream(true).start(); val said = p.inputStream.bufferedReader().readText().trim(); if (p.waitFor() == 0) said else null
+    }.getOrNull()
+    internal fun get(name: String) = run("getprop", name).orEmpty()
+    internal fun set(name: String, value: String): Boolean = (run("setprop", name, value) != null).also { ok -> Handler(Looper.getMainLooper()).post { Record.note("Nano: $name = $value${if (ok) "" else ", refused"}") } }
+
+    /** Nano's home is what this device started with, not Android's. */
+    val here: Boolean by lazy { File("/system/bin/gammaos-nano").exists() && get("ro.gammaos.nano.available") == "true" && get("sys.gammaos.minimal_boot") == "1" }
+
+    internal fun kinds(system: String): List<Kind> = if (!here) emptyList() else when (system) { "nds" -> listOf(Kind.MELONDS, Kind.DRASTIC); "3ds" -> listOf(Kind.AZAHAR); else -> emptyList() }.filter { it.ready }
+    internal val retroArch get() = here && Kind.RETROARCH.ready
+
+    /** The same file as those see it who aren't apps. */
+    internal fun outside(path: String) = when {
+        path.startsWith("/storage/emulated/") -> "/data/media/" + path.removePrefix("/storage/emulated/")
+        path.startsWith("/storage/") -> "/mnt/media_rw/" + path.removePrefix("/storage/")
+        else -> path
+    }
+
+    private fun prefs(c: Context) = c.getSharedPreferences("fita", Context.MODE_PRIVATE)
+    /** Whether FITA takes the screen back when a game is over, or Nano's home stays. */
+    fun comesBack(c: Context) = prefs(c).getBoolean("nano back", true)
+    fun comesBack(c: Context, on: Boolean) = prefs(c).edit().putBoolean("nano back", on).putBoolean("nano seen", false).apply()
+    /** The player saw FITA after a game: it works on this device. */
+    fun seen(c: Context) = prefs(c).getBoolean("nano seen", false)
+    fun seen(c: Context, yes: Boolean) = prefs(c).edit().putBoolean("nano seen", yes).putBoolean("nano back", yes).apply()
+
+    internal fun play(from: Activity, kind: Kind, game: Game, core: String?) {
+        val path = outside(game.path!!)
+        // As Nano's home writes them: the 3DS with the title, RetroArch with its core before and the system after.
+        val says = when (kind) { Kind.AZAHAR -> "$path\n${game.title}"; Kind.RETROARCH -> "$core\n$path\n${game.system.name}\n"; else -> path }
+        from.startActivity(Intent(from, NanoActivity::class.java).putExtra("kind", kind.name).putExtra("says", says))
+        @Suppress("DEPRECATION") from.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+    }
+
+    /** Nano's home over all, as when an app was closed. */
+    fun home() = set("sys.gammaos.nano.restart", "1")
+}
+
+/** Black, and waits: in front of it Nano's emulator has the screen. When that is over FITA comes back as from any other game. */
+class NanoActivity : Activity() {
+    private val main = Handler(Looper.getMainLooper())
+    @Volatile private var gone = false
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        setContentView(Glass.text(this, 17f).apply { text = "Starting…"; gravity = Gravity.CENTER; setBackgroundColor(Color.BLACK) })
+        // Android made this anew: the game it was for is over.
+        if (state != null) { finish(); return }
+        val kind = Nano.Kind.valueOf(intent.getStringExtra("kind")!!); val says = intent.getStringExtra("says")!!
+        kotlin.concurrent.thread(isDaemon = true, name = "fita-nano") { val problem = runCatching { whole(kind, says) }.getOrElse { it.message ?: "Nano's emulator didn't start." }; main.post { done(problem) } }
+    }
+
+    private fun wait(ms: Long, until: () -> Boolean): Boolean { val end = SystemClock.elapsedRealtime() + ms; while (!gone) { if (until()) return true; if (SystemClock.elapsedRealtime() > end) return false; Thread.sleep(150) }; return false }
+
+    /** From here to the end of the game. What went wrong, or null. */
+    private fun whole(kind: Nano.Kind, says: String): String? {
+        // The shelf goes to sleep first.
+        Thread.sleep(450)
+        kind.at.writeText(says)
+        val svc = "init.svc.${kind.service}"
+        // Else Nano's own overlay comes over FITA at the end as if it had died.
+        if (Nano.comesBack(this)) Nano.set("sys.gammaos.nano.overlay_ran", "0")
+        if (!Nano.set("sys.gammaos.${kind.tag}.start", "1")) return "GammaOS doesn't let FITA start Nano's emulators."
+        if (!wait(8000) { Nano.get(svc) == "running" }) return "Nano's ${kind.title} didn't start."
+        Record.also { main.post { it.note("Nano's ${kind.title} runs") } }
+        while (!gone && Nano.get(svc) == "running") Thread.sleep(500)
+        main.post { Record.note("Nano's ${kind.title} is over") }
+        if (gone || !Nano.comesBack(this)) return null
+        // The system starts Nano's home again. FITA asks for the screen the way Nano gives it to an app.
+        wait(4000) { Nano.get("init.svc.gammaos-nano") == "running" && Nano.get("sys.gammaos.nano.native_session") != "1" }
+        Nano.set("sys.gammaos.nano.launch_app", packageName)
+        Nano.set("sys.gammaos.nano.show_overlay", "0"); Nano.set("sys.gammaos.nano.overlay_wallpaper", "0")
+        Nano.set("ctl.stop", "gammaos-nano")
+        wait(3000) { Nano.get("init.svc.gammaos-nano") != "running" }
+        Nano.set("sys.gammaos.nano.drm_active", "0")
+        Nano.set("sys.gammaos.nano.app_launched", "1")
+        // The system may bring FITA forward before this screen is gone.
+        ended = true
+        Nano.set("service.bootanim.nano_retroarch", "0"); Nano.set("service.bootanim.nano_retroarch", "1")
+        return null
+    }
+
+    private fun done(problem: String?) {
+        if (isDestroyed || isFinishing) return
+        if (problem != null) { toldTo = problem; if (Nano.get("init.svc.gammaos-nano") == "running") Record.note("Nano's home is up") }
+        finish(); @Suppress("DEPRECATION") overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+    }
+
+    // What the player presses is for the game.
+    override fun dispatchKeyEvent(e: KeyEvent) = e.keyCode != KeyEvent.KEYCODE_VOLUME_UP && e.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN || super.dispatchKeyEvent(e)
+    override fun dispatchTouchEvent(e: MotionEvent) = true
+    override fun dispatchGenericMotionEvent(e: MotionEvent) = true
+    override fun onDestroy() { gone = true; super.onDestroy() }
+
+    companion object {
+        /** For FITA when it is back: what to tell the player, and that a game was over. */
+        var toldTo: String? = null
+        @Volatile var ended = false
+    }
+}
