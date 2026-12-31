@@ -398,8 +398,8 @@ class MainActivity : Activity() {
                 .also { m -> m.setOnDismissListener { shelf.returned() } }.open()
             return
         }
-        val get = !Player.has(this, mine.core!!)
-        if (get) { busyTitle.text = "Getting ${mine.name.substringBefore(" (")}…"; busyLine.text = "Only this once"; busy.visibility = View.VISIBLE }
+        val new = !Player.has(this, mine.core!!); val get = new || !Player.unpacked(this)
+        if (get) { busyTitle.text = if (new) "Getting ${mine.name.substringBefore(" (")}…" else "Getting the player ready…"; busyLine.text = "Only this once"; busy.visibility = View.VISIBLE }
         kotlin.concurrent.thread(isDaemon = true, name = "fita-player") {
             val r = runCatching { Player.unpack(this); Player.fetch(this, mine.core) }
             runOnUiThread {

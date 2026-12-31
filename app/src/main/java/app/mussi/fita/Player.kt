@@ -54,9 +54,11 @@ object Player {
 
     /** What RetroArch knows about controllers and cores, once for each FITA. Not on the main thread. */
     @Suppress("DEPRECATION")
+    private fun now(c: Context) = "${c.packageManager.getPackageInfo(c.packageName, 0).lastUpdateTime}"
+    fun unpacked(c: Context) = File(home(c), "made").let { it.isFile && it.readText() == now(c) }
     fun unpack(c: Context) {
-        val home = home(c); val mark = File(home, "made"); val now = "${c.packageManager.getPackageInfo(c.packageName, 0).lastUpdateTime}"
-        if (mark.isFile && mark.readText() == now) return
+        val home = home(c); val mark = File(home, "made"); val now = now(c)
+        if (unpacked(c)) return
         ZipInputStream(c.assets.open("player/pack.zip")).use { zip ->
             for (e in generateSequence { zip.nextEntry }) {
                 val f = File(home, e.name)
@@ -71,8 +73,7 @@ object Player {
         val f = File(c.getExternalFilesDir(null) ?: home(c), "player.cfg")
         // The first time. After that they are the player's, but for what FITA needs to talk with it.
         val old = if (f.isFile) f.readLines() else listOf(
-            // The small menu: it needs no pictures.
-            "menu_driver = \"rgui\"", "input_menu_toggle_gamepad_combo = \"4\"", "input_overlay_enable = \"false\"",
+            "menu_driver = \"ozone\"", "input_menu_toggle_gamepad_combo = \"4\"", "input_overlay_enable = \"false\"",
             "config_save_on_exit = \"true\"",
             // What a game saved is written soon, also when the game is never quit.
             "autosave_interval = \"10\"", "video_driver = \"${if (Bars(c).driver == app.mussi.fita.core.Mirror.Driver.VULKAN) "vulkan" else "gl"}\"",

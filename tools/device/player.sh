@@ -64,7 +64,7 @@ adb shell su 0 setprop persist.gammaos.performance_mode max; adb shell su 0 setp
 adb shell settings put global overlay_display_devices 720x540/160; sleep 4
 D=$(adb shell dumpsys display | grep -o "displayId [0-9]*" | sort -u | grep -v " 0$" | head -1 | cut -d" " -f2); D=${D:-2}; echo "SECOND SCREEN $D"
 adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10; up 40-two-screens
-play; up 41-game 40; focus before
+play; up 41-game 40; ask MENU_TOGGLE; up 41-menu 5; ask MENU_TOGGLE; sleep 2; focus before
 echo "STATUS untouched: $(ask GET_STATUS)"
 adb shell input -d $D swipe 600 480 100 480 200; up 42-touched 4; focus after
 echo "STATUS touched: $(ask GET_STATUS)"

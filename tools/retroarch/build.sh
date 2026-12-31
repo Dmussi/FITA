@@ -160,6 +160,12 @@ done
 pick() { git init -q "$src/$1"; git -C "$src/$1" fetch -q --depth 1 "https://github.com/libretro/$1" "${2:-HEAD}"; git -C "$src/$1" checkout -q FETCH_HEAD; echo "$1 $(git -C "$src/$1" rev-parse HEAD)"; }
 pick retroarch-joypad-autoconfig
 pick libretro-core-info
+# The icons and letters of RetroArch's menus.
+pick retroarch-assets dd61d066d981ee34a7dc9ca56d98b78dcaa30855
+mkdir -p "$src/pack/assets/xmb" "$src/pack/assets/pkg"
+( cd "$src/retroarch-assets"; cp -r glui ozone "$src/pack/assets/"; cp -r xmb/monochrome "$src/pack/assets/xmb/"; cp COPYING "$src/pack/assets/"
+  for f in osd-font fallback-font chinese-fallback-font korean-fallback-font; do cp "pkg/$f.ttf" "$src/pack/assets/pkg/"; done )
+find "$src/pack/assets" -name '*.md' -delete
 mkdir -p "$src/pack/autoconfig" "$src/pack/info" "$here/app/src/main/assets/player"
 cp -r "$src/retroarch-joypad-autoconfig/android" "$src/pack/autoconfig/"
 cp "$src/libretro-core-info"/*_libretro.info "$src/pack/info/"
