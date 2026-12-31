@@ -197,7 +197,7 @@ FITA can play many systems by itself, with nothing else to install. In a game's 
 - **Start + Select** opens the emulator's menu.
 - On a second screen, the **Game controls** page has your save states as pictures. Tap one, then **Save** or **Load** (Load takes two taps). The buttons below pause, go fast or slow, mute, take a screenshot, restart and open the emulator's menu.
 - The page shows the game's frames a second. **FPS on Top** shows them over the game too.
-- **Shader** lists RetroArch's shaders. Tap one and it's on the game at once. FITA keeps it for that system, and gets it from the internet the first time.
+- **Shader** lists RetroArch's shaders. Tap one and it's on the game at once. FITA keeps it for that system, and gets it from the internet the first time. With [the black bars filled](#fill-the-black-bars), **FITA's Looks** are in the list too, and the shader goes on the game and not on the reflection.
 
 Inside is RetroArch, built from its own source (`tools/retroarch/build.sh`).
 
@@ -381,10 +381,10 @@ Settings > **Go to Nano's Home** brings you back there. **After a Nano Game** ch
 
 ## Fill the black bars
 
-A Game Boy Advance game doesn't fill a wide screen. FITA can fill the rest with the game's own edges, mirrored and softened, behind a thin dark line. RetroArch draws it, so it works for games you play there: handhelds, 8 and 16-bit consoles, and PlayStation.
+A Game Boy Advance game doesn't fill a wide screen. FITA can fill the rest with the game's own edges, mirrored and softened, behind a thin dark line. It works in FITA's built-in emulators and in RetroArch's own app: handhelds, 8 and 16-bit consoles, and PlayStation.
 
 1. Close RetroArch. In FITA, press **Start**, open **Fill the Black Bars** and turn it on.
-2. Choose RetroArch's folder. It's called **RetroArch**, in the device's own storage.
+2. If you have RetroArch's app, choose its folder. It's called **RetroArch**, in the device's own storage. The built-in emulators use the same one, so both get it. Without the app there is nothing to choose: Android only has to allow FITA to reach your files.
 3. Start a game.
 
 **Reflection** and **Dark Line** change how it looks, from the next game you start. **Game Position** moves the game to the top or the bottom of the screen, with the whole reflection on the other side. It matters on squarer screens, where the bars are above and below. **Integer Scale** draws every pixel of the game equally large. The game gets a little smaller, and the reflection fills the rest.

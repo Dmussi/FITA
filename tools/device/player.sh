@@ -106,6 +106,14 @@ adb shell input -d $D swipe 600 480 100 480 200; up 46-device 6; adb shell input
 adb shell input keyevent 96; focus keys
 adb shell input keyevent 3; up 45-home 5; echo "STATUS behind: $(ask GET_STATUS)"
 adb shell run-as $P cat files/last-game.txt
+# The black bars, with no RetroArch beside: FITA goes to the folder itself.
+adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10; show bars; up 80-bars 3; key 96; up 81-bars-on 12
+adb shell "ls /sdcard/RetroArch/config /sdcard/RetroArch/config/fita; cat /sdcard/RetroArch/config/mGBA/mGBA.*"
+key 97 2; key 97 2; play; up 82-filled 40; echo "FILLED: $(ask GET_STATUS)"
+adb shell input -d $D swipe 600 480 100 480 200; sleep 4; adb shell input -d $D tap 110 379; up 83-list 5; adb shell uiautomator dump --display $D /sdcard/u2.xml; tap "FITA's Looks"; up 84-looks 3
+adb shell "cat /sdcard/RetroArch/config/mGBA/mGBA.slangp"; grep_driver() { adb shell "grep video_driver /sdcard/Android/data/$P/files/player.cfg"; }; grep_driver
+ask "SET_SHADER /sdcard/RetroArch/config/mGBA/mGBA.slangp"; up 85-again 4
+adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10; show bars; sleep 3; key 96; up 86-bars-off 12; adb shell "ls -R /sdcard/RetroArch/config | head -20"
 adb shell "ls -lR /sdcard/RetroArch | head -40; head -c 600 /sdcard/Android/data/$P/files/player.cfg; grep -c = /sdcard/Android/data/$P/files/player.cfg; grep network_cmd /sdcard/Android/data/$P/files/player.cfg"
 adb logcat -d -v time | grep -i "RetroArch\|libretro\|linker\|dlopen" | tail -80
 adb logcat -d -v time > start/log.txt

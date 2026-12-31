@@ -43,7 +43,11 @@ class Bars(context: Context) {
     var driver: Mirror.Driver get() = prefs.getInt("driver", -1).let { Mirror.Driver.entries.getOrNull(it) } ?: if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL)) Mirror.Driver.VULKAN else Mirror.Driver.GLCORE; set(v) = prefs.edit().putInt("driver", v.ordinal).apply()
     val recent: List<String> get() = prefs.getString("recent", "").orEmpty().split('\n').filter { it in shaders }
     private val tree: Uri? get() = prefs.getString("tree", null)?.let(Uri::parse)
-    val ready get() = tree != null
+    /** True when FITA goes to the folder itself, without one that was chosen. */
+    val direct get() = prefs.getString("config", null)?.startsWith("/") == true
+    val ready get() = tree != null || direct
+    /** FITA's own player reads RetroArch's folder too. Without RetroArch's app nobody has to choose it: with Android's leave FITA goes there itself. */
+    fun own() = prefs.edit().putString("config", Player.config(context)).remove("tree").apply()
     fun uses(folder: Uri) = folder == tree
 
     /** Google Play's RetroArch may not read a folder that others write in. */
@@ -54,8 +58,10 @@ class Bars(context: Context) {
 
     // ---- Files -----------------------------------------------------------------
 
+    // An id is Android's for a document, or a path for what FITA reaches itself.
     private class Doc(val id: String, val folder: Boolean)
     private fun list(dir: String): Map<String, Doc> {
+        if (dir.startsWith("/")) return (File(dir).apply { mkdirs() }.listFiles() ?: error("FITA can't reach RetroArch's folder. Android has to allow it to reach your files.")).associate { it.name to Doc(it.path, it.isDirectory) }
         val all = HashMap<String, Doc>()
         (files.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, dir), arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE), null, null, null)
             ?: error("RetroArch's folder can't be read. Choose it again.")).use { q ->
@@ -64,14 +70,14 @@ class Bars(context: Context) {
         return all
     }
     private fun uri(id: String) = DocumentsContract.buildDocumentUriUsingTree(tree, id)
-    private fun make(dir: String, type: String, name: String): String =
+    private fun make(dir: String, type: String, name: String): String = if (dir.startsWith("/")) File(dir, name).also { if (type == Document.MIME_TYPE_DIR) check(it.isDirectory || it.mkdirs()) { "$name couldn't be made." } }.path else
         DocumentsContract.getDocumentId(DocumentsContract.createDocument(files, uri(dir), type, name) ?: error("$name couldn't be made."))
     private fun folder(dir: String, name: String, there: Map<String, Doc>) = there[name]?.also { check(it.folder) { "$name isn't a folder." } }?.id ?: make(dir, Document.MIME_TYPE_DIR, name)
-    private fun read(d: Doc) = (files.openInputStream(uri(d.id)) ?: error("A file can't be read.")).use { it.readBytes().toString(Charsets.UTF_8) }
+    private fun read(d: Doc) = if (d.id.startsWith("/")) File(d.id).readText() else (files.openInputStream(uri(d.id)) ?: error("A file can't be read.")).use { it.readBytes().toString(Charsets.UTF_8) }
     private fun write(dir: String, name: String, text: String, there: Map<String, Doc>) { if (there[name]?.let(::read) != text) write(dir, name, text.toByteArray(), there) }
-    private fun write(dir: String, name: String, bytes: ByteArray, there: Map<String, Doc>) =
+    private fun write(dir: String, name: String, bytes: ByteArray, there: Map<String, Doc>) = if (dir.startsWith("/")) File(dir, name).writeBytes(bytes) else
         (files.openOutputStream(uri(there[name]?.id ?: make(dir, "application/octet-stream", name)), "wt") ?: error("$name can't be written.")).use { it.write(bytes) }
-    private fun drop(d: Doc) { DocumentsContract.deleteDocument(files, uri(d.id)) }
+    private fun drop(d: Doc) { if (d.id.startsWith("/")) File(d.id).deleteRecursively() else DocumentsContract.deleteDocument(files, uri(d.id)) }
 
     /** The player's choice: RetroArch's folder, or the config folder in it. Else why not. */
     fun choose(chosen: Uri): String? {
@@ -158,9 +164,9 @@ class Bars(context: Context) {
     fun file(path: String) = File(home(path), path)
     /** Tried last, first in the lists. */
     fun tried(path: String) = prefs.edit().putString("recent", (listOf(path) + recent.filter { it != path }).take(6).joinToString("\n")).apply()
-    private val placed = HashSet<String>()
     /** Puts a shader that was fetched in RetroArch's folder, once while FITA runs. */
-    @Synchronized private fun place(path: String) {
+    private fun place(path: String) = synchronized(placed) { put(path) }
+    private fun put(path: String) {
         if (path in placed) return
         val config = prefs.getString("config", null) ?: return
         val cache = home(path); val from = if (cache == web) "web" else cache.name
@@ -247,6 +253,7 @@ class Bars(context: Context) {
         val config = prefs.getString("config", null) ?: error("Choose RetroArch's folder first.")
         val top = list(config); val book = book()
         shader(config, top)
+        if (!on) inherit()
         // From here on it has to be undone, also if it stops halfway.
         prefs.edit().putBoolean("on", true).apply()
         for (core in Mirror.cores.keys) {
@@ -261,6 +268,28 @@ class Bars(context: Context) {
             }
             wear(core, prefs.getString("worn.$core", null) ?: Mirror.mainOf(core).id, dir, there)
         }
+    }
+
+    /** The shaders that were chosen beside a game in FITA's own player go on, now on the game only. */
+    private fun inherit() {
+        val player = context.getSharedPreferences("player", Context.MODE_PRIVATE)
+        for (s in Mirror.systems) {
+            val p = player.getString("shader.${s.id}", "").orEmpty()
+            if (p !in shaders || look(s.id) != Mirror.Look.NONE.name || !file(p).isFile) continue
+            if (runCatching { Slang.before(listOf(Slang.Part(p, Slang.flat(p, { File(home(p), it).readText() }), "")), 640 to 480, "", emptyList()) }.isSuccess) look(listOf(s.id), p)
+        }
+    }
+
+    /** True when [core]'s games have their bars filled. */
+    fun fills(core: String?) = on && core != null && Mirror.folder(core) != null
+    /** True for one of FITA's looks, which every video driver can draw. */
+    fun plain(look: String) = simple(look) != null
+    /** Not on the main thread. The same choice from beside a game: gives back the preset to draw it with now. */
+    fun wear(core: String, system: String, look: String, kind: String, say: (String) -> Unit): File {
+        if (plain(look)) { look(listOf(system), look); restyle(listOf(system)) } else choose(listOf(system), look, say)
+        if (!worn(core, system)) dress(core, system)
+        val config = checkNotNull(prefs.getString("config", null)); val folder = Mirror.folder(core)!!
+        return File(checkNotNull(if (config.startsWith("/")) config else Library.pathOf(tree!!, config)) { "You'll see it the next time you start a game." }, "$folder/$folder.$kind")
     }
 
     /** Not on the main thread. Everything as it was, and what the player changed since stays. */
@@ -281,5 +310,10 @@ class Bars(context: Context) {
         top[Mirror.HOME]?.let { h -> val inside = list(h.id); for (f in Mirror.files + Mirror.SHADERS) inside[f]?.let(::drop); if (list(h.id).isEmpty()) drop(h) }
         placed.clear()
         prefs.edit().apply { putBoolean("on", false); for (core in Mirror.cores.keys) { remove("worn.$core"); remove("mark.$core"); for (k in Mirror.kinds) remove("text.$core.$k") }; remove("placed") }.apply()
+    }
+
+    private companion object {
+        /** For all of FITA: the shelf's page and the one beside a game put shaders in the same folder. */
+        val placed = HashSet<String>()
     }
 }

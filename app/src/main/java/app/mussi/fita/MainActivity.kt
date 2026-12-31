@@ -162,7 +162,7 @@ class MainActivity : Activity() {
         when (name) {
             "menu" -> menu(); "settings" -> settings(); "looks" -> looks(); "apps" -> AppsWindow(this).show(); "quick" -> QuickPanel(this, second).show()
             "search" -> search(); "time" -> profile(); "club" -> profile(ProfileWindow.Tab.COMMUNITY); "cappy" -> cappy(); "setup" -> if (setup == null) setUp(0)
-            "poster" -> poster(); "flag" -> flag(); "art" -> artHome()
+            "poster" -> poster(); "flag" -> flag(); "art" -> artHome(); "bars" -> bars()
             "mine" -> profile(ProfileWindow.Tab.APPS); "saver" -> saver(); "board" -> board()
             "romm" -> if (RommHome.on(this)) rommGames()
             "sync" -> syncRoom.open()
@@ -610,7 +610,7 @@ class MainActivity : Activity() {
             which.open()
         }
         if (game != null) menu.row("Status", marks.of(game)?.label ?: "None") { ProfileWindow.pick(this, marks, game) { toast("${game.title}: ${marks.of(game)?.label ?: "No status"}") } }.row("Collections") { collections() }
-        if (Emulators.retroArch(this) != null) menu.row("Fill the Black Bars", if (bars.on) "On" else "Off") { bars() }
+        if (Emulators.retroArch(this) != null || Player.here(this)) menu.row("Fill the Black Bars", if (bars.on) "On" else "Off") { bars() }
         if (library.isNotEmpty()) menu.row("Search", "Y") { search() }.row("Profile") { profile() }.row("Community", "Games of the Month") { profile(ProfileWindow.Tab.COMMUNITY) }
         menu.row("Visit Cappy", "R3") { cappy() }
         menu.row(if (NameBoard.up) "Put Cappy's Board Away" else "Stamp Cappy's Board", NameBoard.name(this)) { board() }
@@ -842,14 +842,14 @@ class MainActivity : Activity() {
     private val bars by lazy { Bars(this) }
     /** A game's own edges, mirrored where the screen would be black. RetroArch draws it. */
     private fun bars(at: Int = 0) {
-        if (bars.blind()) {
+        if (bars.blind() && !Player.here(this)) {
             GlassMenu(this, "Fill the Black Bars", "The RetroArch from Google Play can't see files FITA makes. The one in Get Apps can. Before you change: removing RetroArch can delete its saves, so copy them first.", R.drawable.capy_thinking)
                 .row("Get Apps") { AppsWindow(this, AppsWindow.EMULATORS).show() }.row("Back") { menu() }.open()
             return
         }
-        val menu = GlassMenu(this, "Fill the Black Bars", if (!bars.on) "Games that don't fill the screen get their own edges mirrored in the black bars. It works in RetroArch, for handhelds and older consoles. Your RetroArch settings are kept and come back when you turn it off."
+        val menu = GlassMenu(this, "Fill the Black Bars", if (!bars.on) "Games that don't fill the screen get their own edges mirrored in the black bars. It works in FITA's built-in emulators and in RetroArch, for handhelds and older consoles. Your settings there are kept and come back when you turn it off."
             else "Changes show the next time you start a game.")
-        menu.row("Fill the Black Bars", if (bars.on) "On" else "Off") { if (bars.on) fill(false) else if (bars.ready) fill(true) else retroFolder() }
+        menu.row("Fill the Black Bars", if (bars.on) "On" else "Off") { if (bars.on) fill(false) else fillBars() }
         if (bars.on) {
             fun <T> next(all: List<T>, now: T) = all[(all.indexOf(now) + 1) % all.size]
             menu.row("Reflection", bars.light.label) { bars.light = next(app.mussi.fita.core.Mirror.Light.entries, bars.light); fill(true, 1) }
@@ -933,18 +933,26 @@ class MainActivity : Activity() {
         menu.row("Back") { if (there.isEmpty()) look(name, ids, at) else stack(name, ids, at) }
         menu.open()
     }
+    private fun fillBars() {
+        if (bars.ready && (!bars.direct || SyncEngine.allowed(this))) return fill(true)
+        // With RetroArch's app its folder is chosen. For FITA's own player alone it's known.
+        if (!bars.direct && (!Player.here(this) || Emulators.retroArch(this) != null && !bars.blind())) { retroFolder(); return }
+        if (SyncEngine.allowed(this)) { worker.execute { val r = runCatching { bars.own() }; runOnUiThread { if (!isDestroyed) r.onSuccess { fill(true) }.onFailure { toast(it.message ?: "It didn't work.") } } }; return }
+        GlassMenu(this, "Let FITA reach the folder", "The built-in emulators keep their settings in the RetroArch folder. Android has to allow FITA to reach your files. Turn it on, come back and try again.", R.drawable.capy_thinking)
+            .row("Open Android's Settings") { SyncEngine.allow(this) }.row("Not Now") { bars() }.open()
+    }
     private fun retroFolder() = GlassMenu(this, "Choose RetroArch's folder", "It's called RetroArch, in the device's own storage. Open it, then choose Use This Folder. Close RetroArch first.", R.drawable.capy_thinking)
         .row("Choose the Folder") { pick(RETRO) }.row("Not Now") { bars() }.open()
 
-    private fun fill(on: Boolean, at: Int = 0, work: () -> Unit = { if (on) bars.turnOn() else bars.turnOff() }, says: String = if (on) "Setting up RetroArch…" else "Putting RetroArch back…", then: () -> Unit = { bars(at) }) {
+    private fun fill(on: Boolean, at: Int = 0, work: () -> Unit = { if (on) bars.turnOn() else bars.turnOff() }, says: String = if (on) "Setting it up…" else "Putting everything back…", then: () -> Unit = { bars(at) }) {
         if (busy.visibility == View.VISIBLE) return
         busyTitle.text = says; busyLine.text = ""; busy.visibility = View.VISIBLE
         worker.execute {
             val r = runCatching(work)
             runOnUiThread {
                 busy.visibility = View.GONE; if (isDestroyed) return@runOnUiThread
-                r.onFailure { toast(it.message ?: "It didn't work.") }.onSuccess { if (!on) toast("RetroArch is as it was.") }
-                if (r.isFailure && on && !bars.on) retroFolder() else then()
+                r.onFailure { toast(it.message ?: "It didn't work.") }.onSuccess { if (!on) toast("Everything is as it was.") }
+                if (r.isFailure && on && !bars.on && !bars.direct) retroFolder() else then()
             }
         }
     }

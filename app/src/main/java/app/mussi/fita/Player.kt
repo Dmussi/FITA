@@ -88,6 +88,12 @@ object Player {
         return f
     }
 
+    private fun setting(c: Context, key: String) = settings(c).readLines().firstOrNull { it.substringBefore('=').trim() == key }?.substringAfter('=')?.trim()?.trim('"')
+    /** What draws its games, where a core has nothing of its own. */
+    fun driver(c: Context): String? = setting(c, "video_driver")
+    /** Where it looks for each core's settings and shader: in RetroArch's folder, unless the player moved it. */
+    fun config(c: Context): String = setting(c, "rgui_config_directory")?.takeIf { it.startsWith("/") } ?: "/storage/emulated/0/RetroArch/config"
+
     /**
      * All discs of a game in one list, so they can be changed while it is played. It is called as
      * the first disc and lies in a folder called as the game's: RetroArch names saves by both.

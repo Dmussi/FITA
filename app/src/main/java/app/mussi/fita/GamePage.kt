@@ -15,6 +15,7 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import app.mussi.fita.core.Mirror
 import app.mussi.fita.core.Slang
 import java.io.File
 import java.text.DateFormat
@@ -167,6 +168,9 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
     private val bars by lazy { Bars(context) }
     private val prefs = context.getSharedPreferences("player", Context.MODE_PRIVATE)
     private var chosen: String get() = prefs.getString("shader.${game?.system?.id}", "").orEmpty(); set(v) = prefs.edit().putString("shader.${game?.system?.id}", v).apply()
+    private val core get() = game?.let { Emulators.chosen(context, it.system.id)?.core }
+    /** With the black bars filled the shader is a part of that, and goes on the game only. */
+    private val worn: String get() = if (bars.fills(core)) bars.look(game!!.system.id).let { if (it == NONE) "" else it } else chosen
     private var list: View? = null
     private var kind = ""
     private var getting = false
@@ -176,16 +180,19 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
         if (!on) return
         val first = listOf("handheld", "crt", "scanlines")
         val groups = bars.shaders.groupBy { it.substringBefore('/', "misc") }.toList().sortedBy { (k, _) -> first.indexOf(k).let { if (it < 0) 9 else it } }
-        val recent = bars.recent
+        val recent = bars.recent; val fills = bars.fills(core); val worn = this.worn
+        if (kind == LOOKS && !fills) kind = ""
         if (kind.isEmpty() || kind == RECENT && recent.isEmpty()) kind = if (recent.isEmpty()) "handheld" else RECENT
         fun chip(says: String, lit: Boolean, does: () -> Unit) = Glass.text(context, 14f, bold = true).apply { text = says; gravity = Gravity.CENTER; setPadding(dp(14), 0, dp(14), 0); background = tinted(lit, 20); setTextColor(if (lit) Glass.MINT else Glass.INK); pressed(does) }
         val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         fun row(says: String, on: Boolean, does: () -> Unit) = rows.addView(Glass.text(context, 16f, if (on) Glass.MINT else Glass.INK).apply { text = if (on) "✓  $says" else says; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), 0, dp(10), 0); maxLines = 1; ellipsize = TextUtils.TruncateAt.END; pressed(does) }, LinearLayout.LayoutParams(-1, dp(42)))
-        row("Off", chosen.isEmpty()) { wear("") }
-        for (p in if (kind == RECENT) recent else groups.firstOrNull { it.first == kind }?.second.orEmpty()) row(bars.label(p), p == chosen) { wear(p) }
+        row("Off", worn.isEmpty()) { wear("") }
+        if (kind == LOOKS) for (l in Mirror.Look.entries) { if (l != Mirror.Look.NONE) row(l.label, l.name == worn) { wear(l.name) } }
+        else for (p in if (kind == RECENT) recent else groups.firstOrNull { it.first == kind }?.second.orEmpty()) row(bars.label(p), p == worn) { wear(p) }
         val chips = LinearLayout(context).apply {
             fun add(v: View) = addView(v, LinearLayout.LayoutParams(-2, dp(38)).apply { rightMargin = dp(8) })
             if (recent.isNotEmpty()) add(chip("Recent", kind == RECENT) { kind = RECENT; shaders(true) })
+            if (fills) add(chip("FITA's Looks", kind == LOOKS) { kind = LOOKS; shaders(true) })
             for ((k, all) in groups) add(chip(Slang.kind(all.firstOrNull { '/' in it } ?: all.first()), kind == k) { kind = k; shaders(true) })
         }
         list = LinearLayout(context).apply {
@@ -199,6 +206,26 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
 
     private fun wear(path: String) {
         if (getting) return
+        val g = game ?: return; val c = core
+        if (c != null && bars.fills(c)) {
+            val look = path.ifEmpty { NONE }; val type = if (prefs.getString("driver", null) == "gl") "glslp" else "slangp"
+            getting = true; note("Getting it…")
+            work {
+                val r = runCatching { bars.wear(c, g.system.id, look, type) { s -> post { note(s) } } }
+                post {
+                    getting = false
+                    r.onSuccess { f ->
+                        // Kept for when the bars are black again, too.
+                        if (path.isEmpty() || !bars.plain(path)) prefs.edit().putString("shader.${g.system.id}", path).apply()
+                        // The gl driver can't draw RetroArch's shaders: the game gets another one when it starts.
+                        val later = type == "glslp" && !bars.plain(look)
+                        if (!later) Commands.send("SET_SHADER ${f.path}")
+                        if (list != null) { shaders(true); if (later) note("You'll see it the next time you start a game.") }
+                    }.onFailure { note(if (it is java.io.IOException) "Getting a new shader needs the internet." else it.message ?: "It didn't work.") }
+                }
+            }
+            return
+        }
         if (path.isEmpty()) { chosen = ""; Commands.send("SET_SHADER "); shaders(true); return }
         getting = true; note("Getting it…")
         work {
@@ -230,7 +257,7 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
         if (b == null || g.frames < b.frames || g.time <= b.time) before = g
         else if (g.time - b.time > 700_000) { val n = ((g.frames - b.frames) * 1e6 / (g.time - b.time)).roundToInt(); before = g; fps.text = if (g.paused) "Paused" else "$n fps" }
         pause.set(g.paused, if (g.paused) Glyph.PLAY else Glyph.PAUSE, if (g.paused) "Go On" else "Pause")
-        fast.set(g.fast); slow.set(g.slow); mute.set(g.mute); shown.set(g.shown); shader.set(chosen.isNotEmpty())
+        fast.set(g.fast); slow.set(g.slow); mute.set(g.mute); shown.set(g.shown); shader.set(worn.isNotEmpty())
         disc.view.visibility = if (g.discs > 1) View.VISIBLE else View.GONE; if (g.discs > 1) disc.calm("Disc ${g.disc + 1} of ${g.discs}")
         val first = slot < 0; pick(g.slot.coerceIn(0, 9)); if (first && slot > 1) strip.post { strip.scrollTo((slot - 1) * dp(140), 0) }
     }
@@ -248,11 +275,16 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
     override fun onDetachedFromWindow() { removeCallbacks(look); hands.shutdown(); super.onDetachedFromWindow() }
 
     companion object {
-        private const val RECENT = "recent"
+        private const val RECENT = "recent"; private const val LOOKS = "fita"
+        private val NONE = Mirror.Look.NONE.name
         /** The shader chosen for a system is put on when its game has come up. */
         fun dress(c: Context, system: String) {
-            val p = c.getSharedPreferences("player", Context.MODE_PRIVATE).getString("shader.$system", "").orEmpty(); if (p.isEmpty()) return
-            val f = Bars(c).file(p); if (!f.isFile) return
+            val prefs = c.getSharedPreferences("player", Context.MODE_PRIVATE); val bars = Bars(c); val fills = bars.fills(Emulators.chosen(c, system)?.core)
+            prefs.edit().putString("driver", bars.driver.value.takeIf { fills && !bars.plain(bars.look(system)) } ?: Player.driver(c)).apply()
+            // RetroArch puts that one on by itself, and another would take its place.
+            if (fills) return
+            val p = prefs.getString("shader.$system", "").orEmpty(); if (p.isEmpty()) return
+            val f = bars.file(p); if (!f.isFile) return
             kotlin.concurrent.thread(isDaemon = true, name = "fita-shader") {
                 var up = false
                 for (n in 0 until 40) { Thread.sleep(500); val done = java.util.concurrent.CountDownLatch(1); Commands.status { up = it != null && "CONTENTLESS" !in it; done.countDown() }; done.await(); if (up) break }
