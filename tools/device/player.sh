@@ -69,11 +69,23 @@ echo "STATUS untouched: $(ask GET_STATUS)"
 adb shell input -d $D swipe 600 480 100 480 200; up 42-touched 4; focus after
 echo "STATUS touched: $(ask GET_STATUS)"
 up 43-controls 8
-echo "GAME: $(ask FITA_GAME)"; for n in 0 1 2 3 4 5 6 7 8 9; do ask "FITA_SLOT $n\\nSAVE_STATE"; done; up 44-saved 5; ask FAST_FORWARD; up 44-fast 4; ask FAST_FORWARD; ask FPS_TOGGLE; up 44-fps 4; ask FPS_TOGGLE; echo "GAME: $(ask FITA_GAME)"; # Two discs without a game on them: enough to see that the emulator has both, and changes them.
+echo "GAME: $(ask FITA_GAME)"; for n in 0 1 2 3 4 5 6 7 8 9; do ask "FITA_SLOT $n\\nSAVE_STATE"; done; up 44-saved 5; ask FAST_FORWARD; up 44-fast 4; ask FAST_FORWARD; ask FPS_TOGGLE; up 44-fps 4; ask FPS_TOGGLE; echo "GAME: $(ask FITA_GAME)"
+# Two discs that do nothing but start: enough to see that the emulator has both, and changes them.
+pip install -q pycdlib 2> /dev/null || pip install -q --break-system-packages pycdlib
 python3 - <<'PY'
+import io, struct, pycdlib
 from pathlib import Path
+exe = bytearray(4096); exe[:8] = b"PS-X EXE"
+for at, x in ((0x10, 0x80010000), (0x18, 0x80010000), (0x1C, 2048), (0x30, 0x801FFFF0), (2048, 0x08004000)): exe[at:at + 4] = struct.pack("<I", x)
+cnf = b"BOOT = cdrom:\\MAIN.EXE;1\r\nTCB = 4\r\nEVENT = 10\r\nSTACK = 801FFFF0\r\n"
+bcd = lambda x: x // 10 * 16 + x % 10
 for n in (1, 2):
-    b = Path(f"start/Two Discs (World) (Disc {n})"); b.with_name(b.name + ".bin").write_bytes(bytes(2352 * 300 * n))
+    iso = pycdlib.PyCdlib(); iso.new(sys_ident="PLAYSTATION", vol_ident=f"DISC{n}")
+    iso.add_fp(io.BytesIO(cnf), len(cnf), "/SYSTEM.CNF;1"); iso.add_fp(io.BytesIO(bytes(exe)), len(exe), "/MAIN.EXE;1")
+    out = io.BytesIO(); iso.write_fp(out); d = out.getvalue() + bytes(2048 * 150 * n); raw = bytearray()
+    for at in range(len(d) // 2048):
+        t = at + 150; raw += b"\0" + b"\xff" * 10 + b"\0" + bytes((bcd(t // 4500), bcd(t // 75 % 60), bcd(t % 75), 2)) + b"\0\0\x08\0" * 2 + d[at * 2048:at * 2048 + 2048] + bytes(280)
+    b = Path(f"start/Two Discs (World) (Disc {n})"); b.with_name(b.name + ".bin").write_bytes(raw)
     b.with_name(b.name + ".cue").write_text(f'FILE "{b.name}.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n')
 PY
 adb shell mkdir -p /sdcard/ROMs/psx; for n in 1 2; do for x in bin cue; do adb push "start/Two Discs (World) (Disc $n).$x" /sdcard/ROMs/psx/ > /dev/null; done; done; rm -f start/*.bin
