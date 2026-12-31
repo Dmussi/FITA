@@ -251,7 +251,7 @@ class DevicePage(context: Context, private val sleep: () -> Unit) : ScrollView(c
             val flow = abs(context.getSystemService(BatteryManager::class.java).getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)).takeIf { it != Long.MIN_VALUE && it > 0 }?.let { if (it < 10_000) it / 1000f else it / 1e6f }
             val c = Vitals.cpu; val g = Vitals.gpu; val t = Vitals.chip; val gt = Vitals.gpuHeat
             if (!held) Vitals.ask()
-            below = !Vitals.gamma && Below.here
+            below = !Vitals.gamma && Below.here(context)
             val lit = if (below && !held) Below.light() else null; val heard = if (below && !held) Below.sound() else null
             post {
                 cpu.set(c?.let { "%.1f GHz".format(it.first / 1000f) }, c?.second ?: 0f); gpu.set(g?.let { "${it.first} MHz" }, g?.second ?: 0f)

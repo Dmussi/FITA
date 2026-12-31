@@ -2,9 +2,11 @@ package app.mussi.fita
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.hardware.display.DisplayManager
 import android.media.AudioManager
 import android.os.IBinder
 import android.os.Parcel
+import android.view.Display
 import kotlin.math.roundToInt
 
 /**
@@ -26,11 +28,15 @@ object Below {
         return try { said.writeStringArray(arrayOf(command, "0")); if (to.transact(0, said, heard, 0)) heard.createByteArray()?.toString(Charsets.UTF_8)?.trim().orEmpty() else null } catch (_: Exception) { null } finally { said.recycle(); heard.recycle() }
     }
 
+    /** The upper screen is the device's first. */
+    private fun screen(c: Context) = c.getSystemService(DisplayManager::class.java).displays.firstOrNull { it.displayId != Display.DEFAULT_DISPLAY && it.flags and Display.FLAG_PRIVATE == 0 }?.displayId
+
+    private var known: Boolean? = null
     /** Two screens, and a service that answers. Found out once. */
-    val here: Boolean by lazy {
-        if (service == null || SecondScreen.other() == null) false
+    fun here(c: Context): Boolean = known ?: run {
+        if (service == null || screen(c) == null) false
         else (panel() != null).also { Record.note("The lower screen's own light and sound: " + if (it) "here" else "the device's service didn't answer") }
-    }
+    }.also { known = it }
 
     private fun panel(): Pair<Int, Int>? = ask("echo \$(cat $PANEL/brightness) \$(cat $PANEL/max_brightness)")?.let { number.findAll(it).map { n -> n.value.toInt() }.toList() }?.takeIf { it.size == 2 && it[1] > 0 }?.let { it[0] to it[1] }
 
@@ -44,7 +50,7 @@ object Below {
     }
     /** The system's display service knows each screen apart, but only listens to the system: [Light] tells it. */
     fun light(context: Context, to: Float) {
-        val id = SecondScreen.other()?.displayId ?: return
+        val id = screen(context) ?: return
         val v = (to.coerceIn(.01f, 1f) * 1000).roundToInt()
         ask("CLASSPATH=${context.applicationInfo.sourceDir} app_process / ${Light::class.java.name} $id $v"); wished = v / 1000f; looked = null
     }
