@@ -173,9 +173,13 @@ class DevicePage(context: Context, private val sleep: () -> Unit) : ScrollView(c
     /** Only the last wish counts: a finger is faster than the system. */
     @Volatile private var wish: Float? = null
     private val light = Slide(Glyph.SUN_LOW, Glyph.SUN_HIGH, "Brightness", ::brightness)
-    private val light2 = Slide(Glyph.SUN_LOW, Glyph.SUN_HIGH, "") { v -> val idle = wish == null; wish = v; if (idle) work { val w = wish; wish = null; if (w != null) Vitals.other = w } }.apply { visibility = View.GONE }
+    private val light2 = Slide(Glyph.SUN_LOW, Glyph.SUN_HIGH, "") { v -> val idle = wish == null; wish = v; if (idle) work { val w = wish; wish = null; if (w != null) { if (below) Below.light(context, w) else Vitals.other = w } } }.apply { visibility = View.GONE }
+    /** The lower screen's own light and sound can be changed, as Retroid's and AYN's devices do. */
+    @Volatile private var below = false
+    @Volatile private var loud: Float? = null
+    private val sound2 = Slide(Glyph.SOUND_LOW, Glyph.SOUND_HIGH, "Bottom volume") { v -> val idle = loud == null; loud = v; if (idle) work { val w = loud; loud = null; if (w != null) Below.sound(context, w) } }.apply { visibility = View.GONE }
     private val sound = Slide(Glyph.SOUND_LOW, Glyph.SOUND_HIGH, "Volume") { v -> runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, (v * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).roundToInt(), 0) } }
-    private val lights = LinearLayout(context)
+    private val lights = LinearLayout(context); private val sounds2 = LinearLayout(context)
     private val says: TextView = Glass.text(context, 14f, Glass.MINT).apply {
         gravity = Gravity.CENTER; setPadding(dp(8), dp(8), dp(8), dp(4)); visibility = View.GONE
         setOnClickListener { if (!can) runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
@@ -192,7 +196,7 @@ class DevicePage(context: Context, private val sleep: () -> Unit) : ScrollView(c
             addView(rows)
             addView(LinearLayout(context).apply { setPadding(dp(4), dp(12), dp(4), dp(4)); for (m in listOf(cpu, gpu, chip, gpuHeat, warm, watts, memory)) addView(m.view, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), 0, dp(4), 0) }) })
             addView(lights.apply { for (s in listOf(light, light2)) addView(s, LinearLayout.LayoutParams(0, dp(50), 1f)) })
-            addView(sound, LinearLayout.LayoutParams(-1, dp(50)))
+            addView(sounds2.apply { for (s in listOf(sound, sound2)) addView(s, LinearLayout.LayoutParams(0, dp(50), 1f)) })
             addView(says)
         }, LayoutParams(-1, -2))
         lay(listOf(dark, wifi))
@@ -247,6 +251,8 @@ class DevicePage(context: Context, private val sleep: () -> Unit) : ScrollView(c
             val flow = abs(context.getSystemService(BatteryManager::class.java).getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)).takeIf { it != Long.MIN_VALUE && it > 0 }?.let { if (it < 10_000) it / 1000f else it / 1e6f }
             val c = Vitals.cpu; val g = Vitals.gpu; val t = Vitals.chip; val gt = Vitals.gpuHeat
             if (!held) Vitals.ask()
+            below = !Vitals.gamma && Below.here
+            val lit = if (below && !held) Below.light() else null; val heard = if (below && !held) Below.sound() else null
             post {
                 cpu.set(c?.let { "%.1f GHz".format(it.first / 1000f) }, c?.second ?: 0f); gpu.set(g?.let { "${it.first} MHz" }, g?.second ?: 0f)
                 chip.set(t?.let { "$it°" }, (t ?: 0) / 100f, (t ?: 0) >= 80); gpuHeat.set(gt?.let { "$it°" }, (gt ?: 0) / 100f, (gt ?: 0) >= 80)
@@ -254,6 +260,8 @@ class DevicePage(context: Context, private val sleep: () -> Unit) : ScrollView(c
                 warm.set(if (t == null) heat?.let { "$it°" } else null, (heat ?: 0) / 60f, (heat ?: 0) >= 45)
                 watts.set(flow?.let { it * volts }?.takeIf { it in .05f..60f }?.let { "%.1f W".format(it) }, (flow ?: 0f) * volts / 15f)
                 show()
+                if (lit != null && !light2.holding && wish == null) light2.at = lit
+                if (heard != null && !sound2.holding && loud == null) sound2.at = heard
             }
         }
     }
@@ -268,16 +276,18 @@ class DevicePage(context: Context, private val sleep: () -> Unit) : ScrollView(c
         split.set(if (Vitals.split) "Each its own" else "Linked", Vitals.split)
         val gamma = Vitals.gamma
         lay(listOfNotNull(dark, power.takeIf { gamma }, fan.takeIf { Vitals.fan }, split.takeIf { gamma }, sounds.takeIf { gamma }, picture.takeIf { gamma }, wifi))
-        val two = Vitals.split
+        val two = Vitals.split || below
+        sound2.visibility = if (below) View.VISIBLE else View.GONE
+        (if (below) "Top volume" else "Volume").let { if (sound.name != it) { sound.name = it; sound.invalidate() } }
         light2.visibility = if (two) View.VISIBLE else View.GONE
-        val names = if (!two) "Brightness" to "" else if (Vitals.otherIsTop) "Bottom screen" to "Top screen" else "Top screen" to "Bottom screen"
+        val names = if (!two) "Brightness" to "" else if (below) "Top brightness" to "Bottom brightness" else if (Vitals.otherIsTop) "Bottom screen" to "Top screen" else "Top screen" to "Bottom screen"
         if (light.name != names.first || light2.name != names.second) {
             light.name = names.first; light2.name = names.second; light.invalidate(); light2.invalidate()
             // The upper screen's first.
-            val first = if (two && Vitals.otherIsTop) light2 else light
+            val first = if (two && !below && Vitals.otherIsTop) light2 else light
             if (lights.getChildAt(0) !== first) { lights.removeView(first); lights.addView(first, 0) }
         }
-        if (two && !light2.holding) light2.at = Vitals.other
+        if (Vitals.split && !light2.holding) light2.at = Vitals.other
     }
 
     fun show(on: Boolean) { removeCallbacks(look); held = false; visibility = if (on) View.VISIBLE else View.GONE; if (on) { if (hands.isShutdown) hands = Executors.newSingleThreadExecutor(); post(look) } }

@@ -97,6 +97,7 @@ adb shell run-as $P sh -c "'mkdir -p files/art/gba/covers files/art/gba/picked/c
 adb shell "mkdir -p /sdcard/FITA/artwork/gba/covers; echo old > /sdcard/FITA/artwork/gba/covers/a.png"
 printf '%s' '{"a":{"d":"old"}}' > about.json; adb push about.json /sdcard/FITA/artwork/gba/about.json > /dev/null
 adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10; show art; up 70-art 3; key 20; key 96; up 71-moved 4
+echo "LIGHT:"; adb shell su 0 sh -c "'CLASSPATH=$(adb shell pm path $P | head -1 | cut -d: -f2 | tr -d "\r") app_process / app.mussi.fita.Light 0 250'" 2>&1 | head -8; sleep 1; adb shell settings get system screen_brightness; adb shell dumpsys display | grep -i "mScreenBrightness=\|mCurrentScreenBrightnessSetting" | head -4
 echo "MOVED:"; adb shell "cd /sdcard/FITA/artwork; for f in .nomedia gba/covers/a.png gba/covers/b.png gba/picked/covers/a.png gba/about.json; do echo \$f: \$(cat \$f); done"; echo "LEFT:"; adb shell run-as $P ls files/art
 adb shell "ls -lR /sdcard/RetroArch/states"
 adb shell input -d $D tap 110 379; up 45-shaders 5; adb shell input -d $D tap 200 200; up 45-shader-on 25; adb shell input -d $D tap 70 90; up 45-shader-back 4

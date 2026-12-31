@@ -173,6 +173,7 @@ Swipe on to **Device**, on the shelf or during a game. It shows the clock, the b
 - The first time you move the brightness, tap the line that appears and allow FITA to change it.
 - **Sleep Screen** makes the second screen dark while you play. Touch it to wake it.
 - On **GammaOS** you can also change the performance, the fan, the equalizer and the shader there, and give each screen its own brightness.
+- On **Retroid's and AYN's devices with two screens**, such as the Pocket Duo family and the Thor, there is a brightness and a volume for each screen. The system keeps these from apps, so FITA uses the service that Retroid and AYN put on the device for it, and only for these two.
 
 ### Game controls
 
