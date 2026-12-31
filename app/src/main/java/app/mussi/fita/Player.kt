@@ -87,6 +87,21 @@ object Player {
         return f
     }
 
+    /**
+     * All discs of a game in one list, so they can be changed while it is played. It is called as
+     * the first disc and lies in a folder called as the game's: RetroArch names saves by both.
+     * Null when there is one disc, or saves lie beside the games and would lie beside this list.
+     */
+    fun discs(c: Context, game: Game): String? {
+        if (game.discs.size < 2 || game.file.endsWith(".m3u", true)) return null
+        val paths = game.discs.map { it.path ?: return null }; val own = game.path ?: return null
+        if (settings(c).readLines().any { it.startsWith("save") && "s_in_content_dir" in it && "true" in it }) return null
+        val f = File(home(c), "discs/${File(own).parentFile?.name ?: game.system.id}/${File(own).nameWithoutExtension}.m3u")
+        val text = paths.joinToString("\n", postfix = "\n")
+        f.parentFile!!.mkdirs(); if (!f.isFile || f.readText() != text) f.writeText(text)
+        return f.path
+    }
+
     /** Its own, so that a RetroArch beside FITA isn't in the way. */
     const val PORT = 55377
 

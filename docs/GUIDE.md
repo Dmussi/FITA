@@ -115,6 +115,13 @@ FITA uses artwork from three places, yours first:
 
 A game without a cover gets a box with its name printed on it.
 
+### Games on more than one disc
+
+A game on several discs is one box. FITA knows them by their names, like `Orbit (USA) (Disc 1).chd` and `Orbit (USA) (Disc 2).chd`, or by an `.m3u` list with the game's name.
+
+- With a [built-in emulator](#built-in-emulators), all discs are in. When the game asks for the next one, tap **Disc 1 of 2** twice on the Game controls page.
+- With another emulator, FITA starts disc 1. To start with another one, choose **Start With Another Disc** in the menu.
+
 ## Emulators
 
 FITA opens each game in an emulator you have installed, or plays it itself with one of its [built-in emulators](#built-in-emulators). Press **Select** on a system to choose which one, or **Get More** to install another.

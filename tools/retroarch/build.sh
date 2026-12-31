@@ -66,14 +66,23 @@ put("command.h", """   { "GET_STATUS",       command_get_status,       "No argum
    { "FITA_SLOT",        command_fita_slot,        "<slot number>" },
 """)
 put("command.c", """bool command_get_status(command_t *cmd, const char* arg)
-{""", """/* FITA_GAME paused fast slow mute shown slot frames microseconds path-of-the-states */
+{""", """/* FITA_GAME paused fast slow mute shown slot frames microseconds disc discs path-of-the-states */
 bool command_fita_game(command_t *cmd, const char* arg)
 {
    char reply[PATH_MAX_LENGTH + 256];
    settings_t *settings        = config_get_ptr();
    runloop_state_t *runloop_st = runloop_state_get_ptr();
-   int _len                    = snprintf(reply, sizeof(reply),
-         "FITA_GAME %d %d %d %d %d %d %llu %lld %s",
+   disk_control_interface_t *disk = &runloop_st->system.disk_control;
+   int disc                    = 0;
+   int discs                   = 0;
+   int _len;
+   if (disk->cb.get_num_images && disk->cb.get_image_index)
+   {
+      discs                    = (int)disk->cb.get_num_images();
+      disc                     = (int)disk->cb.get_image_index();
+   }
+   _len                        = snprintf(reply, sizeof(reply),
+         "FITA_GAME %d %d %d %d %d %d %llu %lld %d %d %s",
          (runloop_st->flags & RUNLOOP_FLAG_PAUSED)     ? 1 : 0,
          (runloop_st->flags & RUNLOOP_FLAG_FASTMOTION) ? 1 : 0,
          (runloop_st->flags & RUNLOOP_FLAG_SLOWMOTION) ? 1 : 0,
@@ -82,6 +91,7 @@ bool command_fita_game(command_t *cmd, const char* arg)
          settings->ints.state_slot,
          (unsigned long long)video_state_get_ptr()->frame_count,
          (long long)cpu_features_get_time_usec(),
+         disc, discs,
          runloop_st->name.savestate);
    if (_len <= 0 || _len >= (int)sizeof(reply))
       return false;

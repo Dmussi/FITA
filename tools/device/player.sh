@@ -45,7 +45,8 @@ rom = bytearray(0x8000); rom[0:4] = struct.pack("<I", 0xEA00002E); rom[0xA0:0xAC
 rom[0xBD] = (-(sum(rom[0xA0:0xBD]) + 0x19)) & 255
 for i, x in enumerate(w): rom[0xC0 + i * 4:0xC4 + i * 4] = struct.pack("<I", x)
 Path("start/Red Screen (World).gba").write_bytes(rom)
-Path("start/library.json").write_text(json.dumps([dict(s="gba", f="Red Screen (World).gba", r="content://made.up/red", p="/storage/emulated/0/ROMs/gba/Red Screen (World).gba", a={}, d="", i="")]))
+discs = [dict(s="psx", f=f"Two Discs (World) (Disc {n}).cue", r=f"content://made.up/two{n}", p=f"/storage/emulated/0/ROMs/psx/Two Discs (World) (Disc {n}).cue", a={}, d="", i="") for n in (1, 2)]
+Path("start/library.json").write_text(json.dumps(discs + [dict(s="gba", f="Red Screen (World).gba", r="content://made.up/red", p="/storage/emulated/0/ROMs/gba/Red Screen (World).gba", a={}, d="", i="")]))
 PY
 adb shell mkdir -p /sdcard/ROMs/gba; adb push "start/Red Screen (World).gba" /sdcard/ROMs/gba/ > /dev/null
 adb push start/library.json /data/local/tmp/library.json > /dev/null; adb shell chmod a+r /data/local/tmp/library.json
@@ -68,7 +69,18 @@ echo "STATUS untouched: $(ask GET_STATUS)"
 adb shell input -d $D swipe 600 480 100 480 200; up 42-touched 4; focus after
 echo "STATUS touched: $(ask GET_STATUS)"
 up 43-controls 8
-echo "GAME: $(ask FITA_GAME)"; for n in 0 1 2 3 4 5 6 7 8 9; do ask "FITA_SLOT $n\\nSAVE_STATE"; done; up 44-saved 5; ask FAST_FORWARD; up 44-fast 4; ask FAST_FORWARD; ask FPS_TOGGLE; up 44-fps 4; ask FPS_TOGGLE; echo "GAME: $(ask FITA_GAME)"; adb shell "ls -lR /sdcard/RetroArch/states"
+echo "GAME: $(ask FITA_GAME)"; for n in 0 1 2 3 4 5 6 7 8 9; do ask "FITA_SLOT $n\\nSAVE_STATE"; done; up 44-saved 5; ask FAST_FORWARD; up 44-fast 4; ask FAST_FORWARD; ask FPS_TOGGLE; up 44-fps 4; ask FPS_TOGGLE; echo "GAME: $(ask FITA_GAME)"; # Two discs without a game on them: enough to see that the emulator has both, and changes them.
+python3 - <<'PY'
+from pathlib import Path
+for n in (1, 2):
+    b = Path(f"start/Two Discs (World) (Disc {n})"); b.with_name(b.name + ".bin").write_bytes(bytes(2352 * 300 * n))
+    b.with_name(b.name + ".cue").write_text(f'FILE "{b.name}.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n')
+PY
+adb shell mkdir -p /sdcard/ROMs/psx; for n in 1 2; do for x in bin cue; do adb push "start/Two Discs (World) (Disc $n).$x" /sdcard/ROMs/psx/ > /dev/null; done; done; rm -f start/*.bin
+adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10; show in:psx; up 60-one-box 6; key 96; sleep 5; key 96; up 61-two-discs 40
+echo "DISCS: $(ask FITA_GAME)"; adb shell run-as $P sh -c "'cat files/player/discs/*/*.m3u'"
+ask DISK_EJECT_TOGGLE; ask DISK_NEXT; ask DISK_EJECT_TOGGLE; up 62-second 3; echo "DISCS: $(ask FITA_GAME)"
+adb shell "ls -lR /sdcard/RetroArch/states"
 adb shell input -d $D tap 110 379; up 45-shaders 5; adb shell input -d $D tap 200 200; up 45-shader-on 25; adb shell input -d $D tap 70 90; up 45-shader-back 4
 adb shell appops set $P WRITE_SETTINGS allow
 adb shell input -d $D swipe 600 480 100 480 200; up 46-device 6; adb shell input -d $D swipe 180 393 500 393 400; up 47-slid 4; adb shell input -d $D tap 280 159; up 48-performance 4; adb shell input -d $D tap 110 159; up 49-dark 3; adb shell input -d $D tap 110 159; up 50-awake 2; adb shell settings get system screen_brightness

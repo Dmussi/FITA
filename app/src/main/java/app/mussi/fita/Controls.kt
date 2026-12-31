@@ -20,7 +20,8 @@ object Commands {
     private fun DatagramSocket.say(s: String) { val b = s.toByteArray(); send(DatagramPacket(b, b.size, here, target)) }
 
     /** One after the other, with a little time between. */
-    fun send(vararg all: String) = line.execute { runCatching { DatagramSocket().use { s -> all.forEachIndexed { n, c -> if (n > 0) Thread.sleep(180); s.say(c) } } } }
+    fun send(vararg all: String) = send(180, all.toList())
+    fun send(gap: Long, all: List<String>) = line.execute { runCatching { DatagramSocket().use { s -> all.forEachIndexed { n, c -> if (n > 0) Thread.sleep(gap); s.say(c) } } } }
 
     /** What was wrong when nothing was heard. */
     @Volatile var why = ""

@@ -23,10 +23,10 @@ import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 /** How a game in FITA's own player is going, in its own words (tools/retroarch/build.sh). */
-private class Going(val paused: Boolean, val fast: Boolean, val slow: Boolean, val mute: Boolean, val shown: Boolean, val slot: Int, val frames: Long, val time: Long, val states: String) {
+private class Going(val paused: Boolean, val fast: Boolean, val slow: Boolean, val mute: Boolean, val shown: Boolean, val slot: Int, val frames: Long, val time: Long, val disc: Int, val discs: Int, val states: String) {
     companion object {
-        fun of(s: String?): Going? = s?.removePrefix("FITA_GAME ")?.split(' ', limit = 9)?.takeIf { it.size == 9 && s.startsWith("FITA_GAME ") }?.let { p ->
-            runCatching { Going(p[0] == "1", p[1] == "1", p[2] == "1", p[3] == "1", p[4] == "1", p[5].toInt(), p[6].toLong(), p[7].toLong(), p[8]) }.getOrNull()
+        fun of(s: String?): Going? = s?.removePrefix("FITA_GAME ")?.split(' ', limit = 11)?.takeIf { it.size == 11 && s.startsWith("FITA_GAME ") }?.let { p ->
+            runCatching { Going(p[0] == "1", p[1] == "1", p[2] == "1", p[3] == "1", p[4] == "1", p[5].toInt(), p[6].toLong(), p[7].toLong(), p[8].toInt(), p[9].toInt(), p[10]) }.getOrNull()
         }
     }
 }
@@ -49,9 +49,10 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
     private fun View.pressed(does: () -> Unit) = setOnClickListener { alpha = .5f; animate().alpha(1f).setDuration(220).start(); does() }
 
     /** What can cost the player something takes two taps. */
-    private inner class Sure(val says: String, val tell: (String, Boolean) -> Unit, val does: () -> Unit) {
+    private inner class Sure(var says: String, val tell: (String, Boolean) -> Unit, val does: () -> Unit) {
         private var open = false
         private val shut = Runnable { open = false; tell(says, false) }
+        fun rename(s: String) { says = s; if (!open) tell(s, false) }
         fun press() { removeCallbacks(shut); if (open) { shut.run(); does() } else { open = true; tell("Tap Again", true); postDelayed(shut, 2500) } }
     }
 
@@ -72,6 +73,8 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
         private val twice = if (sure) Sure(says, { s, lit -> word.text = s; set(lit) }, does) else null
         val view = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; addView(ring, LinearLayout.LayoutParams(dp(46), dp(46))); addView(word) }
         init { view.pressed { if (twice != null) twice.press() else does() } }
+        /** What it says while nobody has touched it. */
+        fun calm(s: String) { if (twice == null || twice.says != s) twice?.rename(s) }
         fun set(lit: Boolean, glyph: Glyph = this.glyph, says: String? = null) { ring.background = tinted(lit, 40); picture.set(glyph, if (lit) Glass.MINT else Glass.INK); if (says != null) word.text = says }
     }
 
@@ -128,6 +131,11 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
     private val shown = Round(Glyph.FPS, "FPS on Top") { Commands.send("FPS_TOGGLE"); soon() }
     private val shot = Round(Glyph.SHUTTER, "Screenshot") { Commands.send("SCREENSHOT"); say("Saved in RetroArch's screenshots folder") }
     private val dark = Round(Glyph.MOON, "Sleep Screen") { sleep() }
+    /** The next one, and after the last the first again. The lid is open for a moment, as a console's would be. */
+    private val disc = Round(Glyph.DISC, "Disc", sure = true) {
+        val g = now
+        if (g != null && g.discs > 1) { Commands.send(400, listOf("DISK_EJECT_TOGGLE") + (if (g.disc < g.discs - 1) listOf("DISK_NEXT") else List(g.discs - 1) { "DISK_PREV" }) + "DISK_EJECT_TOGGLE"); say("Disc ${(g.disc + 1) % g.discs + 1} is in") }
+    }.apply { view.visibility = View.GONE }
     private val menu = Round(Glyph.ROWS, "Menu") { Commands.send("MENU_TOGGLE") }
     private val again = Round(Glyph.AGAIN, "Restart", sure = true) { Commands.send("RESET") }
     private val save = Pill(Glyph.SAVE, "Save", false) { val s = slots.getOrNull(slot); Commands.send("FITA_SLOT ${maxOf(slot, 0)}", "SAVE_STATE"); say("Saved to ${s?.n ?: 0}"); postDelayed({ read() }, 900) }
@@ -142,7 +150,7 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         addView(strip)
         addView(LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; addView(save.view, LinearLayout.LayoutParams(-2, dp(40)).apply { rightMargin = dp(10) }); addView(load.view, LinearLayout.LayoutParams(-2, dp(40))); addView(says, LinearLayout.LayoutParams(0, dp(40), 1f)) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(10) })
-        for (some in listOf(listOf(pause, fast, slow, mute, again), listOf(shader, shown, shot, dark, menu))) addView(LinearLayout(context).apply { for (b in some) addView(b.view, LinearLayout.LayoutParams(0, -2, 1f)) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+        for (some in listOf(listOf(pause, fast, slow, mute, again), listOf(disc, shader, shown, shot, dark, menu))) addView(LinearLayout(context).apply { for (b in some) addView(b.view, LinearLayout.LayoutParams(0, -2, 1f)) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
     }
     private val scroll = ScrollView(context).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(page) }
 
@@ -223,6 +231,7 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
         else if (g.time - b.time > 700_000) { val n = ((g.frames - b.frames) * 1e6 / (g.time - b.time)).roundToInt(); before = g; fps.text = if (g.paused) "Paused" else "$n fps" }
         pause.set(g.paused, if (g.paused) Glyph.PLAY else Glyph.PAUSE, if (g.paused) "Go On" else "Pause")
         fast.set(g.fast); slow.set(g.slow); mute.set(g.mute); shown.set(g.shown); shader.set(chosen.isNotEmpty())
+        disc.view.visibility = if (g.discs > 1) View.VISIBLE else View.GONE; if (g.discs > 1) disc.calm("Disc ${g.disc + 1} of ${g.discs}")
         val first = slot < 0; pick(g.slot.coerceIn(0, 9)); if (first && slot > 1) strip.post { strip.scrollTo((slot - 1) * dp(140), 0) }
     }
 

@@ -603,6 +603,12 @@ class MainActivity : Activity() {
         if (game != null && (saves.active || saves.copies(game).isNotEmpty())) menu.row("Older Saves") { copies(game) }
         if (game != null && Scraper.ready(this) && Scraper.player(this) != null) menu.row("Get Artwork") { artwork(game) }
         if (game != null && manualHere(game)) menu.row("Manual", if (game.art["manuals"] != null) "Kept" else null) { manual(game) }
+        // FITA's own player has all of them in, and remembers the last.
+        if (game != null && game.discs.size > 1 && !game.file.endsWith(".m3u", true) && Emulators.chosen(this, game.system.id)?.player != true) menu.row("Start With Another Disc", "${game.discs.size} discs") {
+            val which = GlassMenu(this, game.title, "Usually it starts with disc 1. With a built-in emulator you change discs while you play, on the Game controls page.")
+            for ((n, d) in game.discs.withIndex()) which.row("Disc ${app.mussi.fita.core.Discs.number(d.file) ?: (n + 1)}") { game.first = n; toast("Disc ${app.mussi.fita.core.Discs.number(d.file) ?: (n + 1)} is next. Press A to play.") }
+            which.open()
+        }
         if (game != null) menu.row("Status", marks.of(game)?.label ?: "None") { ProfileWindow.pick(this, marks, game) { toast("${game.title}: ${marks.of(game)?.label ?: "No status"}") } }.row("Collections") { collections() }
         if (Emulators.retroArch(this) != null) menu.row("Fill the Black Bars", if (bars.on) "On" else "Off") { bars() }
         if (library.isNotEmpty()) menu.row("Search", "Y") { search() }.row("Profile") { profile() }.row("Community", "Games of the Month") { profile(ProfileWindow.Tab.COMMUNITY) }
@@ -1163,7 +1169,7 @@ class MainActivity : Activity() {
         worker.execute {
             var told = 0L
             val r = runCatching { Scraper.manual(this, game, hit, { n -> if (n - told > 200_000) { told = n; runOnUiThread { if (mine == scans) busyLine.text = "%.1f MB     B  Stop".format(n / 1e6) } } }) { stopped || isDestroyed } }
-            val new = r.getOrNull()?.let { Game(game.system, game.file, game.rom, game.path, game.art + ("manuals" to it), game.about, game.facts, game.size) }
+            val new = r.getOrNull()?.let { game.with(art = game.art + ("manuals" to it)) }
             if (new != null) Library.keep(this, library.map { if (it.id == new.id) new else it })
             runOnUiThread {
                 if (isDestroyed || mine != scans) return@runOnUiThread

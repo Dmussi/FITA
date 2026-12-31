@@ -3,6 +3,7 @@ package app.mussi.fita
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import app.mussi.fita.core.Discs
 import app.mussi.fita.core.Folders
 import app.mussi.fita.core.GameSystem
 import app.mussi.fita.core.SwitchFiles
@@ -11,6 +12,9 @@ import app.mussi.fita.core.Titles
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+
+/** One of a game's discs. */
+class Disc(val file: String, val rom: Uri, val path: String?)
 
 /** One game on the shelf, and the pictures found for it. */
 class Game(
@@ -25,7 +29,15 @@ class Game(
     val facts: String = "",
     /** In bytes, -1 when not known. */
     val size: Long = -1,
+    /** In their order, when there are more than one. */
+    val discs: List<Disc> = emptyList(),
 ) {
+    /** The one to start with, only for the next time. */
+    var first = 0
+    fun with(art: Map<String, Uri> = this.art, about: String = this.about, facts: String = this.facts, discs: List<Disc> = this.discs) = Game(system, file, rom, path, art, about, facts, size, discs)
+    /** The game as its disc number [n] alone, for an emulator that takes one. */
+    fun disc(n: Int) = discs.getOrNull(n)?.takeIf { it.rom != rom && !file.endsWith(".m3u", true) }?.let { Game(system, it.file, it.rom, it.path, art, about, facts, size, discs) } ?: this
+
     val title = Titles.of(file)
     val id get() = rom.toString()
     /** The same when its folder moves: favorites and play time go by it. */
@@ -153,7 +165,22 @@ object Library {
     private fun boxes(games: List<Game>): List<Game> {
         val files = games.filter { it.system.id == "switch" }
         val box = SwitchFiles.boxes(files.map { it.file to it.size }).mapTo(HashSet()) { files[it].id }
-        return games.filter { it.system.id != "switch" || it.id in box }
+        return discs(games.filter { it.system.id != "switch" || it.id in box })
+    }
+
+    /** One box for all discs of a game. The first one's box has what pictures the others have beside. */
+    private fun discs(games: List<Game>): List<Game> {
+        val out = ArrayList<Game>(games.size)
+        for ((_, some) in games.groupBy { it.system.id }) {
+            if (some.none { Discs.number(it.file) != null }) { out += some; continue }
+            for ((at, all) in Discs.boxes(some.map { it.file })) {
+                val g = some[at]; if (all.isEmpty()) { out += g; continue }
+                // Those that were already in this box, and those that came now.
+                val every = (all.flatMap { i -> some[i].discs.ifEmpty { listOf(Disc(some[i].file, some[i].rom, some[i].path)) } } + g.discs).distinctBy { it.rom }.sortedBy { Discs.number(it.file) ?: 0 }
+                out += g.with(art = all.map { some[it].art }.fold(g.art) { a, b -> b + a }, discs = every)
+            }
+        }
+        return out
     }
 
     private fun sorted(games: List<Game>): List<Game> {
@@ -225,7 +252,7 @@ object Library {
         val all = JSONArray()
         for (g in games) all.put(JSONObject().put("s", g.system.id).put("f", g.file).put("r", g.rom.toString())
             .put("p", g.path ?: JSONObject.NULL).put("a", JSONObject(g.art.mapValues { it.value.toString() }))
-            .put("d", g.about).put("i", g.facts).put("z", g.size))
+            .put("d", g.about).put("i", g.facts).put("z", g.size).apply { if (g.discs.isNotEmpty()) put("n", JSONArray(g.discs.map { JSONObject().put("f", it.file).put("r", it.rom.toString()).put("p", it.path ?: JSONObject.NULL) })) })
         val next = File(context.filesDir, "library.json.new")
         next.writeText(all.toString())
         next.renameTo(file(context))
@@ -238,7 +265,8 @@ object Library {
             val art = o.getJSONObject("a")
             Game(Systems[o.getString("s")] ?: return@mapNotNull null, o.getString("f"), Uri.parse(o.getString("r")),
                 if (o.isNull("p")) null else o.getString("p"), art.keys().asSequence().associateWith { Uri.parse(art.getString(it)) },
-                o.optString("d"), o.optString("i"), o.optLong("z", -1))
+                o.optString("d"), o.optString("i"), o.optLong("z", -1),
+                o.optJSONArray("n")?.let { n -> (0 until n.length()).map(n::getJSONObject).map { d -> Disc(d.getString("f"), Uri.parse(d.getString("r")), if (d.isNull("p")) null else d.getString("p")) } }.orEmpty())
         }.let(::boxes)
     }.getOrDefault(emptyList())
 }

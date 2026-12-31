@@ -124,7 +124,8 @@ object Emulators {
     }
 
     /** Starts the game. Null when it is on its way, else what to tell the player. */
-    fun play(activity: Activity, game: Game): String? {
+    fun play(activity: Activity, box: Game): String? {
+        val game = box.disc(box.first); box.first = 0
         val choice = if (SwitchFiles.native(game.file)) here(activity, native.packages)?.let { Choice(it, native.name, it, native, null) }
                 ?: return "This game needs Peanuts Native, which isn't installed."
             else chosen(activity, game.system.id) ?: return "No emulator for ${game.system.name} is installed."
@@ -132,7 +133,7 @@ object Emulators {
             if (game.path == null) return "Nano can't reach this folder. Pick ROMs on the device or its card."
             Nano.play(activity, choice.nano, game, choice.nanoCore?.let { "/data/data/${choice.pkg}/cores/${it}_libretro_android.so" }); return null
         }
-        if (choice.player) return runCatching { Player.play(activity, choice.core!!, game.path ?: return "FITA can't play from this folder. Pick ROMs on the device or its card.") }.fold({ null }, { "FITA couldn't start this game." })
+        if (choice.player) return runCatching { Player.play(activity, choice.core!!, Player.discs(activity, box) ?: game.path ?: return "FITA can't play from this folder. Pick ROMs on the device or its card.") }.fold({ null }, { "FITA couldn't start this game." })
         val intent = if (choice.core != null) retroArch(choice.pkg, choice.core, game.path ?: return "RetroArch can't reach this folder. Pick ROMs on the device or its card.")
             else open(activity, choice.pkg, choice.app!!, game) ?: return "${choice.name} can't reach this folder."
         return try { activity.startActivity(intent); null }

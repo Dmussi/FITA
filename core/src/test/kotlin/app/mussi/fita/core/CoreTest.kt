@@ -874,4 +874,20 @@ wide screen and wraps early.
         assertEquals(OwnSync.code(a, b), OwnSync.code(b, a)); assertNotEquals(OwnSync.code(a, b), OwnSync.code(a, "X")); assertTrue(Regex("[A-Z2-9]{4} [A-Z2-9]{4}").matches(OwnSync.code(a, b)))
         assertEquals("<relaysEnabled>false</relaysEnabled><localAnnounceEnabled>true</localAnnounceEnabled>", OwnSync.homely("<relaysEnabled>true</relaysEnabled><localAnnounceEnabled>true</localAnnounceEnabled>"))
     }
+
+    @Test fun discsOfOneGameAreOneBox() {
+        fun boxes(vararg f: String) = Discs.boxes(f.toList()).map { (i, d) -> f[i] to d.map { f[it] } }
+        assertEquals(1, Discs.number("Orbit (USA) (Disc 1).chd")); assertEquals(2, Discs.number("Orbit [CD2].cue")); assertEquals(2, Discs.number("Orbit (Disc 2 of 3).iso")); assertEquals(2, Discs.number("Orbit (Disk B).cue"))
+        assertEquals(2, Discs.number("Orbit - CD2.cue")); assertNull(Discs.number("Orbit (USA).chd")); assertNull(Discs.number("Disc World (USA).chd")); assertNull(Discs.number("Compact Disco (Discount).chd"))
+        val a = "Orbit (USA) (Disc 1).chd"; val b = "Orbit (USA) (Disc 2) (Rev 1).chd"; val one = "Moon (USA).chd"
+        assertEquals(listOf(a to listOf(a, b), one to emptyList()), boxes(b, a, one).sortedBy { it.first != a })
+        // Another country's is another box.
+        val e = "Orbit (Europe) (Disc 1).chd"; val f = "Orbit (Europe) (Disc 2).chd"
+        assertEquals(setOf(a, e), boxes(a, b, e, f).map { it.first }.toSet())
+        // A list of the discs stands for them, with or without the country.
+        assertEquals(listOf("Orbit (USA).m3u" to listOf(a, b)), boxes(a, b, "Orbit (USA).m3u")); assertEquals(listOf("Orbit.m3u" to listOf(a, b)), boxes("Orbit.m3u", a, b))
+        assertEquals(setOf("Orbit (USA).m3u", e), boxes(a, b, e, f, "Orbit (USA).m3u").map { it.first }.toSet())
+        // Nothing is hidden that isn't sure: a second disc alone, two first discs, two prints.
+        assertEquals(1, boxes(b).size); assertEquals(2, boxes(a, "Orbit (USA) (Disc 1) (Rev 1).chd").size); assertEquals(listOf(one to emptyList<String>()), boxes(one))
+    }
 }
