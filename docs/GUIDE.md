@@ -48,7 +48,7 @@ One folder per system, by any of these names. Upper and lower case don't matter.
 | Super Nintendo | `snes`, `sfc`, `superfamicom`, `supernintendo` | sfc, smc, zip, 7z |
 | Nintendo 64 | `n64`, `nintendo64` | n64, z64, v64, zip, 7z |
 | Nintendo DS | `nds`, `ds` | nds, zip, 7z |
-| Nintendo 3DS | `3ds`, `n3ds` | 3ds, cci, cxi, app, 3dsx |
+| Nintendo 3DS | `3ds`, `n3ds` | 3ds, cci, cxi, app, 3dsx, and Azahar's compressed zcci, zcxi, z3dsx |
 | GameCube | `gc`, `gamecube`, `ngc` | iso, gcm, rvz, gcz, ciso, wia, tgc, m3u |
 | Wii | `wii` | iso, rvz, gcz, ciso, wia, wbfs, wad, m3u |
 | Nintendo Switch | `switch`, `nsw`, `ns` | nsp, xci, nro, nsz, xcz, nup |
@@ -108,7 +108,7 @@ New games in your folder? **Settings > Games and Artwork > Scan for Games**.
 FITA uses artwork from three places, yours first:
 
 - **Your ES-DE artwork.** Choose your ES-DE folder, or the `downloaded_media` folder inside it. Covers, back covers, spines, screenshots, title screens, logos, fan art and pictures of the cartridges all find their place. Descriptions come from `gamelist.xml`.
-- **The internet.** **Settings > Games and Artwork > Get Missing Covers** finds covers and screenshots in the libretro project's collection. It's free and needs no account. It works best when your files have full names, like `Game Title (USA).gba`.
+- **The internet.** **Settings > Games and Artwork > Get Missing Covers** finds covers and screenshots in the libretro project's collection, and what that doesn't have in the [LaunchBox Games Database](https://gamesdb.launchbox-app.com), with the backs and spines of the boxes. **Get Backs and Spines** does the same for games that only have a cover. It's free and needs no account. It works best when your files have full names, like `Game Title (USA).gba`.
 - **ScreenScraper.** **Settings > Games and Artwork > ScreenScraper** signs you in with your own free account from [screenscraper.fr](https://www.screenscraper.fr). It then finds what is missing, one system at a time or all: covers, spines, backs, whole cartridges, screenshots, title screens and descriptions. A game takes some seconds and your account has a daily limit, but you can stop at any time and go on later. For one game, open its menu and choose **Get Artwork**. If ScreenScraper doesn't know the file, as with many ROM hacks, choose **Search by Name** there and pick the game whose artwork it should have. Your password is kept encrypted on your device. FITA asks for as many things at once as your account may: ScreenScraper decides how many, and the page says so.
 
 **The box in your hands.** With a box open, **R1** shuts it and turns it round, so you can read its back. **Y** opens the game's manual over the whole screen, and its first page lies in the lid from then on. FITA takes manuals from your ES-DE `manuals` folder, or gets one from ScreenScraper the first time you ask. In a manual, **L1** and **R1** turn the pages, **A** zooms and **B** closes it.
@@ -436,6 +436,7 @@ FITA has no account of its own, no ads and no tracking. Your library, play time 
 
 - **GitHub**, to look for a new FITA, the list for Get Apps, the games of the month and RetroArch's shaders, and the makers' own pages for the apps you install.
 - **The libretro project**, for covers and the built-in emulators.
+- **LaunchBox**, for covers, backs and spines. The lists FITA looks them up in are on GitHub.
 - **ScreenScraper** and its community, for artwork and descriptions.
 - **RetroAchievements** and your **RomM** server, if you connect them.
 - **Google Drive**, if you sign in. The folders you choose go straight to your own Drive.

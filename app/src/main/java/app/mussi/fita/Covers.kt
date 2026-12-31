@@ -1,16 +1,18 @@
 package app.mussi.fita
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import app.mussi.fita.core.Names
 import app.mussi.fita.core.Titles
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 
 /**
  * Covers and screenshots for games that have none, from the libretro
- * project's collection. No account needed. The player's own artwork always
+ * project's collection and the LaunchBox Games Database. No account needed. The player's own artwork always
  * comes first; these are kept in FITA's storage.
  */
 object Covers {
@@ -163,42 +165,68 @@ object Covers {
         val next = File(to.path + ".new"); next.writeBytes(bytes); next.renameTo(to)
     }
 
-    fun missing(library: List<Game>) = library.filter { it.art["covers"] == null && it.system.id in Names.libretro }
+    fun missing(library: List<Game>) = library.filter { it.art["covers"] == null }
+    /** Those with a front, and no picture for another side. */
+    fun half(library: List<Game>) = library.filter { it.art["covers"] != null && (it.art["backcovers"] == null || it.art["spines"] == null) }
+
+    /** Where tools/boxes puts its lists, and where the pictures in them are. */
+    private const val LISTS = "https://raw.githubusercontent.com/Dmussi/FITA/boxes/"
+    private const val BOXES = "https://images.launchbox-app.com/"
+
+    /** Scans can be far bigger than any screen here: as large as a box is ever seen, and no more. Null when it's no picture. */
+    private fun fit(b: ByteArray): ByteArray? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(b, 0, b.size, o)
+        val big = maxOf(o.outWidth, o.outHeight); if (big <= 0) return null
+        if (big <= MOST && b.size < 500_000) return b
+        var n = 1; while (big / (n * 2) >= MOST) n *= 2
+        val p = BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply { inSampleSize = n }) ?: return null
+        val by = minOf(1f, MOST / maxOf(p.width, p.height).toFloat())
+        val small = if (by < 1f) Bitmap.createScaledBitmap(p, maxOf(1, (p.width * by).toInt()), maxOf(1, (p.height * by).toInt()), true) else p
+        @Suppress("DEPRECATION") return ByteArrayOutputStream().also { small.compress(if (small.hasAlpha()) Bitmap.CompressFormat.WEBP else Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray().also { if (small !== p) small.recycle(); p.recycle() }
+    }
+    private const val MOST = 1200
 
     /**
-     * Fetches what it can, and gives back the library with it. Slow: never on
-     * the main thread. [tell] hears done, all and found; [stop] ends it early
-     * with what there is.
+     * Fetches what it can for [want], and gives back the library with it: fronts from the libretro
+     * project, then what is still missing of a box from LaunchBox's. Slow: never on the main thread.
+     * [tell] hears done, all and found; [stop] ends it early with what there is.
      */
-    fun fetch(context: Context, library: List<Game>, tell: (String, Int, Int, Int) -> Unit, stop: () -> Boolean): Pair<List<Game>, Int> {
-        val want = missing(library); var done = 0; var found = 0
+    fun fetch(context: Context, library: List<Game>, want: List<Game>, tell: (String, Int, Int, Int) -> Unit, stop: () -> Boolean): Pair<List<Game>, Int> {
+        var done = 0; var found = 0; var heard = false; var deaf: Throwable? = null
         val new = HashMap<String, Map<String, Uri>>()
+        fun <T> hear(ask: () -> T): T? = runCatching(ask).onSuccess { heard = true }.onFailure { if (it is java.io.IOException) deaf = it }.getOrNull()
+        fun keep(g: Game, kind: String, bytes: ByteArray): Uri {
+            val to = File(dir(context, g.system.id, kind).apply { mkdirs() }, Titles.key(g.file) + ".png"); val next = File(to.path + ".new")
+            next.writeBytes(bytes); check(next.renameTo(to)); return Uri.fromFile(to)
+        }
+        fun mine(g: Game, kind: String) = File(dir(context, g.system.id, kind), Titles.key(g.file) + ".png").takeIf { it.isFile }?.let(Uri::fromFile)
         for ((system, games) in want.groupBy { it.system }) {
             if (stop()) break
             tell(system.name, done, want.size, found)
-            val name = Names.libretro.getValue(system.id)
+            val name = Names.libretro[system.id]
             // One list a system, then only pictures that are sure to be there.
-            val list = runCatching {
+            val list = if (name == null || games.all { it.art["covers"] != null }) null else hear {
                 val o = JSONObject(Store.bytes("https://api.github.com/repos/libretro-thumbnails/${name.replace(' ', '_')}/git/trees/master:Named_Boxarts", 24 shl 20).toString(Charsets.UTF_8)).getJSONArray("tree")
                 Names.Covers((0 until o.length()).map { o.getJSONObject(it).getString("path") }.filter { it.endsWith(".png") })
-            }.getOrElse { if (it is java.net.UnknownHostException) throw it; null }
+            }
+            val boxes = hear { Names.Boxes(Store.bytes("$LISTS${system.id}.tsv", 8 shl 20).toString(Charsets.UTF_8).lines()) }
+            // Without any answer at all there is no internet.
+            if (!heard) deaf?.let { throw it }
             for (g in games) {
                 if (stop()) break
-                val file = list?.of(g.file)
-                if (file != null) {
-                    val got = HashMap<String, Uri>()
-                    for ((kind, folder) in kinds) {
-                        if (g.art[kind] != null) continue
-                        val to = File(dir(context, system.id, kind).apply { mkdirs() }, Titles.key(g.file) + ".png")
-                        val ok = to.isFile || runCatching {
-                            val b = Store.bytes("https://thumbnails.libretro.com/${Uri.encode(name)}/$folder/${Uri.encode(file)}", 12 shl 20)
-                            check(BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeByteArray(b, 0, b.size, it) }.outWidth > 0)
-                            val next = File(to.path + ".new"); next.writeBytes(b); check(next.renameTo(to))
-                        }.isSuccess
-                        if (ok) got[kind] = Uri.fromFile(to) else if (kind == "covers") break
-                    }
-                    if (got.isNotEmpty()) { new[g.id] = got; found++ }
+                val got = HashMap<String, Uri>()
+                val file = if (g.art["covers"] == null) list?.of(g.file) else null
+                if (file != null) for ((kind, folder) in kinds) {
+                    if (g.art[kind] != null) continue
+                    val at = mine(g, kind) ?: runCatching { keep(g, kind, checkNotNull(fit(Store.bytes("https://thumbnails.libretro.com/${Uri.encode(name)}/$folder/${Uri.encode(file)}", 12 shl 20)))) }.getOrNull()
+                    if (at != null) got[kind] = at else if (kind == "covers") break
                 }
+                for ((kind, picture) in boxes?.of(g.file).orEmpty()) {
+                    if (stop()) break
+                    if (g.art[kind] != null || kind in got) continue
+                    (mine(g, kind) ?: runCatching { keep(g, kind, checkNotNull(fit(Store.bytes(BOXES + Uri.encode(picture), 24 shl 20)))) }.getOrNull())?.let { got[kind] = it }
+                }
+                if (got.isNotEmpty()) { new[g.id] = got; found++ }
                 done++; tell(system.name, done, want.size, found)
             }
         }

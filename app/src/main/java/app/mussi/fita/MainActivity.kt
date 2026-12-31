@@ -162,7 +162,7 @@ class MainActivity : Activity() {
         when (name) {
             "menu" -> menu(); "settings" -> settings(); "looks" -> looks(); "apps" -> AppsWindow(this).show(); "quick" -> QuickPanel(this, second).show()
             "search" -> search(); "time" -> profile(); "club" -> profile(ProfileWindow.Tab.COMMUNITY); "cappy" -> cappy(); "setup" -> if (setup == null) setUp(0)
-            "poster" -> poster(); "flag" -> flag(); "art" -> artHome(); "bars" -> bars()
+            "poster" -> poster(); "flag" -> flag(); "art" -> artHome(); "bars" -> bars(); "covers" -> covers(); "sides" -> covers(sides = true)
             "mine" -> profile(ProfileWindow.Tab.APPS); "saver" -> saver(); "board" -> board()
             "romm" -> if (RommHome.on(this)) rommGames()
             "sync" -> syncRoom.open()
@@ -704,6 +704,8 @@ class MainActivity : Activity() {
         if (Scraper.ready(this)) menu.row("ScreenScraper", Scraper.player(this) ?: "Sign In") { scraper() }
         val bare = Covers.missing(library).size
         menu.row("Get Missing Covers", if (bare == 0) "None missing" else "$bare games") { if (bare > 0) covers() else toast("Every game has its cover.") }
+        val half = Covers.half(library).size
+        if (half > 0) menu.row("Get Backs and Spines", "$half games") { covers(sides = true) }
         menu.row("Where FITA Keeps Artwork", Covers.home(this)?.let { h -> Covers.places(this).firstOrNull { it.second == h }?.first ?: "Not here now" } ?: "In the app") { artHome() }
         menu.row("Back") { settings() }
         menu.open()
@@ -1141,18 +1143,18 @@ class MainActivity : Activity() {
     }
 
     @Volatile private var stopped = false
-    private fun covers() {
-        val mine = ++scans; stopped = false
-        busyTitle.text = "Getting covers…"; busyLine.text = "B  Stop"; busy.visibility = View.VISIBLE
+    private fun covers(sides: Boolean = false) {
+        val mine = ++scans; stopped = false; val want = if (sides) Covers.half(library) else Covers.missing(library)
+        busyTitle.text = if (sides) "Getting backs and spines…" else "Getting covers…"; busyLine.text = "B  Stop"; busy.visibility = View.VISIBLE
         worker.execute {
             val got = runCatching {
-                Covers.fetch(this, library, { system, done, all, found -> runOnUiThread { if (mine == scans) { busyLine.text = "$system  ·  $done of $all, $found found     B  Stop"; setup?.refresh("$system: $done of $all looked at, $found found") } } }) { stopped || isDestroyed }
+                Covers.fetch(this, library, want, { system, done, all, found -> runOnUiThread { if (mine == scans) { busyLine.text = "$system  ·  $done of $all, $found found     B  Stop"; setup?.refresh("$system: $done of $all looked at, $found found") } } }) { stopped || isDestroyed }
             }
             got.onSuccess { if (it.second > 0) Library.keep(this, it.first) }
             runOnUiThread {
                 if (isDestroyed || mine != scans) return@runOnUiThread
                 busy.visibility = View.GONE
-                got.onSuccess { (list, n) -> if (n > 0) show(list); toast(if (n == 0) "No covers found for these games." else "$n ${if (n == 1) "game has its cover" else "games have their covers"} now") }
+                got.onSuccess { (list, n) -> if (n > 0) show(list); toast(if (sides) (if (n == 0) "Nothing more found for these games." else "$n ${if (n == 1) "game has" else "games have"} more of their boxes now") else if (n == 0) "No covers found for these games." else "$n ${if (n == 1) "game has its cover" else "games have their covers"} now") }
                     .onFailure { toast("Covers can't be reached. Is there internet?") }
                 setup?.refresh("")
             }
@@ -1368,7 +1370,7 @@ class MainActivity : Activity() {
         GlassMenu(this, "Credits", "FITA and Cappy the capybara are made by Diego Mussi, with ChatGPT and Claude. FITA is free software under the GNU GPL, version 3.\n\n" +
             "Cartridge art for Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, Lynx, " +
             "Neo Geo Pocket and WonderSwan: slot. for Android by Baggio94, a port of slot. by Brandon Kowalski, with artwork by Markus. GPL-3.0.\n\n" +
-            "Games marked Built In are played by RetroArch, by the libretro team, GPL-3.0, built with small changes, and each core is by its own makers under its own licence.\n\nSyncing is done by Syncthing, by the Syncthing Authors, MPL-2.0.\n\nCovers, game details and RetroArch's shaders come from libretro, and game details from ScreenScraper too.\n\nThe flags are from flag-icons by Panayiotis Lipiridis, MIT.\n\nConsole and game names, designs and covers belong to their makers. FITA isn't connected with them.", R.drawable.capy_wink)
+            "Games marked Built In are played by RetroArch, by the libretro team, GPL-3.0, built with small changes, and each core is by its own makers under its own licence.\n\nSyncing is done by Syncthing, by the Syncthing Authors, MPL-2.0.\n\nCovers, game details and RetroArch's shaders come from libretro, and game details from ScreenScraper too. More covers, backs and spines come from the LaunchBox Games Database.\n\nThe flags are from flag-icons by Panayiotis Lipiridis, MIT.\n\nConsole and game names, designs and covers belong to their makers. FITA isn't connected with them.", R.drawable.capy_wink)
             .row("FITA on GitHub", "Source and licences") { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Dmussi/FITA"))) } }
             .row("Close") {}
             .open(1)

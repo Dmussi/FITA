@@ -8,7 +8,7 @@ on:
   schedule:
     - cron: "41 11 * * 1"
   push:
-    branches: [main, launchbox]
+    branches: [main]
     paths:
       - tools/boxes/**
       - .github/workflows/boxes.yml

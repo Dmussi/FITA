@@ -87,7 +87,7 @@ FITA and Cappy are made by **Diego Mussi**, with ChatGPT and Claude.
 - The built-in emulators run on [RetroArch](https://github.com/libretro/RetroArch) 1.22.2 by the libretro team, GPL-3.0, with small changes (`tools/retroarch/build.sh`), and its menus have the pictures from [retroarch-assets](https://github.com/libretro/retroarch-assets), CC BY 4.0. Each core belongs to its authors, under its own license.
 - The shaders under RetroArch Shaders are from libretro's [slang-shaders](https://github.com/libretro/slang-shaders). Each belongs to its author, under its own license.
 - The flags are from [flag-icons](https://github.com/lipis/flag-icons) by Panayiotis Lipiridis, under the [MIT License](app/src/main/assets/flags/LICENSE).
-- Covers and game details come from [libretro](https://github.com/libretro-thumbnails/libretro-thumbnails) and [ScreenScraper](https://www.screenscraper.fr).
+- Covers and game details come from [libretro](https://github.com/libretro-thumbnails/libretro-thumbnails), the [LaunchBox Games Database](https://gamesdb.launchbox-app.com) and [ScreenScraper](https://www.screenscraper.fr).
 
 Console and game names, designs and covers belong to their makers. FITA isn't connected with them.
 

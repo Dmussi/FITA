@@ -53,7 +53,7 @@ object Systems {
             Box.CARTON, Triple(184f, 130f, 30f), Media.ROUND_CART, 0x24262B, 0x85888E, listOf("mupen64plus_next_gles3", "parallel_n64")),
         GameSystem("nds", "Nintendo DS", s("nds", "ds"), s("nds") + ZIP,
             Box.KEEP, Triple(136f, 123f, 15f), Media.CARD, 0x24262A, 0x34363B, listOf("melondsds", "melonds", "desmume")),
-        GameSystem("3ds", "Nintendo 3DS", s("3ds", "n3ds"), s("3ds", "cci", "cxi", "app", "3dsx"),
+        GameSystem("3ds", "Nintendo 3DS", s("3ds", "n3ds"), s("3ds", "cci", "cxi", "app", "3dsx", "zcci", "zcxi", "z3dsx"),
             Box.KEEP, Triple(136f, 123f, 13f), Media.CARD, 0xE6E8EC, 0xD9DBDF, listOf("citra")),
         GameSystem("gc", "GameCube", s("gc", "gamecube", "ngc"), s("iso", "gcm", "rvz", "gcz", "ciso", "wia", "tgc", "m3u"),
             Box.KEEP, Triple(135f, 190f, 15f), Media.MINI_DISC, 0x1F2126, 0x9FA3AA, listOf("dolphin")),

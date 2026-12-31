@@ -41,6 +41,32 @@ object Names {
         }
     }
 
+    /** A system's boxes by name, as tools/boxes/build.py lists them: names, then the fronts, backs and spines, each by region. */
+    class Boxes(lines: List<String>) {
+        private class Line(val sides: List<Map<Char, String>>)
+        private val byTitle = HashMap<String, Line>()
+        init {
+            val all = lines.map { it.split('\t') }.filter { it.size == 4 }.map { c ->
+                c[0].split('|') to Line(c.drop(1).map { side -> side.split(' ').filter { it.length > 2 && it[1] == ':' }.associate { it[0] to it.substring(2) } })
+            }
+            // A game's own name goes before what others are called elsewhere.
+            for ((names, l) in all) plain(names[0]).let { if (it.isNotEmpty()) byTitle.putIfAbsent(it, l) }
+            for ((names, l) in all) for (n in names.drop(1)) if (n.none { it.code > 0x2E7F }) plain(n).let { if (it.length > 2) byTitle.putIfAbsent(it, l) }
+        }
+
+        /** The pictures for a game called [file], by ES-DE's names for them. Each from the game's own region, or else the one most players know. */
+        fun of(file: String): Map<String, String> {
+            val stem = if ('.' in file.drop(1)) file.substringBeforeLast('.') else file; val want = plain(stem)
+            val l = byTitle[want] ?: byTitle[want + "version"] ?: return emptyMap()
+            val says = tags.findAll(stem.lowercase()).joinToString(" ") { it.value }
+            val mine = when { "usa" in says || "world" in says -> 'u'; "europe" in says || "australia" in says || "germany" in says || "france" in says || "spain" in says || "italy" in says -> 'e'; "japan" in says -> 'j'; else -> 'u' }
+            // All sides of one box, as far as they are there.
+            val order = listOf(mine) + "uej".toList(); val front = order.firstOrNull { it in l.sides[0] }
+            return SIDES.zip(l.sides).mapNotNull { (kind, side) -> (listOfNotNull(front) + order).firstNotNullOfOrNull { side[it] }?.let { kind to it } }.toMap()
+        }
+        companion object { val SIDES = listOf("covers", "backcovers", "spines") }
+    }
+
     /** What the libretro project calls each system. */
     val libretro = mapOf(
         "gb" to "Nintendo - Game Boy", "gbc" to "Nintendo - Game Boy Color", "gba" to "Nintendo - Game Boy Advance", "nes" to "Nintendo - Nintendo Entertainment System",

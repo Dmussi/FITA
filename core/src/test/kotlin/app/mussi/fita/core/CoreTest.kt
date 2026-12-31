@@ -539,6 +539,15 @@ wide screen and wraps early.
         assertEquals("Legend of Orbit, The (USA) (Rev 1).png", c.of("The Legend of Orbit.sfc")); assertEquals(null, c.of("Another Game.gba"))
     }
 
+    @Test fun boxesAreFoundByAnyNameAndRegion() {
+        val b = Names.Boxes(listOf("Orbit: Wars|Orbit Senki|\u30ab\u30fc\u30c9 2\tu:a.jpg e:b.jpg j:c.jpg\te:d.jpg\t", "Melon Red Version\tj:e.png\t\tj:f.png", "Other|Orbit Wars\tu:x.jpg\t\t", "broken"))
+        assertEquals(mapOf("covers" to "a.jpg", "backcovers" to "d.jpg"), b.of("Orbit - Wars (USA) (Rev 1).gba")); assertEquals("b.jpg", b.of("Orbit - Wars (Europe).gba")["covers"])
+        assertEquals("c.jpg", b.of("Orbit Senki (Japan).gba")["covers"]); assertEquals("a.jpg", b.of("Orbit Wars.zip")["covers"])
+        assertEquals(mapOf("covers" to "e.png", "spines" to "f.png"), b.of("Melon Red.gb")); assertEquals(emptyMap<String, String>(), b.of("2.gb")); assertEquals(emptyMap<String, String>(), b.of("Another Game.gb"))
+    }
+
+    @Test fun azaharsCompressedGamesAreGames() { for (e in listOf("cci", "zcci", "zcxi", "z3dsx")) assertTrue(e, Systems.accepts(Systems["3ds"]!!, "Orbit.$e")) }
+
     @Test fun everyListKnowsOnlyFitasSystems() { for (id in Names.libretro.keys + Names.achievements.keys) assertTrue(id, Systems[id] != null) }
 
     // ---- Saves --------------------------------------------------------------
