@@ -80,6 +80,12 @@ adb shell mkdir -p /sdcard/ROMs/psx; for n in 1 2; do for x in bin cue; do adb p
 adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10; show in:psx; up 60-one-box 6; key 96; sleep 5; key 96; up 61-two-discs 40
 echo "DISCS: $(ask FITA_GAME)"; adb shell run-as $P sh -c "'cat files/player/discs/*/*.m3u'"
 ask DISK_EJECT_TOGGLE; ask DISK_NEXT; ask DISK_EJECT_TOGGLE; up 62-second 3; echo "DISCS: $(ask FITA_GAME)"
+# The artwork goes to a folder of its own, with what is there already left as it is.
+adb shell run-as $P sh -c "'mkdir -p files/art/gba/covers files/art/gba/picked/covers && echo new > files/art/gba/covers/a.png && echo mine > files/art/gba/covers/b.png && echo p > files/art/gba/picked/covers/a.png && echo \"{\\\"a\\\":{\\\"d\\\":\\\"new\\\"},\\\"b\\\":{\\\"d\\\":\\\"b\\\"}}\" > files/art/gba/about.json'"
+adb shell "mkdir -p /sdcard/FITA/artwork/gba/covers; echo old > /sdcard/FITA/artwork/gba/covers/a.png"
+printf '%s' '{"a":{"d":"old"}}' > about.json; adb push about.json /sdcard/FITA/artwork/gba/about.json > /dev/null
+adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10; show art; up 70-art 3; key 20; key 96; up 71-moved 4
+echo "MOVED:"; adb shell "cd /sdcard/FITA/artwork; for f in .nomedia gba/covers/a.png gba/covers/b.png gba/picked/covers/a.png gba/about.json; do echo \$f: \$(cat \$f); done"; echo "LEFT:"; adb shell run-as $P ls files/art
 adb shell "ls -lR /sdcard/RetroArch/states"
 adb shell input -d $D tap 110 379; up 45-shaders 5; adb shell input -d $D tap 200 200; up 45-shader-on 25; adb shell input -d $D tap 70 90; up 45-shader-back 4
 adb shell appops set $P WRITE_SETTINGS allow

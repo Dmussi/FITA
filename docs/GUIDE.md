@@ -115,6 +115,16 @@ FITA uses artwork from three places, yours first:
 
 A game without a cover gets a box with its name printed on it.
 
+### Taking your artwork to another device
+
+**Settings > Games and Artwork > Where FITA Keeps Artwork** puts everything FITA fetched in a folder called `FITA/artwork`, on the device or on its memory card: covers, spines, screenshots, manuals, descriptions and what you picked by name.
+
+1. Choose **Device storage** or **Memory card**. FITA moves your artwork there.
+2. Bring the folder to the other device: with the card, with a cable, or as a Syncthing folder.
+3. On the other device, choose the same place. FITA uses what it finds, and fetches only what is missing.
+
+Your game files need the same names on both devices.
+
 ### Games on more than one disc
 
 A game on several discs is one box. FITA knows them by their names, like `Orbit (USA) (Disc 1).chd` and `Orbit (USA) (Disc 2).chd`, or by an `.m3u` list with the game's name.

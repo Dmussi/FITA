@@ -162,7 +162,7 @@ class MainActivity : Activity() {
         when (name) {
             "menu" -> menu(); "settings" -> settings(); "looks" -> looks(); "apps" -> AppsWindow(this).show(); "quick" -> QuickPanel(this, second).show()
             "search" -> search(); "time" -> profile(); "club" -> profile(ProfileWindow.Tab.COMMUNITY); "cappy" -> cappy(); "setup" -> if (setup == null) setUp(0)
-            "poster" -> poster(); "flag" -> flag()
+            "poster" -> poster(); "flag" -> flag(); "art" -> artHome()
             "mine" -> profile(ProfileWindow.Tab.APPS); "saver" -> saver(); "board" -> board()
             "romm" -> if (RommHome.on(this)) rommGames()
             "sync" -> syncRoom.open()
@@ -704,7 +704,29 @@ class MainActivity : Activity() {
         if (Scraper.ready(this)) menu.row("ScreenScraper", Scraper.player(this) ?: "Sign In") { scraper() }
         val bare = Covers.missing(library).size
         menu.row("Get Missing Covers", if (bare == 0) "None missing" else "$bare games") { if (bare > 0) covers() else toast("Every game has its cover.") }
+        menu.row("Where FITA Keeps Artwork", Covers.home(this)?.let { h -> Covers.places(this).firstOrNull { it.second == h }?.first ?: "Not here now" } ?: "In the app") { artHome() }
         menu.row("Back") { settings() }
+        menu.open()
+    }
+    /** The pictures FITA fetched, in a folder that can go to another device. */
+    private fun artHome() {
+        val now = Covers.home(this)
+        val menu = GlassMenu(this, "Where FITA Keeps Artwork", "In a folder of its own, your artwork stays when FITA is deleted, and you can copy or sync it to another device. Choose the same place there, and FITA uses what it finds. On a memory card it simply moves with the card.")
+        fun to(place: java.io.File?) {
+            if (place == now) return files()
+            if (!SyncEngine.allowed(this)) { GlassMenu(this, "Let FITA reach the folder", "Android has to allow FITA to reach your files. Turn it on, come back and choose again.", R.drawable.capy_thinking).row("Open Android's Settings") { SyncEngine.allow(this) }.row("Not Now") { files() }.open(); return }
+            busyTitle.text = "Moving your artwork…"; busyLine.text = ""; busy.visibility = View.VISIBLE
+            worker.execute {
+                val r = runCatching { Covers.move(this, place) { n, all -> runOnUiThread { busyLine.text = "$n of $all" } }; Covers.count(place ?: java.io.File(filesDir, "art")) }
+                runOnUiThread {
+                    busy.visibility = View.GONE; if (isDestroyed) return@runOnUiThread
+                    r.onFailure { toast(it.message ?: "It didn't work. Nothing was changed.") }.onSuccess { toast(if (place == null) "$it pictures are in the app." else "$it pictures are in FITA/artwork."); scan() }
+                }
+            }
+        }
+        menu.row((if (now == null) "✓  " else "") + "In the App", "Goes with the app") { to(null) }
+        for ((name, folder) in Covers.places(this)) menu.row((if (now == folder) "✓  " else "") + name, "FITA/artwork") { to(folder) }
+        menu.row("Back") { files() }
         menu.open()
     }
 
