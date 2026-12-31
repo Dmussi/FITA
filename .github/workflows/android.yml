@@ -1,7 +1,7 @@
 name: Android
 on:
   push:
-    branches: ['**', '!start-pictures', '!community']
+    branches: ['**', '!start-pictures', '!community', '!boxes']
     tags: ['v*']
   workflow_dispatch:
 permissions:

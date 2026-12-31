@@ -1,0 +1,39 @@
+name: Box pictures
+
+# Lists of box pictures by name, from the LaunchBox Games Database, for FITA's
+# Get Missing Covers (tools/boxes/build.py). They have a branch of their own, so
+# new games build no new app.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 11 * * 1"
+  push:
+    branches: [main, launchbox]
+    paths:
+      - tools/boxes/**
+      - .github/workflows/boxes.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: boxes
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: python3 tools/boxes/test_build.py
+      - run: curl -fsSL --retry 3 -A "FITA (github.com/Dmussi/FITA)" -o /tmp/Metadata.zip https://gamesdb.launchbox-app.com/Metadata.zip && ls -l /tmp/Metadata.zip
+      - run: python3 tools/boxes/build.py /tmp/Metadata.zip /tmp/boxes
+      - name: Put them on the boxes branch
+        run: |
+          cd /tmp/boxes
+          echo "Names and pictures of game boxes from the [LaunchBox Games Database](https://gamesdb.launchbox-app.com), for FITA. Made by tools/boxes/build.py." > README.md
+          # No history: only the newest is of use.
+          git init -q -b boxes && git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Box pictures"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" boxes
