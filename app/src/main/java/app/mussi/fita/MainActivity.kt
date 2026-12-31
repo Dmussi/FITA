@@ -711,8 +711,9 @@ class MainActivity : Activity() {
     /** The pictures FITA fetched, in a folder that can go to another device. */
     private fun artHome() {
         val now = Covers.home(this)
-        val menu = GlassMenu(this, "Where FITA Keeps Artwork", "In a folder of its own, your artwork stays when FITA is deleted, and you can copy or sync it to another device. Choose the same place there, and FITA uses what it finds. On a memory card it simply moves with the card.")
-        fun to(place: java.io.File?) {
+        val menu = GlassMenu(this, "Where FITA Keeps Artwork", "In a folder of its own, your artwork stays when FITA is deleted, and you can copy or sync it to another device. Choose the same place there, and FITA uses what it finds. On a memory card it simply moves with the card. Your ES-DE artwork only comes along when you copy it in.")
+        val esde = media()
+        fun to(place: java.io.File?, all: Boolean) {
             if (place == now) return files()
             if (!SyncEngine.allowed(this)) { GlassMenu(this, "Let FITA reach the folder", "Android has to allow FITA to reach your files. Turn it on, come back and choose again.", R.drawable.capy_thinking).row("Open Android's Settings") { SyncEngine.allow(this) }.row("Not Now") { files() }.open(); return }
             busyTitle.text = "Moving your artwork…"; busyLine.text = ""; busy.visibility = View.VISIBLE
@@ -720,14 +721,35 @@ class MainActivity : Activity() {
                 val r = runCatching { Covers.move(this, place) { n, all -> runOnUiThread { busyLine.text = "$n of $all" } }; Covers.count(place ?: java.io.File(filesDir, "art")) }
                 runOnUiThread {
                     busy.visibility = View.GONE; if (isDestroyed) return@runOnUiThread
-                    r.onFailure { toast(it.message ?: "It didn't work. Nothing was changed.") }.onSuccess { toast(if (place == null) "$it pictures are in the app." else "$it pictures are in FITA/artwork."); scan() }
+                    r.onFailure { toast(it.message ?: "It didn't work. Nothing was changed.") }.onSuccess { if (all && esde != null) bring(esde) else { toast(if (place == null) "$it pictures are in the app." else "$it pictures are in FITA/artwork."); scan() } }
                 }
             }
         }
-        menu.row((if (now == null) "✓  " else "") + "In the App", "Goes with the app") { to(null) }
-        for ((name, folder) in Covers.places(this)) menu.row((if (now == folder) "✓  " else "") + name, "FITA/artwork") { to(folder) }
+        menu.row((if (now == null) "✓  " else "") + "In the App", "Goes with the app") { to(null, false) }
+        for ((name, folder) in Covers.places(this)) menu.row((if (now == folder) "✓  " else "") + name, "FITA/artwork") {
+            if (esde == null || folder == now) to(folder, false)
+            else GlassMenu(this, "Your ES-DE artwork too?", "FITA can copy it into its folder, so that one folder has everything for another device. The ES-DE folder stays as it is, so the copy takes extra room.")
+                .row("Everything") { to(folder, true) }.row("Only What FITA Fetched") { to(folder, false) }.row("Back") { artHome() }.open()
+        }
+        if (now != null && esde != null) menu.row("Copy ES-DE Artwork Here", name(esde)) { bring(esde) }
         menu.row("Back") { files() }
         menu.open()
+    }
+    /** Copies the player's ES-DE artwork beside FITA's own. */
+    private fun bring(esde: Uri) {
+        if (!SyncEngine.allowed(this)) { toast("Android doesn't let FITA reach its folder now."); return }
+        val mine = ++scans; stopped = false; val games = library
+        busyTitle.text = "Copying your ES-DE artwork…"; busyLine.text = "Looking what there is     B  Stop"; busy.visibility = View.VISIBLE
+        worker.execute {
+            val r = runCatching { Covers.bring(this, esde, games, { n, all -> runOnUiThread { if (mine == scans) busyLine.text = "$n of $all     B  Stop" } }) { stopped || isDestroyed } }
+            runOnUiThread {
+                if (isDestroyed || mine != scans) return@runOnUiThread
+                busy.visibility = View.GONE
+                r.onFailure { toast(it.message ?: "Your ES-DE artwork couldn't be copied.") }
+                    .onSuccess { (n, lost) -> toast((if (stopped) "Stopped. " else "") + "$n files from ES-DE are in FITA/artwork." + if (lost > 0) " $lost couldn't be copied: choose it again to try them once more." else "") }
+                scan()
+            }
+        }
     }
 
     private fun saved() = listOfNotNull(if (DriveSync.on(this)) "Google Drive" else null, if (SyncEngine.on(this) && SyncEngine.simple(this)) "Device to Device" else if (saves.linked) "Syncthing" else null, if (RommHome.savesOn(this)) "RomM" else null).joinToString(", ").ifEmpty { "Off" }

@@ -97,6 +97,32 @@ object Library {
     private fun spot(game: Game): String = if (game.rom.authority != "com.android.externalstorage.documents") game.id
         else Folders.spot(game.system, DocumentsContract.getTreeDocumentId(game.rom), DocumentsContract.getDocumentId(game.rom))
 
+    /** By system: where ES-DE's pictures lie, and its game lists. [media] is ES-DE's own folder, or the downloaded_media inside it. */
+    private fun esde(context: Context, media: Uri): Pair<Map<String, String>, Map<String, String>> {
+        fun bySystem(id: String) = list(context, media, id).filter { it.folder }.mapNotNull { f -> Systems.ofFolder(f.name)?.let { it.id to f.id } }.toMap()
+        val top = DocumentsContract.getTreeDocumentId(media)
+        val inside = list(context, media, top).filter { it.folder }.associate { it.name.lowercase() to it.id }
+        return bySystem(inside["downloaded_media"] ?: top) to (inside["gamelists"]?.let { runCatching { bySystem(it) }.getOrNull() } ?: emptyMap())
+    }
+
+    /** One file of the player's own artwork. */
+    class Piece(val system: String, val kind: String, val name: String, val uri: Uri, val size: Long)
+
+    /** A system's pictures, and the manuals ES-DE keeps beside them. */
+    private fun pieces(context: Context, media: Uri, folder: String, system: String = ""): List<Piece> = list(context, media, folder).filter { it.folder }.flatMap { k ->
+        val kind = k.name.lowercase(); val ends = if (kind in ART) PICTURES else if (kind == "manuals") setOf("pdf") else return@flatMap emptyList<Piece>()
+        runCatching { list(context, media, k.id) }.getOrDefault(emptyList()).filter { !it.folder && it.name.substringAfterLast('.', "").lowercase() in ends }
+            .map { Piece(system, kind, it.name, DocumentsContract.buildDocumentUriUsingTree(media, it.id), it.size) }
+    }
+
+    /** All of the player's own artwork that is for these games. Slow. */
+    fun yours(context: Context, media: Uri, games: List<Game>): List<Piece> {
+        val keys = games.groupBy({ it.system.id }) { g -> (g.discs.map { it.file } + g.file).map(Titles::key) }.mapValues { it.value.flatten().toHashSet() }
+        // A Switch game's pictures can be called otherwise than its file: all of them go.
+        return esde(context, media).first.flatMap { (system, folder) -> keys[system]?.let { mine -> pieces(context, media, folder, system).filter { system == "switch" || Titles.key(it.name) in mine } }.orEmpty() }
+            .distinctBy { Triple(it.system, it.kind, Titles.key(it.name)) }
+    }
+
     /** Reads everything again. Slow on a big card: never on the main thread.
      *  A folder that can't be read, like one on a card that is out, keeps the
      *  games [before] had from it. [tell] hears the system being read and the
@@ -105,29 +131,16 @@ object Library {
         val lost = ArrayList<Uri>()
         val trees = roms.mapNotNull { tree -> runCatching { tree to systems(context, tree) }.onFailure { lost += tree }.getOrNull() }
         if (trees.isEmpty()) error("No ROM folder can be read")
-        fun bySystem(tree: Uri, id: String) = list(context, tree, id).filter { it.folder }
-            .mapNotNull { f -> Systems.ofFolder(f.name)?.let { it.id to f.id } }.toMap()
         var mediaFolders = emptyMap<String, String>()
         var listFolders = emptyMap<String, String>()
-        if (media != null) runCatching {
-            // ES-DE's own folder, or the downloaded_media inside it.
-            val top = DocumentsContract.getTreeDocumentId(media)
-            val inside = list(context, media, top).filter { it.folder }.associate { it.name.lowercase() to it.id }
-            mediaFolders = bySystem(media, inside["downloaded_media"] ?: top)
-            inside["gamelists"]?.let { listFolders = bySystem(media, it) }
-        }
+        if (media != null) runCatching { esde(context, media).let { (pictures, lists) -> mediaFolders = pictures; listFolders = lists } }
         fun picturesOf(system: GameSystem): Map<String, Map<String, Uri>> {
             val pictures = HashMap<String, Map<String, Uri>>()
+            // A copy of the player's own artwork, where their folder isn't here.
+            pictures += Covers.yours(context, system.id)
             mediaFolders[system.id]?.let { id ->
-                val kinds = runCatching { list(context, media!!, id) }.getOrDefault(emptyList())
-                for (kind in kinds) if (kind.folder && kind.name.lowercase() in ART) pictures[kind.name.lowercase()] =
-                    runCatching { list(context, media!!, kind.id) }.getOrDefault(emptyList())
-                        .filter { !it.folder && it.name.substringAfterLast('.', "").lowercase() in PICTURES }
-                        .associate { Titles.key(it.name) to DocumentsContract.buildDocumentUriUsingTree(media, it.id) }
-                // ES-DE keeps manuals beside the pictures.
-                for (kind in kinds) if (kind.folder && kind.name.equals("manuals", true)) pictures["manuals"] =
-                    runCatching { list(context, media!!, kind.id) }.getOrDefault(emptyList()).filter { !it.folder && it.name.endsWith(".pdf", true) }
-                        .associate { Titles.key(it.name) to DocumentsContract.buildDocumentUriUsingTree(media, it.id) }
+                for ((kind, all) in runCatching { pieces(context, media!!, id) }.getOrDefault(emptyList()).groupBy { it.kind })
+                    pictures[kind] = pictures[kind].orEmpty() + all.associate { Titles.key(it.name) to it.uri }
             }
             Covers.manuals(context, system.id).let { if (it.isNotEmpty()) pictures["manuals"] = it + pictures["manuals"].orEmpty() }
             // FITA's own downloads, where the player's folder has nothing.

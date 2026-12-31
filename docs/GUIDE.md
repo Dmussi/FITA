@@ -119,11 +119,13 @@ A game without a cover gets a box with its name printed on it.
 
 **Settings > Games and Artwork > Where FITA Keeps Artwork** puts everything FITA fetched in a folder called `FITA/artwork`, on the device or on its memory card: covers, spines, screenshots, manuals, descriptions and what you picked by name.
 
-1. Choose **Device storage** or **Memory card**. FITA moves your artwork there.
+1. Choose **Device storage** or **Memory card**. FITA moves your artwork there. If you use ES-DE's artwork, FITA asks whether to bring that too: **Everything** copies the pictures, manuals and descriptions of your games into the same folder. Your ES-DE folder stays as it is, so the copy takes extra room.
 2. Bring the folder to the other device: with the card, with a cable, or as a Syncthing folder.
 3. On the other device, choose the same place. FITA uses what it finds, and fetches only what is missing.
 
 Your game files need the same names on both devices.
+
+Moved it already, or got new artwork in ES-DE since? **Copy ES-DE Artwork Here**, in the same menu, copies what isn't there yet.
 
 ### Games on more than one disc
 

@@ -29,7 +29,7 @@ object Covers {
     fun places(c: Context): List<Pair<String, File>> = c.getExternalFilesDirs(null).filterNotNull().mapNotNull { d -> d.path.substringBefore("/Android/", "").takeIf { it.isNotEmpty() } }.distinct()
         .mapIndexed { n, p -> (if (n == 0) "Device storage" else "Memory card") to File(p, "FITA/artwork") }
     /** How many pictures are in it. */
-    fun count(folder: File) = folder.walkTopDown().count { it.extension == "png" }
+    fun count(folder: File) = folder.walkTopDown().count { it.extension in setOf("png", "jpg", "jpeg", "webp") }
 
     /**
      * Takes all of it to [to], or into the app for null. What is there already stays and is used.
@@ -53,6 +53,53 @@ object Covers {
         }
         prefs(c).edit().apply { if (to == null) remove("art home") else putString("art home", to.path) }.commit()
         if (to != null) inside(c).deleteRecursively()
+    }
+
+    /** The copy of the player's own artwork, beside what FITA fetched, so each keeps its turn. */
+    private const val YOURS = "yours"
+    fun yours(context: Context, system: String): Map<String, Map<String, Uri>> = (Library.ART + "manuals").associateWith { kind ->
+        dir(context, system, "$YOURS/$kind").listFiles().orEmpty().filter { !it.name.endsWith(".new") }.associate { Titles.key(it.name) to Uri.fromFile(it) }
+    }.filterValues { it.isNotEmpty() }
+    /** True for what FITA fetched itself, and may fetch again. */
+    fun fetched(uri: Uri) = uri.scheme == "file" && "/$YOURS/" !in uri.path.orEmpty()
+
+    /**
+     * Copies the player's ES-DE artwork for [library] into FITA's folder. Theirs stays where it is.
+     * What was copied before is skipped, so it can be done again after new artwork came.
+     * Not on the main thread. Gives back how many are there, and how many couldn't be read.
+     */
+    fun bring(c: Context, media: Uri, library: List<Game>, tell: (Int, Int) -> Unit, stop: () -> Boolean): Pair<Int, Int> {
+        val goal = checkNotNull(home(c)?.takeIf { it == root(c) }) { "FITA's artwork folder isn't here now." }
+        val all = runCatching { Library.yours(c, media, library) }.getOrElse { error("Your ES-DE folder can't be read. Choose it again.") }
+        check(all.isNotEmpty()) { "There is no ES-DE artwork for your games in that folder." }
+        val want = all.map { it to File(goal, "${it.system}/$YOURS/${it.kind}/${Titles.key(it.name)}.${it.name.substringAfterLast('.').lowercase()}") }
+            .filterNot { (p, at) -> at.isFile && p.size > 0 && at.length() == p.size }
+        check(goal.usableSpace > want.sumOf { maxOf(0, it.first.size) } + (50L shl 20)) { "There isn't enough room there for your ES-DE artwork." }
+        var lost = 0; var done = 0
+        for ((p, at) in want) {
+            if (stop()) break
+            if (done % 20 == 0) tell(done, want.size)
+            val part = File(at.path + ".new")
+            val ok = runCatching {
+                at.parentFile!!.mkdirs()
+                checkNotNull(c.contentResolver.openInputStream(p.uri)).use { i -> part.outputStream().use { i.copyTo(it) } }
+                check(part.length() > 0 && (p.size <= 0 || part.length() == p.size))
+                // The same picture as another kind of file, from before.
+                at.parentFile!!.listFiles { f -> f != at && f != part && Titles.key(f.name) == Titles.key(at.name) }?.forEach { it.delete() }
+                check(part.renameTo(at))
+            }.isSuccess
+            if (!ok) { part.delete(); lost++ }
+            done++
+        }
+        // ES-DE's descriptions are in its game lists: they go along, where FITA has none of its own.
+        synchronized(this) {
+            for ((system, games) in library.filter { it.about.isNotEmpty() || it.facts.isNotEmpty() }.groupBy { it.system.id }) runCatching {
+                val f = File(goal, "$system/about.json"); val o = runCatching { JSONObject(f.readText()) }.getOrDefault(JSONObject())
+                for (g in games) Titles.key(g.file).let { if (!o.has(it)) o.put(it, JSONObject().put("d", g.about).put("i", g.facts)) }
+                write(f, o)
+            }
+        }
+        return all.size - (want.size - done) - lost to lost
     }
     /** What both know about games, together. What was there goes before. */
     private fun join(f: File, at: File) {

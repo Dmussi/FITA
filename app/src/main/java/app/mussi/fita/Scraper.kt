@@ -187,7 +187,7 @@ object Scraper {
         if (art.isEmpty()) throw Sorry("ScreenScraper has no artwork for ${hit.name}.", false)
         unknown(c).edit().remove(g.key).apply(); Covers.pickId(c, g, hit.id)
         if (found.about.isNotEmpty() || found.facts.isNotEmpty()) Covers.tell(c, g, found.about, found.facts)
-        return g.with(g.art.filterNot { it.key == "manuals" && it.value.scheme == "file" } + art, g.about.ifEmpty { found.about }, g.facts.ifEmpty { found.facts })
+        return g.with(g.art.filterNot { it.key == "manuals" && Covers.fetched(it.value) } + art, g.about.ifEmpty { found.about }, g.facts.ifEmpty { found.facts })
     }
 
     /** The game's manual, fetched and kept. [tell] hears the bytes so far. */
@@ -234,7 +234,7 @@ object Scraper {
     private fun get(c: Context, g: Game, again: Boolean): Game {
         val found = look(c, g)
         // What lies in the player's own folder stays.
-        val art = pictures(c, g, found, false) { kind -> g.art[kind].let { it == null || again && it.scheme == "file" } }
+        val art = pictures(c, g, found, false) { kind -> g.art[kind].let { it == null || again && Covers.fetched(it) } }
         if (again) Covers.unpick(c, g, art.keys)
         if (found.about.isNotEmpty() || found.facts.isNotEmpty()) Covers.tell(c, g, found.about, found.facts)
         return g.with(g.art + art, if (again) found.about.ifEmpty { g.about } else g.about.ifEmpty { found.about }, if (again) found.facts.ifEmpty { g.facts } else g.facts.ifEmpty { found.facts })
