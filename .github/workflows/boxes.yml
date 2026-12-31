@@ -29,6 +29,7 @@ jobs:
       - run: python3 tools/boxes/test_build.py
       - run: curl -fsSL --retry 3 -A "FITA (github.com/Dmussi/FITA)" -o /tmp/Metadata.zip https://gamesdb.launchbox-app.com/Metadata.zip && ls -l /tmp/Metadata.zip
       - run: python3 tools/boxes/build.py /tmp/Metadata.zip /tmp/boxes
+      - run: python3 tools/boxes/see.py /tmp/boxes
       - name: Put them on the boxes branch
         run: |
           cd /tmp/boxes
