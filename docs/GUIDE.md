@@ -20,6 +20,8 @@ Everything FITA does, in the order you'll want it.
 - [Quick Settings](#quick-settings)
 - [Look and Sound](#look-and-sound)
 - [Cappy](#cappy)
+- [GammaOS Nano](#gammaos-nano)
+- [Fill the black bars](#fill-the-black-bars)
 - [When something doesn't work](#when-something-doesnt-work)
 - [What FITA sends, and where](#what-fita-sends-and-where)
 
@@ -155,7 +157,17 @@ Swipe on to **Device**, on the shelf or during a game. It shows the clock, the b
 - **Sleep Screen** makes the second screen dark while you play. Touch it to wake it.
 - On **GammaOS** you can also change the performance, the fan, the equalizer and the shader there, and give each screen its own brightness.
 
-### Built-in emulators
+### Game controls
+
+While you play in RetroArch, the second screen has a **Game controls** page beside the guide: pause, fast forward, save and load a state, change the slot, take a screenshot, open RetroArch's menu, restart or quit. Loading, restarting and quitting take two taps.
+
+The built-in emulators can do this already. RetroArch's own app has to listen first, and **RetroArch 1.22.2 and older can't do that on Android**: the switch is in its menu, but it does nothing and isn't remembered. You need a newer one. Until the next stable version is out, that is the nightly version from [RetroArch's site](https://buildbot.libretro.com/nightly/android/).
+
+Then turn on **Settings > Network > Network Commands** in RetroArch, check that the port is **55355**, and close it once.
+
+Turn it off or on in **Settings > Second Screen**.
+
+## Built-in emulators
 
 FITA can play many systems by itself, with nothing else to install. In a game's or a system's emulator list, choose one marked **(Built In)**. When no other emulator is installed, FITA uses it on its own.
 
@@ -168,16 +180,6 @@ FITA can play many systems by itself, with nothing else to install. In a game's 
 - **Shader** lists RetroArch's shaders. Tap one and it's on the game at once. FITA keeps it for that system, and gets it from the internet the first time.
 
 Inside is RetroArch, built from its own source (`tools/retroarch/build.sh`).
-
-### Game controls
-
-While you play in RetroArch, the second screen has a **Game controls** page beside the guide: pause, fast forward, save and load a state, change the slot, take a screenshot, open RetroArch's menu, restart or quit. Loading, restarting and quitting take two taps.
-
-The built-in emulators can do this already. RetroArch's own app has to listen first, and **RetroArch 1.22.2 and older can't do that on Android**: the switch is in its menu, but it does nothing and isn't remembered. You need a newer one. Until the next stable version is out, that is the nightly version from [RetroArch's site](https://buildbot.libretro.com/nightly/android/).
-
-Then turn on **Settings > Network > Network Commands** in RetroArch, check that the port is **55355**, and close it once.
-
-Turn it off or on in **Settings > Second Screen**.
 
 ## Game guides
 
@@ -413,7 +415,7 @@ The whole [privacy policy](https://fita.mussi.app/privacy.html) is on FITA's sit
 FITA has no account of its own, no ads and no tracking. Your library, play time and Cappy stay on your device. It goes online only for these, and only when you use them:
 
 - **GitHub**, to look for a new FITA, the list for Get Apps, the games of the month and RetroArch's shaders, and the makers' own pages for the apps you install.
-- **The libretro project**, for covers.
+- **The libretro project**, for covers and the built-in emulators.
 - **ScreenScraper** and its community, for artwork and descriptions.
 - **RetroAchievements** and your **RomM** server, if you connect them.
 - **Google Drive**, if you sign in. The folders you choose go straight to your own Drive.

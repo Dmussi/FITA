@@ -9,7 +9,7 @@
 
 In Brazil, a game cartridge is a *fita*.
 
-**FITA** is a home for your retro games on Android. Your library stands on a wooden shelf in a '90s bedroom, in boxes with real proportions. Cardboard ones fold open and the cartridge rises out. Plastic cases open like a book. Press A once more and the game goes into its console, the screen comes on, and your own emulator starts.
+**FITA** is a home for your retro games on Android. Your library stands on a wooden shelf in a '90s bedroom, in boxes with real proportions. Cardboard ones fold open and the cartridge rises out. Plastic cases open like a book. Press A once more and the game goes into its console, the screen comes on, and the game starts, in your own emulator or in FITA itself.
 
 <p align="center"><a href="https://www.youtube.com/watch?v=7jiz4LGNIGg"><img src="docs/pictures/video.jpg" width="70%" alt="Watch the video: Cappy shows you around FITA"></a><br><a href="https://www.youtube.com/watch?v=7jiz4LGNIGg"><b>Watch Cappy show you around</b></a> (2 minutes)</p>
 
@@ -25,6 +25,7 @@ In Brazil, a game cartridge is a *fita*.
 - **Games go into real consoles, all 23 of them.** The NES, Super Nintendo, Nintendo 64, GameCube, Wii, Master System, Mega Drive, Dreamcast, PlayStation, PlayStation 2, PC Engine and Atari 2600 take the game and switch on, and the old TV shows its title screen. The Game Boy, Game Boy Color, Game Boy Advance, DS, 3DS, Switch, PSP, Game Gear, Lynx, Neo Geo Pocket and WonderSwan light up their own screens.
 - **No more black bars.** One switch, and RetroArch fills the empty sides of the screen with the game's own edges, mirrored behind a thin dark line. Add dots, an LCD, a CRT or any of hundreds of RetroArch's shaders to the game, per system.
 - **Your emulators.** RetroArch and more than 25 others. Choose one per system.
+- **Or none at all.** FITA has RetroArch's engine built in and gets each emulator the first time you need it. On a second screen you have save states as pictures, frames a second, and shaders you change while you play.
 - **Two screens.** On a dual-screen handheld the lower one shows screenshots, the game's story, achievements, and a guide that stays open while you play.
 - **Guides that work offline.** Find a walkthrough once, keep it, and pick up where you left off.
 - **Saves on all your devices.** Newest before a game, sent after it, with Google Drive, straight from device to device with no account, the Syncthing inside FITA, or RomM.
@@ -83,6 +84,7 @@ FITA and Cappy are made by **Diego Mussi**, with ChatGPT and Claude.
 - The Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Mega Drive, Master System, Game Gear, Lynx, Neo Geo Pocket and WonderSwan cartridge art is from [slot. for Android](https://github.com/Baggio94/slot-for-android) by Baggio94, a port of [slot.](https://slot-cfw.fyi/) by Brandon Kowalski, with artwork by [Markus](https://github.com/MarkusMaribu), under the [GPL-3.0](art/carts/slot/LICENSE).
 - The [Syncthing](https://github.com/syncthing/syncthing) inside FITA is by the Syncthing Authors, unchanged, under the [MPL-2.0](https://github.com/syncthing/syncthing/blob/main/LICENSE). [tools/syncthing](tools/syncthing/build.sh) builds it from its source.
 - The QR code for pairing with RomM is drawn by [ZXing](https://github.com/zxing/zxing), under the [Apache License 2.0](https://github.com/zxing/zxing/blob/master/LICENSE).
+- The built-in emulators run on [RetroArch](https://github.com/libretro/RetroArch) 1.22.2 by the libretro team, GPL-3.0, with small changes (`tools/retroarch/build.sh`). Each core belongs to its authors, under its own license.
 - The shaders under RetroArch Shaders are from libretro's [slang-shaders](https://github.com/libretro/slang-shaders). Each belongs to its author, under its own license.
 - The flags are from [flag-icons](https://github.com/lipis/flag-icons) by Panayiotis Lipiridis, under the [MIT License](app/src/main/assets/flags/LICENSE).
 - Covers and game details come from [libretro](https://github.com/libretro-thumbnails/libretro-thumbnails) and [ScreenScraper](https://www.screenscraper.fr).
