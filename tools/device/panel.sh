@@ -63,7 +63,8 @@ game() { adb shell am force-stop $P; adb shell am start -W -n $A > /dev/null; sl
 front() { adb shell dumpsys activity activities | grep -m1 -o "topResumedActivity=.*"; }
 hold() { ask FITA_GAME | cut -c1-60; }
 both() { adb shell input keycombination 109 108; sleep "${1:-3}"; }
-show bars; sleep 3; key 96; sleep 12; key 97 2; key 97 2; play; up 41-game 40; hold
+show bars; sleep 3; key 96; sleep 12; key 97 2; key 97 2
+for t in 1 2 3; do play; sleep 15; case "$(front)" in *Player*) break;; esac; echo "  a press was missed"; key 97 2; done; up 41-game 25; hold
 both 4; front; up 42-combo 1
 case "$(front)" in *Panel*) echo "BUTTONS OPEN IT";; *) echo "No buttons from here: as RetroArch hears it from the network"; ask MENU_TOGGLE; sleep 4; front; up 43-asked 1;; esac
 hold; sleep 2; hold
