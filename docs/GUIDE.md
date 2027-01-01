@@ -194,7 +194,7 @@ FITA can play many systems by itself, with nothing else to install. In a game's 
 - The first time you play a system, FITA gets its emulator from the internet. After that it works without.
 - Android asks once to let FITA reach your files, so it can read your games and write their saves.
 - It uses the same **RetroArch** folder as RetroArch's own app for saves, save states, BIOS files (`system`) and each core's settings.
-- **Start + Select** opens the emulator's menu.
+- **Start + Select** opens the emulator's menu. On a device with one screen it opens **FITA's controls** over the game instead: save states, speed, **Shader** with **Fine-Tune**, your guide, and the emulator's menu too. The game waits while they are open, and still shows what you change. Move with the D-pad, choose with **A**, go back with **B**. On a slider, left and right move it, and **L1** and **R1** move it faster. To get the emulator's menu right away, change **Settings > Start + Select in Games**.
 - On a second screen, the **Game controls** page has your save states as pictures. Tap one, then **Save** or **Load** (Load takes two taps). The buttons below pause, go fast or slow, mute, take a screenshot, restart and open the emulator's menu.
 - The page shows the game's frames a second. **FPS on Top** shows them over the game too.
 - **Shader** lists RetroArch's shaders. Tap one and it's on the game at once. FITA keeps it for that system, and gets it from the internet the first time. With [the black bars filled](#fill-the-black-bars), **FITA's Looks** are in the list too, and the shader goes on the game and not on the reflection.

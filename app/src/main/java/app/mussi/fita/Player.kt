@@ -112,6 +112,9 @@ object Player {
     /** Its own, so that a RetroArch beside FITA isn't in the way. */
     const val PORT = 55377
 
+    /** Start and Select open FITA's panel over the game that starts next. */
+    var panel = false
+
     fun play(from: Activity, core: String, path: String) {
         // RetroArch can only be started once in a process: one that is still there has to go.
         val am = from.getSystemService(ActivityManager::class.java)
@@ -119,7 +122,7 @@ object Player {
         val home = home(from)
         from.startActivity(Intent(from, PlayerActivity::class.java).apply {
             action = Intent.ACTION_MAIN
-            putExtra("ROM", path); putExtra("LIBRETRO", core(from, core).path); putExtra("CONFIGFILE", settings(from).path)
+            putExtra("ROM", path); putExtra("LIBRETRO", core(from, core).path); putExtra("CONFIGFILE", settings(from).path); putExtra("PANEL", panel)
             putExtra("DATADIR", home.path); putExtra("SDCARD", "/storage/emulated/0"); putExtra("EXTERNAL", (from.getExternalFilesDir(null) ?: home).path)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         })
@@ -144,6 +147,12 @@ class PlayerActivity : NativeActivity() {
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
     }
 
+    /** From its engine, when Start and Select are pressed. False: its own menu opens. */
+    fun openPanel(): Boolean {
+        if (!intent.getBooleanExtra("PANEL", false)) return false
+        runOnUiThread { startActivity(Intent(this, PanelActivity::class.java)) }
+        return true
+    }
     fun onRetroArchExit() = finish()
     fun isAndroidTV() = false
     fun isPlayStoreBuild() = false

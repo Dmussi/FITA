@@ -18,13 +18,16 @@ import android.widget.ScrollView
 import app.mussi.fita.core.Slang
 import kotlin.math.abs
 
+/** What left and right move, when it is lit. */
+interface Nudged { fun nudge(by: Int) }
+
 /** A shader's settings, each a slider with a mark where it began. Fingers and buttons both move them. */
 @SuppressLint("ViewConstructor")
 class TuneView(context: Context, private val knobs: List<Slang.Knob>, values: Map<String, Float>, private val changed: (Slang.Knob, Float) -> Unit) : ScrollView(context) {
     private val dp = { v: Int -> Glass.dp(context, v) }
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
 
-    private inner class Line(val knob: Slang.Knob, var now: Float) : LinearLayout(context) {
+    private inner class Line(val knob: Slang.Knob, var now: Float) : LinearLayout(context), Nudged {
         private val value = Glass.text(context, 14f, Glass.MUTED)
         private val rail = object : View(context) {
             private val pen = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -61,6 +64,7 @@ class TuneView(context: Context, private val knobs: List<Slang.Knob>, values: Ma
         }
         private fun tell() { value.text = knob.says(now); value.setTextColor(if (now == knob.start) Glass.MUTED else Glass.MINT); rail.invalidate() }
         fun move(to: Float) { val v = knob.near(to); if (v == now) return; now = v; tell(); changed(knob, v) }
+        override fun nudge(by: Int) = move(now + by * knob.step)
         fun back() { now = knob.start; tell() }
     }
 
@@ -80,7 +84,7 @@ class TuneView(context: Context, private val knobs: List<Slang.Knob>, values: Ma
         val l = lines[lit]; post { smoothScrollTo(0, l.top - (height - l.height) / 2) }
     }
     fun step(by: Int, round: Boolean) = light(Glass.step(lit, by, lines.size, round))
-    fun nudge(by: Int) { lines.getOrNull(lit)?.let { it.move(it.now + by * it.knob.step) } }
+    fun nudge(by: Int) { lines.getOrNull(lit)?.nudge(by) }
     /** All as the shader came. */
     fun reset() { for (l in lines) l.back() }
 }

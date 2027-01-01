@@ -8,6 +8,7 @@
 #   - with "Pause when not in focus" off it goes on when the other screen is touched
 #   - it tells how the game is going (FITA_GAME) and takes a save slot by its number (FITA_SLOT)
 #   - a setting of the shader can be changed while the game goes on (FITA_TUNE)
+#   - Start and Select open FITA's panel where the activity has one, with the game held (FITA_MENU opens RetroArch's own)
 #   - no command is lost: each is kept until RetroArch has acted on it
 #   - its screen on Android is FITA's (PlayerActivity.kt)
 set -euo pipefail
@@ -33,16 +34,44 @@ put("""         android_app->activityState = cmd;
          scond_broadcast(android_app->cond);
          slock_unlock(android_app->mutex);
 """, """         android_app->activityState = cmd;
-         if (cmd == APP_CMD_PAUSE && !config_get_ptr()->bools.pause_nonactive)
+         if (fita_away(cmd) && !config_get_ptr()->bools.pause_nonactive)
             android_app->unfocused = true;
          scond_broadcast(android_app->cond);
          slock_unlock(android_app->mutex);
-         if (cmd == APP_CMD_PAUSE && !config_get_ptr()->bools.pause_nonactive)
+         if (fita_away(cmd) && !config_get_ptr()->bools.pause_nonactive)
          {
             runloop_state_get_ptr()->flags |= (RUNLOOP_FLAG_PAUSED | RUNLOOP_FLAG_IDLE);
             video_driver_set_stub_frame();
          }
 """)
+# FITA's panel lies over the game, which is still seen: only when both go it has to stop.
+put("""      case APP_CMD_TERM_WINDOW:
+""", """      case APP_CMD_TERM_WINDOW:
+         if (fita_panel_open)
+         {
+            runloop_state_get_ptr()->flags |= (RUNLOOP_FLAG_PAUSED | RUNLOOP_FLAG_IDLE);
+            video_driver_set_stub_frame();
+         }
+""")
+put("""            video_driver_unset_stub_frame();
+
+            if (enable_accelerometer)
+""", """            video_driver_unset_stub_frame();
+            if (fita_panel_open)
+            {
+               /* Held when the panel opened, with its sound. */
+               fita_panel_open = false;
+               runloop_st->flags |= RUNLOOP_FLAG_PAUSED;
+               command_event(CMD_EVENT_UNPAUSE, NULL);
+            }
+
+            if (enable_accelerometer)
+""")
+start = s.index("static void android_input_poll_main_cmd(void)")
+s = s[:start] + """extern bool fita_panel_open;
+static bool fita_away(int cmd) { return cmd == (fita_panel_open ? APP_CMD_STOP : APP_CMD_PAUSE); }
+
+""" + s[start:]
 put("""      case APP_CMD_LOST_FOCUS:
 """, """      case APP_CMD_LOST_FOCUS:
          if (!config_get_ptr()->bools.pause_nonactive)
@@ -61,12 +90,14 @@ put("command.h", """bool command_get_status(command_t *cmd, const char* arg);
 bool command_fita_game(command_t *cmd, const char* arg);
 bool command_fita_slot(command_t *cmd, const char* arg);
 bool command_fita_tune(command_t *cmd, const char* arg);
+bool command_fita_menu(command_t *cmd, const char* arg);
 """)
 put("command.h", """   { "GET_STATUS",       command_get_status,       "No argument" },
 """, """   { "GET_STATUS",       command_get_status,       "No argument" },
    { "FITA_GAME",        command_fita_game,        "No argument" },
    { "FITA_SLOT",        command_fita_slot,        "<slot number>" },
    { "FITA_TUNE",        command_fita_tune,        "<setting> <value>" },
+   { "FITA_MENU",        command_fita_menu,        "No argument" },
 """)
 put("command.c", """bool command_get_status(command_t *cmd, const char* arg)
 {""", """/* FITA_GAME paused fast slow mute shown slot frames microseconds disc discs path-of-the-states */
@@ -111,6 +142,23 @@ bool command_fita_slot(command_t *cmd, const char* arg)
    return true;
 }
 
+/* RetroArch's own menu, also where Start and Select are for FITA's panel. */
+bool command_fita_menu(command_t *cmd, const char* arg)
+{
+   extern bool fita_menu_asked;
+   if (!(menu_state_get_ptr()->flags & MENU_ST_FLAG_ALIVE))
+      fita_menu_asked = true;
+   cmd->state[RARCH_MENU_TOGGLE] = true;
+   return true;
+}
+
+/* A game that is held is drawn again, with what has changed. */
+static void fita_draw(void)
+{
+   if (runloop_state_get_ptr()->flags & RUNLOOP_FLAG_PAUSED)
+      video_driver_cached_frame();
+}
+
 bool command_fita_tune(command_t *cmd, const char* arg)
 {
    unsigned i;
@@ -127,8 +175,10 @@ bool command_fita_tune(command_t *cmd, const char* arg)
       if (strcmp(param->id, id))
          continue;
       param->current = value < param->minimum ? param->minimum : value > param->maximum ? param->maximum : value;
+      fita_draw();
       return true;
    }
+   fita_draw();
    return false;
 }
 
@@ -163,6 +213,53 @@ put("runloop.c", """   input_driver_collect_system_input(input_st, settings, &cu
 """, """   input_driver_collect_system_input(input_st, settings, &current_bits);
    fita_input_heard();
 """)
+put("runloop.c", """         else
+            retroarch_menu_running();
+      }
+      /* Initial menu toggle on startup */
+""", """         else
+         {
+            extern bool fita_panel(void);
+            if (core_is_running && !core_type_is_dummy && fita_panel())
+               command_event(CMD_EVENT_PAUSE, NULL);
+            else
+               retroarch_menu_running();
+         }
+      }
+      /* Initial menu toggle on startup */
+""")
+put("frontend/drivers/platform_unix.c", """static void frontend_android_get_name(char *s, size_t len)
+{""", """/* FITA's panel is open over the game. */
+bool fita_panel_open = false;
+/* The next time it is RetroArch's own menu. */
+bool fita_menu_asked = false;
+
+bool fita_panel(void)
+{
+   jclass class;
+   jmethodID open;
+   jboolean opens = JNI_FALSE;
+   JNIEnv *env    = jni_thread_getenv();
+   bool own       = fita_menu_asked;
+   fita_menu_asked = false;
+   if (own || !env || !g_android)
+      return false;
+   class          = (*env)->GetObjectClass(env, g_android->activity->clazz);
+   open           = (*env)->GetMethodID(env, class, "openPanel", "()Z");
+   if (open)
+      opens       = (*env)->CallBooleanMethod(env, g_android->activity->clazz, open);
+   if ((*env)->ExceptionCheck(env))
+   {
+      (*env)->ExceptionClear(env);
+      opens       = JNI_FALSE;
+   }
+   (*env)->DeleteLocalRef(env, class);
+   fita_panel_open = opens;
+   return opens;
+}
+
+static void frontend_android_get_name(char *s, size_t len)
+{""")
 put("input/input_driver.h", """void input_driver_collect_system_input(input_driver_state_t *input_st,""", """void fita_input_heard(void);
 
 void input_driver_collect_system_input(input_driver_state_t *input_st,""")

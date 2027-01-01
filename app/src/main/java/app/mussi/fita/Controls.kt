@@ -23,6 +23,9 @@ object Commands {
     fun send(vararg all: String) = send(180, all.toList())
     fun send(gap: Long, all: List<String>) = line.execute { runCatching { DatagramSocket().use { s -> all.forEachIndexed { n, c -> if (n > 0) Thread.sleep(gap); s.say(c) } } } }
 
+    /** Once the game goes on again: it does nothing while it is held. */
+    fun later(all: List<String>) { line.execute { Thread.sleep(500) }; send(180, all) }
+
     /** What was wrong when nothing was heard. */
     @Volatile var why = ""
     /** What RetroArch says it is doing, or null when it doesn't listen. */

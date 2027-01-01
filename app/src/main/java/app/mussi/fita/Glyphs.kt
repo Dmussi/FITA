@@ -8,7 +8,7 @@ import android.graphics.RectF
 import android.view.View
 
 /** Quick Settings' little pictures, drawn in one colour. */
-enum class Glyph { WIFI, WIFI_OFF, BLUETOOTH, QUIET, GEAR, BELL, BATTERY, SUN_LOW, SUN_HIGH, SOUND_LOW, SOUND_HIGH, SCREENS, MOON, SPEED, FAN, EQUALIZER, LINES, FAST, SLOW, PAUSE, PLAY, MUTED, SHUTTER, ROWS, AGAIN, SAVE, LOAD, LEAVE, FPS, DISC }
+enum class Glyph { WIFI, WIFI_OFF, BLUETOOTH, QUIET, GEAR, BELL, BATTERY, SUN_LOW, SUN_HIGH, SOUND_LOW, SOUND_HIGH, SCREENS, MOON, SPEED, FAN, EQUALIZER, LINES, FAST, SLOW, PAUSE, PLAY, MUTED, SHUTTER, ROWS, AGAIN, SAVE, LOAD, LEAVE, FPS, DISC, BOOK }
 
 object Glyphs {
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -116,6 +116,10 @@ object Glyphs {
                 canvas.drawText("FPS", X(0.5f), Y(0.64f), pen); pen.isFakeBoldText = false
             }
             Glyph.DISC -> { canvas.drawCircle(X(0.5f), Y(0.5f), s * 0.36f, pen); canvas.drawCircle(X(0.5f), Y(0.5f), s * 0.1f, pen) }
+            Glyph.BOOK -> {
+                canvas.drawRoundRect(RectF(X(0.16f), Y(0.22f), X(0.84f), Y(0.78f)), s * 0.07f, s * 0.07f, pen); canvas.drawLine(X(0.5f), Y(0.22f), X(0.5f), Y(0.78f), pen)
+                for (n in 0..1) { canvas.drawLine(X(0.28f), Y(0.4f + n * 0.16f), X(0.38f), Y(0.4f + n * 0.16f), pen); canvas.drawLine(X(0.62f), Y(0.4f + n * 0.16f), X(0.72f), Y(0.4f + n * 0.16f), pen) }
+            }
             Glyph.GEAR -> {
                 canvas.drawCircle(X(0.5f), Y(0.5f), s * 0.12f, pen)
                 canvas.drawCircle(X(0.5f), Y(0.5f), s * 0.26f, pen)

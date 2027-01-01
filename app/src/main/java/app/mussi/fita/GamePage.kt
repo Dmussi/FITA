@@ -34,7 +34,7 @@ private class Going(val paused: Boolean, val fast: Boolean, val slow: Boolean, v
 
 /** The page beside a game in FITA's own player: its save states as pictures, how fast it runs, and all one would open a menu for. */
 @SuppressLint("ViewConstructor")
-class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(context) {
+class GamePage(context: Context, private val sleep: (() -> Unit)? = null, private val leave: (() -> Unit)? = null, private val guide: (() -> Unit)? = null) : FrameLayout(context) {
     private val dp = { v: Int -> Glass.dp(context, v) }
     private var hands = Executors.newSingleThreadExecutor()
     private var game: Game? = null
@@ -47,6 +47,8 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
         val m = Glass.MINT; cornerRadius = dp(round).toFloat()
         setColor(if (lit) Color.argb(48, Color.red(m), Color.green(m), Color.blue(m)) else Color.argb(28, 255, 255, 255)); setStroke(maxOf(1, dp(1)), if (lit) Color.argb(170, Color.red(m), Color.green(m), Color.blue(m)) else Color.argb(46, 255, 255, 255))
     }
+    /** What is for the game itself. Over the game the page goes first. */
+    private fun order(vararg all: String) { if (leave == null) { Commands.send(*all); soon() } else { leave.invoke(); Commands.later(all.toList()) } }
     private fun View.pressed(does: () -> Unit) = setOnClickListener { alpha = .5f; animate().alpha(1f).setDuration(220).start(); does() }
 
     /** What can cost the player something takes two taps. */
@@ -125,23 +127,24 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
     private fun say(s: String) { says.text = s; removeCallbacks(hush); postDelayed(hush, 4000) }
 
     private val pause = Round(Glyph.PAUSE, "Pause") { Commands.send("PAUSE_TOGGLE"); soon() }
-    private val fast = Round(Glyph.FAST, "Fast") { Commands.send("FAST_FORWARD"); soon() }
-    private val slow = Round(Glyph.SLOW, "Slow") { Commands.send("SLOWMOTION"); soon() }
+    private val fast = Round(Glyph.FAST, "Fast") { order("FAST_FORWARD") }
+    private val slow = Round(Glyph.SLOW, "Slow") { order("SLOWMOTION") }
     private val mute = Round(Glyph.MUTED, "Mute") { Commands.send("MUTE"); soon() }
     private val shader = Round(Glyph.LINES, "Shader") { shaders(true) }
     private val shown = Round(Glyph.FPS, "FPS on Top") { Commands.send("FPS_TOGGLE"); soon() }
     private val shot = Round(Glyph.SHUTTER, "Screenshot") { Commands.send("SCREENSHOT"); say("Saved in RetroArch's screenshots folder") }
-    private val dark = Round(Glyph.MOON, "Sleep Screen") { sleep() }
+    private val dark = Round(Glyph.MOON, "Sleep Screen") { sleep?.invoke() }
+    private val book = Round(Glyph.BOOK, "Guide") { guide?.invoke() }
     /** The next one, and after the last the first again. The lid is open for a moment, as a console's would be. */
     private val disc = Round(Glyph.DISC, "Disc", sure = true) {
         val g = now
-        if (g != null && g.discs > 1) { Commands.send(400, listOf("DISK_EJECT_TOGGLE") + (if (g.disc < g.discs - 1) listOf("DISK_NEXT") else List(g.discs - 1) { "DISK_PREV" }) + "DISK_EJECT_TOGGLE"); say("Disc ${(g.disc + 1) % g.discs + 1} is in") }
+        if (g != null && g.discs > 1) { leave?.invoke(); if (leave != null) Commands.later(emptyList()); Commands.send(400, listOf("DISK_EJECT_TOGGLE") + (if (g.disc < g.discs - 1) listOf("DISK_NEXT") else List(g.discs - 1) { "DISK_PREV" }) + "DISK_EJECT_TOGGLE"); say("Disc ${(g.disc + 1) % g.discs + 1} is in") }
     }.apply { view.visibility = View.GONE }
-    private val menu = Round(Glyph.ROWS, "Menu") { Commands.send("MENU_TOGGLE") }
-    private val again = Round(Glyph.AGAIN, "Restart", sure = true) { Commands.send("RESET") }
+    private val menu = Round(Glyph.ROWS, "Menu") { order("FITA_MENU") }
+    private val again = Round(Glyph.AGAIN, "Restart", sure = true) { order("RESET") }
     private val save = Pill(Glyph.SAVE, "Save", false) { val s = slots.getOrNull(slot); Commands.send("FITA_SLOT ${maxOf(slot, 0)}", "SAVE_STATE"); say("Saved to ${s?.n ?: 0}"); postDelayed({ read() }, 900) }
-    private val load = Pill(Glyph.LOAD, "Load", true) { val s = slots.getOrNull(slot); if (s?.full != true) say("There's nothing in ${s?.n ?: 0} yet") else { Commands.send("FITA_SLOT ${s.n}", "LOAD_STATE"); say("Loaded ${s.n}") } }
-    private val quit = Pill(Glyph.LEAVE, "Quit", true) { Commands.send("QUIT", "QUIT", "QUIT") }
+    private val load = Pill(Glyph.LOAD, "Load", true) { val s = slots.getOrNull(slot); if (s?.full != true) say("There's nothing in ${s?.n ?: 0} yet") else { order("FITA_SLOT ${s.n}", "LOAD_STATE"); say("Loaded ${s.n}") } }
+    private val quit = Pill(Glyph.LEAVE, "Quit", true) { order("QUIT", "QUIT", "QUIT") }
 
     private val page = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
@@ -151,7 +154,7 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         addView(strip)
         addView(LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; addView(save.view, LinearLayout.LayoutParams(-2, dp(40)).apply { rightMargin = dp(10) }); addView(load.view, LinearLayout.LayoutParams(-2, dp(40))); addView(says, LinearLayout.LayoutParams(0, dp(40), 1f)) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(10) })
-        for (some in listOf(listOf(pause, fast, slow, mute, again), listOf(disc, shader, shown, shot, dark, menu))) addView(LinearLayout(context).apply { for (b in some) addView(b.view, LinearLayout.LayoutParams(0, -2, 1f)) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+        for (some in listOf(listOf(pause, fast, slow, mute, again), listOfNotNull(disc, shader, shown, shot, if (sleep != null) dark else null, if (guide != null) book else null, menu))) addView(LinearLayout(context).apply { for (b in some) addView(b.view, LinearLayout.LayoutParams(0, -2, 1f)) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
     }
     private val scroll = ScrollView(context).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(page) }
 
@@ -174,9 +177,15 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
     private var list: View? = null
     private var kind = ""
     private var getting = false
+    /** 1 is the list of shaders, 2 the settings of one. */
+    private var deep = 0
+    /** One step back. False: this was the first page. */
+    fun back(): Boolean { if (deep == 0) return false; shaders(deep == 2); return true }
+    private var listed = ""
 
     private fun shaders(on: Boolean) {
-        list?.let { removeView(it) }; list = null; scroll.visibility = if (on) View.GONE else View.VISIBLE
+        val were = list?.findViewWithTag<View>("rows")?.scrollY ?: 0
+        list?.let { removeView(it) }; list = null; scroll.visibility = if (on) View.GONE else View.VISIBLE; deep = if (on) 1 else 0
         if (!on) return
         val first = listOf("handheld", "crt", "scanlines")
         val groups = bars.shaders.groupBy { it.substringBefore('/', "misc") }.toList().sortedBy { (k, _) -> first.indexOf(k).let { if (it < 0) 9 else it } }
@@ -200,7 +209,7 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
             addView(LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; addView(chip("‹  Back", false) { shaders(false) }, LinearLayout.LayoutParams(-2, dp(38)).apply { rightMargin = dp(12) }); addView(Glass.text(context, 13f, Glass.MUTED).apply { text = "For ${game?.system?.name}. It's seen at once, and kept."; tag = "says"; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
                 if (fills || worn.isNotEmpty()) addView(chip("Fine-Tune", false) { tuning() }, LinearLayout.LayoutParams(-2, dp(38)).apply { leftMargin = dp(8) }) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(chips); post { (0 until chips.childCount).map(chips::getChildAt).firstOrNull { (it as android.widget.TextView).currentTextColor == Glass.MINT }?.let { scrollTo(maxOf(0, it.left - dp(40)), 0) } } }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
-            addView(ScrollView(context).apply { isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dp(20)); addView(rows) }, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(ScrollView(context).apply { tag = "rows"; if (listed == kind) post { scrollTo(0, were) }; listed = kind; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dp(20)); addView(rows) }, LinearLayout.LayoutParams(-1, 0, 1f))
         }.also { this@GamePage.addView(it, LayoutParams(-1, -1)) }
     }
     /** The chosen shader's settings. The game beside it changes while a finger moves one. */
@@ -227,7 +236,7 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
         }
         val before = knobs.associate { it.id to it.start.toString() }
         fun chip(says: String) = Glass.text(context, 14f, bold = true).apply { text = says; gravity = Gravity.CENTER; setPadding(dp(14), 0, dp(14), 0); background = tinted(false, 20) }
-        list?.let { removeView(it) }
+        list?.let { removeView(it) }; deep = 2
         list = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(LinearLayout(context).apply {
@@ -235,6 +244,7 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
                 addView(chip("‹  Back").apply { pressed { shaders(true) } }, LinearLayout.LayoutParams(-2, dp(38)).apply { rightMargin = dp(12) })
                 addView(Glass.text(context, 15f, bold = true).apply { text = if (look == NONE) "Fine-Tune" else bars.label(look); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
                 addView(chip("Hold: Before").apply {
+                    isClickable = true
                     setOnTouchListener { v, e ->
                         when (e.actionMasked) {
                             MotionEvent.ACTION_DOWN -> { v.background = tinted(true, 20); tell(before.filterKeys { it in now }) }
@@ -265,20 +275,20 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
                         if (path.isEmpty() || !bars.plain(path)) prefs.edit().putString("shader.${g.system.id}", path).apply()
                         // The gl driver can't draw RetroArch's shaders: the game gets another one when it starts.
                         val later = type == "glslp" && !bars.plain(look)
-                        if (!later) Commands.send("SET_SHADER ${f.path}")
+                        if (!later) Commands.send("SET_SHADER ${f.path}", DRAW)
                         if (list != null) { shaders(true); if (later) note("You'll see it the next time you start a game.") }
                     }.onFailure { note(if (it is java.io.IOException) "Getting a new shader needs the internet." else it.message ?: "It didn't work.") }
                 }
             }
             return
         }
-        if (path.isEmpty()) { chosen = ""; Commands.send("SET_SHADER "); shaders(true); return }
+        if (path.isEmpty()) { chosen = ""; Commands.send("SET_SHADER ", DRAW); shaders(true); return }
         getting = true; note("Getting it…")
         work {
             val r = runCatching { bars.fetch(path) { s -> post { note(s) } }; bars.drawn(g.system.id, path).also { check(it.isFile) { "This shader can't be had right now." } } }
             post {
                 getting = false
-                r.onSuccess { f -> chosen = path; bars.tried(path); Commands.send("SET_SHADER ${f.path}"); if (list != null) shaders(true) }.onFailure { note(if (it is java.io.IOException) "Getting a new shader needs the internet." else it.message ?: "It didn't work.") }
+                r.onSuccess { f -> chosen = path; bars.tried(path); Commands.send("SET_SHADER ${f.path}", DRAW); if (list != null) shaders(true) }.onFailure { note(if (it is java.io.IOException) "Getting a new shader needs the internet." else it.message ?: "It didn't work.") }
             }
         }
     }
@@ -322,6 +332,8 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
 
     companion object {
         private const val RECENT = "recent"; private const val LOOKS = "fita"
+        /** No setting is called so: a game that is held is only drawn again. */
+        private const val DRAW = "FITA_TUNE - 0"
         private val NONE = Mirror.Look.NONE.name
         /** The shader chosen for a system is put on when its game has come up. */
         fun dress(c: Context, system: String) {

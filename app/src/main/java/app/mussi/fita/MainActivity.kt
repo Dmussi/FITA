@@ -423,14 +423,16 @@ class MainActivity : Activity() {
         Emulators.chosen(this, game.system.id).let { ControlsView.wanted = it?.core != null; Commands.target = if (it?.player == true) Player.PORT else 55355 }
         if (both || outside) second.aside() else second.beside()
         plays.start(game)
+        // Without a second screen its page lies over the game.
+        val alone = both || outside || !second.on || second.other() == null
+        Player.panel = alone && PanelActivity.wanted(this); PanelActivity.about(this, game)
         DriveSync.halt = true
         val problem = Emulators.play(this, game)
         if (problem != null) DriveSync.halt = false
         if (problem == null) {
             playing = true; played = game
             if (Commands.target == Player.PORT) GamePage.dress(this, game.system.id)
-            // Without a second screen the guide goes over the game.
-            val alone = both || outside || !second.on || second.other() == null
+            // And the guide for other emulators.
             if (alone && !outside) GuideButton.show(this, game)
             Unlocks.start(this, game, if (alone) null else SecondView::cheer)
         } else {
@@ -632,6 +634,7 @@ class MainActivity : Activity() {
         menu.row("Accounts") { accounts() }
         menu.row("Look and Sound", Look.themeName(this)) { looks() }
         menu.row("Guide Button in Games", if (!GuideButton.wanted(this)) "Off" else if (GuideButton.allowed(this)) "On" else "Not Allowed Yet") { if (GuideButton.wanted(this) && GuideButton.allowed(this)) { GuideButton.want(this, false); settings() } else guideButton() }
+        if (Player.here(this) && (second.other() == null || !second.on)) menu.row("Start + Select in Games", if (PanelActivity.wanted(this)) "FITA's Controls" else "Emulator's Menu") { PanelActivity.want(this, !PanelActivity.wanted(this)); settings(menu.at) }
         if (second.other() != null) menu.row("Second Screen", if (second.on) "On" else "Off") { second.on = !second.on; settings() }
         if (second.other() != null && second.on) menu.row("Cappy While You Play", if (second.cappy) "On" else "Off") { second.cappy = !second.cappy; settings() }
         if (second.other() != null && second.on) menu.row("Change the Artwork There", second.cycle.let { if (it == 0) "Off" else "Every $it Seconds" }) { second.cycle = CYCLES[(CYCLES.indexOf(second.cycle) + 1) % CYCLES.size]; settings(menu.at) }
