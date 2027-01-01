@@ -67,18 +67,6 @@ put("""            video_driver_unset_stub_frame();
 
             if (enable_accelerometer)
 """)
-# Back from elsewhere with the panel still open: the game is seen again, and still held.
-put("""         android_app->window = android_app->pendingWindow;
-         android_app->reinitRequested = 1;
-""", """         android_app->window = android_app->pendingWindow;
-         android_app->reinitRequested = 1;
-         if (fita_panel_open)
-         {
-            android_app->unfocused = false;
-            runloop_state_get_ptr()->flags &= ~RUNLOOP_FLAG_IDLE;
-            video_driver_unset_stub_frame();
-         }
-""")
 start = s.index("static void android_input_poll_main_cmd(void)")
 s = s[:start] + """extern bool fita_panel_open;
 static bool fita_away(int cmd) { return cmd == (fita_panel_open ? APP_CMD_STOP : APP_CMD_PAUSE); }

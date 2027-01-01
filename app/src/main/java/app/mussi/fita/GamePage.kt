@@ -180,7 +180,7 @@ class GamePage(context: Context, private val sleep: (() -> Unit)? = null, privat
     private var kind = ""
     private var getting = false
     /** 1 is the list of shaders, 2 the settings of one. */
-    private var deep = 0
+    var deep = 0; private set
     /** One step back. False: this was the first page. */
     fun back(): Boolean { if (deep == 0) return false; shaders(deep == 2); return true }
     private var listed = ""
@@ -228,6 +228,7 @@ class GamePage(context: Context, private val sleep: (() -> Unit)? = null, privat
         }
     }
     private fun tuning(g: Game, look: String, knobs: List<Slang.Knob>) {
+        val c = core; val fills = bars.fills(c)
         val system = g.system.id; val now = LinkedHashMap(bars.tuned(system, look)); val moved = LinkedHashMap<String, String>()
         fun tell(all: Map<String, String>) = Commands.send(30, all.entries.chunked(30).map { some -> some.joinToString("\n") { "FITA_TUNE ${it.key} ${it.value}" } })
         // A finger is faster than the game's pictures.
@@ -258,6 +259,12 @@ class GamePage(context: Context, private val sleep: (() -> Unit)? = null, privat
                 addView(chip("Reset").apply { pressed { tell(before.filterKeys { it in now }); now.clear(); bars.tune(system, look, now); view.reset() } }, LinearLayout.LayoutParams(-2, dp(38)).apply { leftMargin = dp(8) })
             }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
             addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
+            // The engine reads its preset again when its window comes back: what was moved has to be in it.
+            val were = LinkedHashMap(now)
+            view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {}
+                override fun onViewDetachedFromWindow(v: View) { if (now != were) kotlin.concurrent.thread(isDaemon = true) { runCatching { if (fills) c?.let { bars.dress(it, system) } else bars.drawn(system, look) } } }
+            })
         }.also { this@GamePage.addView(it, LayoutParams(-1, -1)) }
     }
     private fun note(s: String) { (list?.findViewWithTag<View>("says") as? android.widget.TextView)?.text = s }

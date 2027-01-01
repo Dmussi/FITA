@@ -73,7 +73,7 @@ A=96; B=97; U=19; D=20; L=21; R=22
 many $D 1; up 44-shader-lit 1; key 96 2; up 45-list 1
 many $U 14; many $D 1; many $L 4; up 46-looks-lit 1; key 96 2; up 47-looks 1
 many $D 3; key 96 3; up 48-worn 1; many $U 14; many $R 1; up 49-fine-lit 1; key 96 3; up 50-tune 1
-many $D 2; many 102 5; up 51-slid 2; many $D 1; many 103 3; up 52-more 2; hold
+many $D 1; many 102 5; up 51-slid 2; many $D 1; many 103 3; up 52-more 2; hold
 adb shell run-as $P grep tune shared_prefs/bars.xml
 key 97 2; up 53-back 1; key 97 2; up 54-first 1; key 97 3; front; hold; sleep 2; hold; up 55-goes-on 1
 echo "GO ON"; both 4; front; key 96 3; front; hold

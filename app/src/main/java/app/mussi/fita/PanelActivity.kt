@@ -49,13 +49,15 @@ class PanelActivity : Activity() {
         Glass.bare(window)
         // With nothing focused, Android keeps the first press after a touch to itself.
         side.isFocusableInTouchMode = true; side.defaultFocusHighlightEnabled = false; side.requestFocus()
-        side.viewTreeObserver.addOnGlobalLayoutListener { if (buttons && lit?.let { it.isAttachedToWindow && it.isShown } != true) (if (x == 0 && page.first.width > 0) page.first else near())?.let(::light) }
+        side.viewTreeObserver.addOnGlobalLayoutListener { if (buttons && lit?.let { it.isAttachedToWindow && it.isShown } != true) again()?.let(::light) }
         val g = game
         if (g != null) page.show(g)
         // FITA was closed behind the game.
         else kotlin.concurrent.thread(isDaemon = true) { val id = prefs(this).getString("panel game", null); val found = Library.kept(applicationContext).firstOrNull { it.id == id }; runOnUiThread { if (!isDestroyed) { if (found == null) finish() else { game = found; page.show(found) } } } }
     }
     override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (has) Glass.bare(window) }
+    /** Away from the game: coming back, it goes on. */
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) finish() }
     override fun finish() { super.finish(); @Suppress("DEPRECATION") overridePendingTransition(0, 0) }
 
     // ---- Buttons -------------------------------------------------------------------
@@ -72,11 +74,21 @@ class PanelActivity : Activity() {
     /** The list something lies in. What is out of sight there can only be reached from inside. */
     private fun within(v: View): View? { var p = v.parent; while (p is View && p !== side) { if (p is ScrollView || p is HorizontalScrollView) return p; p = p.parent }; return null }
 
+    /** Where it was on each page, for the way back. */
+    private val places = arrayOfNulls<Pair<Int, Int>>(3)
+    private fun again(): View? {
+        if (x == 0 && page.first.width > 0) return page.first
+        // Settings begin with the first of them, and not with what resets them all.
+        if (page.deep == 2) all(side).firstOrNull { it is Nudged }?.let { return it }
+        places[page.deep]?.let { (a, b) -> x = a; y = b }
+        for (n in page.deep + 1..2) places[n] = null
+        return near()
+    }
     private fun light(v: View) {
         lit?.foreground = null; lit = v
         v.foreground = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.argb(36, 255, 255, 255)); setStroke(dp(2), Glass.MINT) }
         v.requestRectangleOnScreen(Rect(0, -dp(24), v.width, v.height + dp(24)), true)
-        v.post { middle(v).let { (a, b) -> x = a; y = b } }
+        val deep = page.deep; v.post { if (v.isAttachedToWindow) middle(v).let { (a, b) -> x = a; y = b; places[deep] = a to b } }
     }
     private fun go(dx: Int, dy: Int) {
         val from = lit?.takeIf { it.isAttachedToWindow && it.isShown } ?: return near()?.let(::light) ?: Unit
