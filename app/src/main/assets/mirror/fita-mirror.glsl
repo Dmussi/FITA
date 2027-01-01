@@ -213,7 +213,7 @@ vec3 tone(vec3 c) {
     if (FM_WARM != 0.0) {
         vec3 tint = vec3(1.0 + 0.16 * FM_WARM, 1.0 + 0.02 * FM_WARM, 1.0 - 0.28 * FM_WARM);
         // As bright as before.
-        c *= tint / max(tint.r, max(tint.g, tint.b));
+        c *= tint / dot(tint, vec3(0.299, 0.587, 0.114));
     }
     return clamp(c, 0.0, 1.0);
 }
