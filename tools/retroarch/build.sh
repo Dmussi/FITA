@@ -67,6 +67,18 @@ put("""            video_driver_unset_stub_frame();
 
             if (enable_accelerometer)
 """)
+# Back from elsewhere with the panel still open: the game is seen again, and still held.
+put("""         android_app->window = android_app->pendingWindow;
+         android_app->reinitRequested = 1;
+""", """         android_app->window = android_app->pendingWindow;
+         android_app->reinitRequested = 1;
+         if (fita_panel_open)
+         {
+            android_app->unfocused = false;
+            runloop_state_get_ptr()->flags &= ~RUNLOOP_FLAG_IDLE;
+            video_driver_unset_stub_frame();
+         }
+""")
 start = s.index("static void android_input_poll_main_cmd(void)")
 s = s[:start] + """extern bool fita_panel_open;
 static bool fita_away(int cmd) { return cmd == (fita_panel_open ? APP_CMD_STOP : APP_CMD_PAUSE); }
@@ -212,6 +224,12 @@ put("input/input_driver.c", """         memset(input_st->command[i]->state,
 put("runloop.c", """   input_driver_collect_system_input(input_st, settings, &current_bits);
 """, """   input_driver_collect_system_input(input_st, settings, &current_bits);
    fita_input_heard();
+""")
+# Asked twice, it would take the empty picture for the real one and stay black.
+put("gfx/video_driver.c", """   video_st->frame_bak            = video_st->current_video->frame;
+""", """   if (video_st->frame_bak)
+      return;
+   video_st->frame_bak            = video_st->current_video->frame;
 """)
 put("runloop.c", """         else
             retroarch_menu_running();

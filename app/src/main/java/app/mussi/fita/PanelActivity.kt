@@ -47,6 +47,8 @@ class PanelActivity : Activity() {
             setOnClickListener { finish() }
         })
         Glass.bare(window)
+        // With nothing focused, Android keeps the first press after a touch to itself.
+        side.isFocusableInTouchMode = true; side.defaultFocusHighlightEnabled = false; side.requestFocus()
         side.viewTreeObserver.addOnGlobalLayoutListener { if (buttons && lit?.let { it.isAttachedToWindow && it.isShown } != true) (if (x == 0 && page.first.width > 0) page.first else near())?.let(::light) }
         val g = game
         if (g != null) page.show(g)
