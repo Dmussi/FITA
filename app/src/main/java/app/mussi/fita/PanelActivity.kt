@@ -37,7 +37,7 @@ class PanelActivity : Activity() {
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        Glass.bare(window); Commands.target = Player.PORT
+        Commands.target = Player.PORT
         page = GamePage(this, leave = ::finish, guide = { game?.let { GuideDialog(this, it).show() } })
         side = FrameLayout(this).apply { background = Glass.panel(this@PanelActivity, 20); setPadding(dp(14), dp(12), dp(14), dp(12)); isClickable = true; addView(page, FrameLayout.LayoutParams(-1, -1)) }
         setContentView(FrameLayout(this).apply {
@@ -46,6 +46,7 @@ class PanelActivity : Activity() {
             // Beside it is the game.
             setOnClickListener { finish() }
         })
+        Glass.bare(window)
         side.viewTreeObserver.addOnGlobalLayoutListener { if (buttons && lit?.let { it.isAttachedToWindow && it.isShown } != true) { if (x == 0) middle(side).let { (a, b) -> x = a; y = b }; near()?.let(::light) } }
         val g = game
         if (g != null) page.show(g)
