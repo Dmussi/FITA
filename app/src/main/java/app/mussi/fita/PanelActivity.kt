@@ -47,7 +47,7 @@ class PanelActivity : Activity() {
             setOnClickListener { finish() }
         })
         Glass.bare(window)
-        side.viewTreeObserver.addOnGlobalLayoutListener { if (buttons && lit?.let { it.isAttachedToWindow && it.isShown } != true) { if (x == 0) middle(side).let { (a, b) -> x = a; y = b }; near()?.let(::light) } }
+        side.viewTreeObserver.addOnGlobalLayoutListener { if (buttons && lit?.let { it.isAttachedToWindow && it.isShown } != true) (if (x == 0 && page.first.width > 0) page.first else near())?.let(::light) }
         val g = game
         if (g != null) page.show(g)
         // FITA was closed behind the game.

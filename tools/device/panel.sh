@@ -67,18 +67,21 @@ show bars; sleep 3; key 96; sleep 12; key 97 2; key 97 2; play; up 41-game 40; h
 both 4; front; up 42-combo 1
 case "$(front)" in *Panel*) echo "BUTTONS OPEN IT";; *) echo "No buttons from here: as RetroArch hears it from the network"; ask MENU_TOGGLE; sleep 4; front; up 43-asked 1;; esac
 hold; sleep 2; hold
-key 20 1; up 44-down 1; key 20 1; key 22 1; up 45-more 1
-# To the shaders: whatever is lit, by what it says.
-see() { adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; adb pull /sdcard/u.xml start/u.xml > /dev/null 2>&1; python3 tools/device/find.py start/u.xml "$1"; }
-touch_() { for t in 1 2 3; do xy=$(see "$1"); [ -n "$xy" ] && { echo "  touched $1"; adb shell input tap $xy; sleep 3; return; }; sleep 2; done; echo "  NOT THERE: $1"; }
-touch_ Shader; up 46-shaders 1; touch_ "FITA's Looks"; touch_ LCD; up 47-look 3; touch_ Fine-Tune; up 48-tune 2
-key 20 1; key 20 1; up 49-lit 1; for n in 1 2 3 4 5; do key 102 1; done; up 50-slid 2; key 20 1; for n in 1 2 3; do key 103 1; done; up 51-warm 2; hold
+# The page says something new each second, so nothing can be looked up: buttons, and a picture after them.
+many() { for n in $(seq 1 "$2"); do key "$1" 0; done; sleep 1; }
+A=96; B=97; U=19; D=20; L=21; R=22
+many $D 1; up 44-shader-lit 1; key 96 2; up 45-list 1
+many $U 14; many $D 1; many $L 4; up 46-looks-lit 1; key 96 2; up 47-looks 1
+many $D 3; key 96 3; up 48-worn 1; many $U 14; many $R 1; up 49-fine-lit 1; key 96 3; up 50-tune 1
+many $D 2; many 102 5; up 51-slid 2; many $D 1; many 103 3; up 52-more 2; hold
 adb shell run-as $P grep tune shared_prefs/bars.xml
-key 97 2; up 52-back 1; key 97 2; up 53-first 1; key 97 3; front; hold; sleep 2; hold; up 54-goes-on 1
-# What the panel sends after it has gone, and RetroArch's own menu from it.
-ask MENU_TOGGLE; sleep 4; touch_ Fast; sleep 2; front; hold; up 55-fast 1
-ask MENU_TOGGLE; sleep 4; touch_ Save; sleep 2; up 56-saved 1; touch_ Menu; sleep 3; front; up 57-own-menu 2; ask MENU_TOGGLE; sleep 3; front; hold
-# Away from both and back.
-ask MENU_TOGGLE; sleep 4; front; adb shell input keyevent 3; sleep 5; hold; adb shell am start -n $P/app.mussi.fita.PlayerActivity > /dev/null 2>&1; adb shell input keyevent 187; sleep 3; up 58-away 1
+key 97 2; up 53-back 1; key 97 2; up 54-first 1; key 97 3; front; hold; sleep 2; hold; up 55-goes-on 1
+echo "GO ON"; both 4; front; key 96 3; front; hold
+echo "FAST"; both 4; many $R 1; up 56-fast-lit 1; key 96 4; front; hold; up 57-fast 1
+echo "SAVE"; both 4; many $U 1; up 58-save-lit 1; key 96 3; up 59-saved 1
+echo "ITS MENU"; many $D 2; many $R 4; up 60-menu-lit 1; key 96 4; front; up 61-own-menu 1; both 3; front; hold; up 62-closed 1
+echo "HOME"; both 4; front; key 3 5; front; hold; sleep 2; hold; key 187 4; adb shell input tap 640 330; sleep 4; front; up 63-again 1; key 97 3; front; hold; sleep 2; hold; up 64-plays 1
+echo "GUIDE"; both 4; many $D 1; many $R 3; up 65-guide-lit 1; key 96 5; up 66-guide 1; key 97 3; front; up 67-from-guide 1
+echo "QUIT"; many $U 5; many $R 3; up 68-quit-lit 1; key 96 1; key 96 5; front; up 69-quit 1
 adb logcat -d -v time > start/log.txt
 echo "FITA STAYS UP${slow:+, but was too slow at $slow}"

@@ -126,7 +126,9 @@ class GamePage(context: Context, private val sleep: (() -> Unit)? = null, privat
     private val hush = Runnable { says.text = "" }
     private fun say(s: String) { says.text = s; removeCallbacks(hush); postDelayed(hush, 4000) }
 
-    private val pause = Round(Glyph.PAUSE, "Pause") { Commands.send("PAUSE_TOGGLE"); soon() }
+    private val pause = Round(Glyph.PAUSE, "Pause") { leave?.invoke() ?: run { Commands.send("PAUSE_TOGGLE"); soon() } }
+    /** What is lit first over a game: nothing is lost with it. */
+    val first: View get() = pause.view
     private val fast = Round(Glyph.FAST, "Fast") { order("FAST_FORWARD") }
     private val slow = Round(Glyph.SLOW, "Slow") { order("SLOWMOTION") }
     private val mute = Round(Glyph.MUTED, "Mute") { Commands.send("MUTE"); soon() }
