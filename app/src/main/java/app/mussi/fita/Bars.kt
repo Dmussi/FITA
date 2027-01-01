@@ -271,7 +271,7 @@ class Bars(context: Context) {
         val folder = Mirror.folder(core) ?: return
         val dir = list(prefs.getString("config", null) ?: return)[folder]?.id ?: return
         val there = list(dir)
-        if (Mirror.kinds.any { k -> there["$folder.$k"]?.let(::read)?.let { it != prefs.getString("text.$folder.$k", null) } == true }) return
+        if (Mirror.kinds.any { k -> there["$folder.$k"]?.let(::read)?.let { it != prefs.getString("text.$folder.$k", null) } == true }) { android.util.Log.i("FITA", "$folder has a preset of the player's own"); return }
         wear(folder, system, dir, there)
     }
 

@@ -73,6 +73,8 @@ adb shell run-as $P grep tune shared_prefs/bars.xml
 at 60 52; up 46-back 3; at 200 190; up 47-shader 25; at 640 45; at 640 62; up 48-its-own 5
 for y in 104 180 255; do adb shell input -d $D swipe 200 $y 600 $y 500; sleep 1; done; up 49-moved 3
 adb shell run-as $P grep tune shared_prefs/bars.xml
-adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10; play; up 50-kept 40; adb shell "tail -n 25 /sdcard/RetroArch/config/mGBA/mGBA.slangp"
+saved() { adb shell run-as $P cat shared_prefs/bars.xml > start/bars-$1.xml; adb shell "cat /sdcard/RetroArch/config/mGBA/mGBA.slangp" > start/$1.slangp; adb shell "ls -l /sdcard/RetroArch/config/mGBA; date"; grep -n "mark.mGBA\|worn.mGBA" start/bars-$1.xml | cut -c1-400; }
+saved before
+adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10; play; up 50-kept 40; saved after; adb logcat -d -v time | grep -A12 " [WI]/FITA" | tail -40; adb shell "tail -n 25 /sdcard/RetroArch/config/mGBA/mGBA.slangp"
 adb logcat -d -v time > start/log.txt
 echo "FITA STAYS UP${slow:+, but was too slow at $slow}"
