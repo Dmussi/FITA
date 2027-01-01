@@ -440,7 +440,7 @@ class MainActivity : Activity() {
     }
 
     override fun onResume() {
-        super.onResume()
+        super.onResume(); Bars.measure(this)
         Record.note("FITA came to the front")
         foot.removeCallbacks(done); foot.postDelayed(done, 8000)
         curtain(false)

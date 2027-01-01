@@ -190,8 +190,9 @@ class Bars(context: Context) {
 
     // ---- Who looks how -----------------------------------------------------------
 
-    private val room: Pair<Int, Int> get() { val p = android.graphics.Point()
-        @Suppress("DEPRECATION") (context.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealSize(p); return p.x to p.y }
+    /** The screen games are on, as the shelf measured it. Asked beside a game, Android gives the other screen's size for it. */
+    private val room: Pair<Int, Int> get() = seen ?: (context.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY).mode
+        .let { maxOf(it.physicalWidth, it.physicalHeight) to minOf(it.physicalWidth, it.physicalHeight) }
     /** Changes when a core's preset has to be written again. */
     private fun mark(system: String) = look(system).let { l -> "$light $line $place $whole $l " + (if (top(l) != Mirror.Look.NONE) "$strength " else "") + if (simple(l) != null) "" else "$room ${Slang.VERSION} $driver" } + tuned(system).let { if (it.isEmpty()) "" else " $it" }
     private fun preset(core: String, kind: String, system: String) = Mirror.tuned(plainly(core, kind, system), tuned(system))
@@ -340,8 +341,14 @@ class Bars(context: Context) {
         prefs.edit().apply { putBoolean("on", false); for (core in Mirror.cores.keys) { remove("worn.$core"); remove("mark.$core"); for (k in Mirror.kinds) remove("text.$core.$k") }; remove("placed") }.apply()
     }
 
-    private companion object {
+    companion object {
         /** For all of FITA: the shelf's page and the one beside a game put shaders in the same folder. */
-        val placed = HashSet<String>()
+        private val placed = HashSet<String>()
+        @Volatile private var seen: Pair<Int, Int>? = null
+        /** From the shelf, which is on the screen games are on. */
+        fun measure(shelf: android.app.Activity) {
+            val p = android.graphics.Point(); @Suppress("DEPRECATION") shelf.windowManager.defaultDisplay.getRealSize(p)
+            if (p.x > 0 && p.y > 0) seen = maxOf(p.x, p.y) to minOf(p.x, p.y)
+        }
     }
 }
