@@ -110,10 +110,16 @@ adb shell run-as $P cat files/last-game.txt
 adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10; show bars; up 80-bars 3; key 96; up 81-bars-on 12
 adb shell "ls /sdcard/RetroArch/config /sdcard/RetroArch/config/fita; cat /sdcard/RetroArch/config/mGBA/mGBA.*"
 key 97 2; key 97 2; play; up 82-filled 40; echo "FILLED: $(ask GET_STATUS)"
-adb shell input -d $D swipe 600 480 100 480 200; sleep 4; adb shell input -d $D tap 110 379; up 83-list 5; adb shell uiautomator dump --display $D /sdcard/u2.xml; tap "FITA's Looks"; up 84-looks 3
-adb shell "cat /sdcard/RetroArch/config/mGBA/mGBA.slangp"; grep_driver() { adb shell "grep video_driver /sdcard/Android/data/$P/files/player.cfg"; }; grep_driver
-ask "SET_SHADER /sdcard/RetroArch/config/mGBA/mGBA.slangp"; up 85-again 4
-adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10; show bars; sleep 3; key 96; up 86-bars-off 12; adb shell "ls -R /sdcard/RetroArch/config | head -20"
+there() { adb shell uiautomator dump --display $D /sdcard/u2.xml > /dev/null 2>&1; adb pull /sdcard/u2.xml start/u2.xml > /dev/null 2>&1; python3 tools/device/find.py start/u2.xml "$1"; }
+tap2() { for t in 1 2 3 4; do xy=$(there "$1"); [ -n "$xy" ] && { echo "  touched $1 on the second screen"; adb shell input -d $D tap $xy; sleep 3; return; }; sleep 2; done; echo "  NOT THERE on the second screen: $1"; }
+for t in 1 2 3; do [ -n "$(there Shader)" ] && break; adb shell input -d $D swipe 600 480 100 480 200; sleep 4; done
+tap2 Shader; up 83-list 3; tap2 "FITA's Looks"; tap2 LCD; up 84-looks 5; tap2 "Fine-Tune"; up 85-tune 3
+ask "FITA_TUNE FM_COLOR 0"; up 86-grey 3; ask "FITA_TUNE FM_COLOR 1\\nFITA_TUNE FM_WARM -1"; up 87-cold 3; ask "FITA_TUNE FM_WARM 0"
+xy=$(there Color); y=$(echo $xy | cut -d" " -f2); adb shell input -d $D swipe 360 $((y + 28)) 60 $((y + 28)) 600; up 88-slid 3
+adb shell "cat /sdcard/RetroArch/config/mGBA/mGBA.slangp; grep video_driver /sdcard/Android/data/$P/files/player.cfg"; adb shell run-as $P grep tune shared_prefs/bars.xml
+# It's there again when the game starts again.
+adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10; play; up 89-kept 40; adb shell "cat /sdcard/RetroArch/config/mGBA/mGBA.slangp"
+adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10; show bars; sleep 3; key 96; up 90-bars-off 12; adb shell "ls -R /sdcard/RetroArch/config | head -20"
 adb shell "ls -lR /sdcard/RetroArch | head -40; head -c 600 /sdcard/Android/data/$P/files/player.cfg; grep -c = /sdcard/Android/data/$P/files/player.cfg; grep network_cmd /sdcard/Android/data/$P/files/player.cfg"
 adb logcat -d -v time | grep -i "RetroArch\|libretro\|linker\|dlopen" | tail -80
 adb logcat -d -v time > start/log.txt

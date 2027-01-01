@@ -18,6 +18,9 @@
 #pragma parameter FM_WHOLE "Whole pixels only (smaller, sharper game)" 0.0 0.0 1.0 1.0
 #pragma parameter FM_PLACE "Place (0 = top, 0.5 = middle, 1 = bottom)" 0.5 0.0 1.0 0.05
 #pragma parameter FM_SHAPE "Shape (0 = automatic, 1 = 4:3, 2 = square pixels)" 0.0 0.0 2.0 1.0
+#pragma parameter FM_COLOR "Color (0 = grey, 1 = as it is)" 1.0 0.0 2.0 0.05
+#pragma parameter FM_SHADOWS "Shadows (lighter above 0)" 0.0 -1.0 1.0 0.05
+#pragma parameter FM_WARM "Warmth (cooler below 0)" 0.0 -1.0 1.0 0.05
 
 #ifdef GL_ES
 #ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -56,6 +59,9 @@ uniform float FM_GRID;
 uniform float FM_WHOLE;
 uniform float FM_PLACE;
 uniform float FM_SHAPE;
+uniform float FM_COLOR;
+uniform float FM_SHADOWS;
+uniform float FM_WARM;
 #else
 #define FM_LINE 4.0
 #define FM_SHADE 0.45
@@ -67,6 +73,9 @@ uniform float FM_SHAPE;
 #define FM_WHOLE 0.0
 #define FM_PLACE 0.5
 #define FM_SHAPE 0.0
+#define FM_COLOR 1.0
+#define FM_SHADOWS 0.0
+#define FM_WARM 0.0
 #endif
 
 #if defined(VERTEX)
@@ -197,6 +206,18 @@ vec3 screen(vec2 uv, vec2 at, vec2 each) {
 // There and back again, for bars wider than the game.
 vec2 fold(vec2 uv) { return 1.0 - abs(1.0 - mod(uv, 2.0)); }
 
+// The player's own colors, on the game and its reflection alike. Untouched they cost nothing.
+vec3 tone(vec3 c) {
+    if (FM_SHADOWS != 0.0) c = pow(max(c, vec3(0.0)), vec3(exp2(-0.8 * FM_SHADOWS)));
+    if (FM_COLOR != 1.0) c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, FM_COLOR);
+    if (FM_WARM != 0.0) {
+        vec3 tint = vec3(1.0 + 0.16 * FM_WARM, 1.0 + 0.02 * FM_WARM, 1.0 - 0.28 * FM_WARM);
+        // As bright as before.
+        c *= tint / max(tint.r, max(tint.g, tint.b));
+    }
+    return clamp(c, 0.0, 1.0);
+}
+
 void main() {
     vec2 room = OutputSize;
     vec2 at = vTexCoord * room;
@@ -207,7 +228,7 @@ void main() {
     float away = max(off.x, off.y);
 
     if (away <= 0.0) {
-        FITA_OUT = vec4(FM_GRID > 0.0 ? screen(uv, at, each) : shown(uv, each), 1.0);
+        FITA_OUT = vec4(tone(FM_GRID > 0.0 ? screen(uv, at, each) : shown(uv, each)), 1.0);
         return;
     }
 
@@ -221,7 +242,7 @@ void main() {
         sum += w * bare(fold(uv + step_ * soft / firstSize() * 0.8));
         weight += w;
     }
-    vec3 c = sum / weight;
+    vec3 c = tone(sum / weight);
 
     // The two bars can be of different sizes.
     vec2 bar = max(mix(room - vSize - from, from, vec2(lessThan(at, from))), vec2(1.0));

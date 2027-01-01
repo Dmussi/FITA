@@ -888,8 +888,19 @@ class MainActivity : Activity() {
         for (l in all) menu.row(if (l.name == now) "✓  ${l.label}" else l.label, l.about, pictures[l.ordinal]) { bars.look(ids, l.name); fill(true, work = { bars.restyle(ids) }) { screens(at) } }
         val own = now?.takeIf { n -> all.none { it.name == n } }
         menu.row(if (own != null) "✓  RetroArch Shaders" else "RetroArch Shaders", own?.let(bars::label) ?: "All of them, also combined") { stack(name, ids, at) }
+        if (ids.size == 1 && now != null) menu.row("Fine-Tune", bars.tuned(ids[0]).size.let { if (it == 0) "As it came" else "$it changed" }) { tune(name, ids, at, now) }
         menu.row("Back") { screens(at) }
         menu.open(all.indexOfFirst { it.name == now }.let { if (it >= 0) it else if (own != null) all.size else 0 })
+    }
+    /** A look's settings for one system. Beside a game in FITA's own player they can be seen while they move. */
+    private fun tune(name: String, ids: List<String>, at: Int, worn: String) {
+        var knobs = emptyList<app.mussi.fita.core.Slang.Knob>(); val id = ids[0]
+        fill(true, work = { knobs = bars.knobs(worn, true) }, says = "Reading its settings…") {
+            if (knobs.isEmpty()) { look(name, ids, at); return@fill }
+            val now = LinkedHashMap(bars.tuned(id, worn))
+            TuneWindow(this, "$name  ·  ${if (worn == app.mussi.fita.core.Mirror.Look.NONE.name) "Fine-Tune" else bars.label(worn)}", knobs, now.mapNotNull { (k, v) -> v.toFloatOrNull()?.let { k to it } }.toMap(),
+                { k, v -> if (v == k.start) now.remove(k.id) else now[k.id] = k.says(v); bars.tune(id, worn, now) }, { now.clear(); bars.tune(id, worn, now) }, { if (!isDestroyed) look(name, ids, at) }).show()
+        }
     }
     private fun wear(ids: List<String>, look: String, then: () -> Unit) = fill(true, work = { bars.choose(ids, look) { s -> runOnUiThread { busyLine.text = s } } }, says = "Getting the shader…", then = then)
 

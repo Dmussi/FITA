@@ -198,6 +198,7 @@ FITA can play many systems by itself, with nothing else to install. In a game's 
 - On a second screen, the **Game controls** page has your save states as pictures. Tap one, then **Save** or **Load** (Load takes two taps). The buttons below pause, go fast or slow, mute, take a screenshot, restart and open the emulator's menu.
 - The page shows the game's frames a second. **FPS on Top** shows them over the game too.
 - **Shader** lists RetroArch's shaders. Tap one and it's on the game at once. FITA keeps it for that system, and gets it from the internet the first time. With [the black bars filled](#fill-the-black-bars), **FITA's Looks** are in the list too, and the shader goes on the game and not on the reflection.
+- **Fine-Tune**, at the top of that list, has a slider for everything the shader can change, like the size of its pixels, its gaps or its scanlines. The game changes while you move one. The small mark is where it started. Hold **Hold: Before** to compare, and **Reset** puts it all back. Each system keeps its own settings for each shader. With the black bars filled there are always sliders for **Color**, **Shadows** and **Warmth** too.
 
 Inside is RetroArch, built from its own source (`tools/retroarch/build.sh`).
 
@@ -404,6 +405,8 @@ Only the game gets the look. The reflection stays clean. **Strength** goes from 
 Want more? At the end of the list, **RetroArch Shaders** has the shaders RetroArch itself comes with, sorted by kind. FITA takes the one you choose from RetroArch, or downloads it if your RetroArch doesn't have it, and puts it before its own, so it's drawn on the game and not on the reflection. FITA starts those games with RetroArch's **vulkan** video driver. If a game stays black, change **Video Driver** in the same menu. Some shaders are too heavy for a small handheld. Shaders that draw a border of their own aren't in the list.
 
 You can combine them. Once a system has a shader, **RetroArch Shaders** shows its list: **Add a Shader on Top**, or open one to move it, change it or take it out. The first is drawn first, so put colors before dots or lines, like *gba color* and then *lcd grid v2*. **FITA's Look on Top** adds one of the simple looks after them. Not every pair works together: if the game fills the whole screen and the reflection is gone, take one out.
+
+**Fine-Tune**, on a system's page, has the same sliders as beside a game: **Color**, **Shadows** and **Warmth**, and everything its shader can change. Left and right move one, **X** puts them all back. You'll see it the next time you start a game.
 
 A shader you saved for one game or folder in RetroArch still comes first.
 

@@ -193,14 +193,41 @@ class Bars(context: Context) {
     private val room: Pair<Int, Int> get() { val p = android.graphics.Point()
         @Suppress("DEPRECATION") (context.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealSize(p); return p.x to p.y }
     /** Changes when a core's preset has to be written again. */
-    private fun mark(system: String) = look(system).let { l -> "$light $line $place $whole $l " + (if (top(l) != Mirror.Look.NONE) "$strength " else "") + if (simple(l) != null) "" else "$room ${Slang.VERSION} $driver" }
-    private fun preset(core: String, kind: String, system: String): String {
+    private fun mark(system: String) = look(system).let { l -> "$light $line $place $whole $l " + (if (top(l) != Mirror.Look.NONE) "$strength " else "") + if (simple(l) != null) "" else "$room ${Slang.VERSION} $driver" } + tuned(system).let { if (it.isEmpty()) "" else " $it" }
+    private fun preset(core: String, kind: String, system: String) = Mirror.tuned(plainly(core, kind, system), tuned(system))
+    private fun plainly(core: String, kind: String, system: String): String {
         val l = look(system)
         // The gl driver can't use these: there only the look is left.
         if (simple(l) != null || kind != "slangp") return Mirror.preset(core, kind, light, line, place, whole, top(l), strength)
         val (w, h) = room
         return Mirror.preset(core, light, line, place, whole, top(l), strength, stack(l).map { p -> val cache = home(p); Triple(p, Slang.flat(p, { File(cache, it).readText() }), if (cache == web) "web" else cache.name) }, Slang.size(w, h, Mirror.shape(system), if (whole) Mirror.lines(system) else 0))
     }
+
+    // ---- The player's own settings of a shader --------------------------------------
+
+    /** What was moved, for a system's games with this look: each look keeps its own. */
+    fun tuned(system: String, look: String = look(system)): Map<String, String> =
+        prefs.getString("tune.$system.$look", null).orEmpty().split(';').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
+    fun tune(system: String, look: String, values: Map<String, String>) = prefs.edit().apply { if (values.isEmpty()) remove("tune.$system.$look") else putString("tune.$system.$look", values.entries.joinToString(";") { "${it.key}=${it.value}" }) }.apply()
+    /** Not on the main thread. All that can be moved in [look]: first FITA's part when the bars are filled, then each shader's own. */
+    fun knobs(look: String, filled: Boolean): List<Slang.Knob> {
+        val all = LinkedHashMap<String, Slang.Knob>()
+        if (filled) for (k in Mirror.knobs(top(look), strength)) all[k.id] = k
+        for (p in stack(look)) {
+            fetch(p); val cache = home(p); val seen = LinkedHashSet<String>(); var next = listOf(p)
+            while (next.isNotEmpty()) next = next.filter(seen::add).flatMap { f -> Slang.needs(f, File(cache, f).readBytes()) }.filter { it !in seen }
+            for (f in seen) if (f.substringAfterLast('.').lowercase() in setOf("slang", "inc", "h")) for (k in Slang.knobs(File(cache, f).readText())) all.putIfAbsent(k.id, k)
+            // A preset can begin somewhere else than its shaders do.
+            for ((id, v) in Slang.flat(p, { File(cache, it).readText() })) { val k = all[id] ?: continue; v.toFloatOrNull()?.let { all[id] = k.at(it) } }
+        }
+        return all.values.toList()
+    }
+    /** Not on the main thread. The preset FITA's player draws [path] with where the bars stay black: the shader's own, or one with what was moved. */
+    fun drawn(system: String, path: String): File {
+        val own = file(path); val values = tuned(system, path); if (values.isEmpty() || !own.isFile) return own
+        return File(context.filesDir, "slang/tuned/$system.slangp").apply { parentFile!!.mkdirs(); writeText(Mirror.tuned("#reference \"${own.path}\"\n", values)) }
+    }
+
     /** The core's own settings, from what they were without FITA. */
     private fun tune(core: String, system: String, dir: String, there: Map<String, Doc>) {
         val old = book().optJSONObject(core)?.let { if (it.isNull("cfg")) null else it.getString("cfg") }

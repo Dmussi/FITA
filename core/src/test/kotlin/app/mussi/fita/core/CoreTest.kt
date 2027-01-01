@@ -741,6 +741,21 @@ wide screen and wraps early.
         assertEquals("guest / fast 2", Slang.name("crt/guest/fast-2.slangp")); assertEquals("CRT", Slang.kind("crt/a.slangp"))
     }
 
+    @Test fun aShadersSettingsCanBeMoved() {
+        val k = Slang.knobs("#pragma parameter T \"=== Title ===\" 0 0 1 1\n#pragma parameter N \"[ PART ]:\" 0.0 0.0 0.0 0.0\n#pragma parameter SIZE \"Pixel  Size\"   0.84 0.5 1.0 0.01 // x\n#pragma parameter BGR \"BGR\" 0 0 1 1\n")
+        assertEquals(listOf("SIZE", "BGR"), k.map { it.id }); assertEquals("Pixel Size", k[0].name); assertEquals("0.84", k[0].says(k[0].start)); assertEquals("1", k[1].says(1f))
+        assertEquals(.9f, k[0].near(.9004f)); assertEquals(1f, k[0].near(7f)); assertEquals(.5f, k[0].near(-7f)); assertEquals(1f, k[1].near(.6f))
+        // Where it began can be had again, even between two steps.
+        assertEquals(.333f, Slang.Knob("A", "A", .333f, 0f, 1f, .1f).near(.34f))
+        val p = Mirror.preset("mGBA", "slangp", Mirror.Light.DIM, Mirror.Line.NONE, Mirror.Place.TOP, true, Mirror.Look.DOTS, Mirror.Strength.SOFT)
+        val t = Mirror.tuned(p, mapOf("FM_GRID" to "0.75", "FM_WARM" to "0.20"))
+        assertEquals(1, t.lines().count { it.startsWith("FM_GRID") }); assertTrue("FM_GRID = \"0.75\"\nFM_WARM = \"0.20\"\n" in t && t.startsWith("#reference") && Mirror.ours(t)); assertEquals(p, Mirror.tuned(p, emptyMap()))
+        // Each of FITA's own is in both of its shaders, with the same ends.
+        val assets = generateSequence(java.io.File(".").absoluteFile) { it.parentFile }.map { java.io.File(it, "app/src/main/assets") }.first { it.isDirectory }
+        for (f in listOf("slang", "glsl")) { val there = Slang.knobs(java.io.File(assets, "mirror/fita-mirror.$f").readText()).associateBy { it.id }
+            for (m in Mirror.knobs(Mirror.Look.CRT, Mirror.Strength.SOFT)) { val s = there.getValue(m.id); assertEquals(s.high, m.high); assertTrue(m.low >= s.low); if (m.id != "FM_GRID") assertEquals(s.start, m.start) } }
+    }
+
     @Test fun theMirrorLeavesEverythingElseAsItWas() {
         val old = "video_smooth = \"true\"\naspect_ratio_index = \"22\"\ninput_overlay = \"x = y\"\n"
         val on = Mirror.with(old)

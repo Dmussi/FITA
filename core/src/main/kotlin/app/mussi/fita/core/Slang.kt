@@ -86,6 +86,25 @@ object Slang {
         return null
     }
 
+    /** One setting of a shader that can be moved: where it starts, its ends, and how far it goes at once. */
+    class Knob(val id: String, val name: String, val start: Float, val low: Float, val high: Float, val step: Float) {
+        private val digits = step.toBigDecimal().stripTrailingZeros().scale().coerceIn(0, 4)
+        fun says(v: Float): String = "%.${digits}f".format(java.util.Locale.US, v)
+        /** The nearest place it can have. Where it started is one, even between two steps. */
+        fun near(v: Float): Float {
+            val to = (low + ((v - low) / step).roundToInt() * step).coerceIn(low, high)
+            return if (kotlin.math.abs(v - start) < step / 2) start else says(to).toFloat().coerceIn(low, high)
+        }
+        fun at(start: Float) = Knob(id, name, start.coerceIn(low, high), low, high, step)
+    }
+    /** The settings in a shader's code. Some are only headings in RetroArch's menu. */
+    fun knobs(code: String): List<Knob> = setting.findAll(code).mapNotNull { m ->
+        val n = m.groupValues[3].substringBefore("//").trim().split(Regex("\\s+")).mapNotNull { it.toFloatOrNull() }
+        val name = m.groupValues[2].trim('"').trim().replace(Regex("\\s+"), " ")
+        if (n.size < 3 || n[2] <= n[1] || name.none(Char::isLetterOrDigit) || name.startsWith("==") || name.startsWith("--") || name.startsWith("[")) null
+        else Knob(m.groupValues[1], name, n[0].coerceIn(n[1], n[2]), n[1], n[2], n.getOrNull(3)?.takeIf { it > 0 && it <= n[2] - n[1] } ?: ((n[2] - n[1]) / 20))
+    }.toList()
+
     /** How large FITA's shader draws a game of this [shape] on a screen of [wide] by [tall]. The same sum as in the shader.
      *  With [lines], only whole times that many. */
     fun size(wide: Int, tall: Int, shape: Float, lines: Int = 0): Pair<Int, Int> { var h = min(tall.toFloat(), wide / shape); if (lines > 0) h = maxOf(1f, floor(h / lines + .001f)) * lines; return floor(h * shape + .5f).toInt() to floor(h + .5f).toInt() }

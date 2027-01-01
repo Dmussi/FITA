@@ -7,6 +7,7 @@
 #   - no Storage Access Framework: FITA hands it real paths
 #   - with "Pause when not in focus" off it goes on when the other screen is touched
 #   - it tells how the game is going (FITA_GAME) and takes a save slot by its number (FITA_SLOT)
+#   - a setting of the shader can be changed while the game goes on (FITA_TUNE)
 #   - no command is lost: each is kept until RetroArch has acted on it
 #   - its screen on Android is FITA's (PlayerActivity.kt)
 set -euo pipefail
@@ -59,11 +60,13 @@ put("command.h", """bool command_get_status(command_t *cmd, const char* arg);
 """, """bool command_get_status(command_t *cmd, const char* arg);
 bool command_fita_game(command_t *cmd, const char* arg);
 bool command_fita_slot(command_t *cmd, const char* arg);
+bool command_fita_tune(command_t *cmd, const char* arg);
 """)
 put("command.h", """   { "GET_STATUS",       command_get_status,       "No argument" },
 """, """   { "GET_STATUS",       command_get_status,       "No argument" },
    { "FITA_GAME",        command_fita_game,        "No argument" },
    { "FITA_SLOT",        command_fita_slot,        "<slot number>" },
+   { "FITA_TUNE",        command_fita_tune,        "<setting> <value>" },
 """)
 put("command.c", """bool command_get_status(command_t *cmd, const char* arg)
 {""", """/* FITA_GAME paused fast slow mute shown slot frames microseconds disc discs path-of-the-states */
@@ -106,6 +109,27 @@ bool command_fita_slot(command_t *cmd, const char* arg)
       return false;
    config_get_ptr()->ints.state_slot = slot;
    return true;
+}
+
+bool command_fita_tune(command_t *cmd, const char* arg)
+{
+   unsigned i;
+   char id[64];
+   float value;
+   video_shader_ctx_t shader;
+   if (sscanf(arg, "%63s %f", id, &value) != 2)
+      return false;
+   if (!video_shader_driver_get_current_shader(&shader) || !shader.data)
+      return false;
+   for (i = 0; i < shader.data->num_parameters; i++)
+   {
+      struct video_shader_parameter *param = &shader.data->parameters[i];
+      if (strcmp(param->id, id))
+         continue;
+      param->current = value < param->minimum ? param->minimum : value > param->maximum ? param->maximum : value;
+      return true;
+   }
+   return false;
 }
 
 bool command_get_status(command_t *cmd, const char* arg)

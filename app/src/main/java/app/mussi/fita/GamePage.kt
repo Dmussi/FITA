@@ -197,9 +197,55 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
         }
         list = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; addView(chip("‹  Back", false) { shaders(false) }, LinearLayout.LayoutParams(-2, dp(38)).apply { rightMargin = dp(12) }); addView(Glass.text(context, 13f, Glass.MUTED).apply { text = "For ${game?.system?.name}. It's seen at once, and kept."; tag = "says"; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f)) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            addView(LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; addView(chip("‹  Back", false) { shaders(false) }, LinearLayout.LayoutParams(-2, dp(38)).apply { rightMargin = dp(12) }); addView(Glass.text(context, 13f, Glass.MUTED).apply { text = "For ${game?.system?.name}. It's seen at once, and kept."; tag = "says"; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+                if (fills || worn.isNotEmpty()) addView(chip("Fine-Tune", false) { tuning() }, LinearLayout.LayoutParams(-2, dp(38)).apply { leftMargin = dp(8) }) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(chips); post { (0 until chips.childCount).map(chips::getChildAt).firstOrNull { (it as android.widget.TextView).currentTextColor == Glass.MINT }?.let { scrollTo(maxOf(0, it.left - dp(40)), 0) } } }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
             addView(ScrollView(context).apply { isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dp(20)); addView(rows) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        }.also { this@GamePage.addView(it, LayoutParams(-1, -1)) }
+    }
+    /** The chosen shader's settings. The game beside it changes while a finger moves one. */
+    private fun tuning() {
+        val g = game ?: return; val c = core; val fills = bars.fills(c); val look = if (fills) bars.look(g.system.id) else chosen; if (getting || look.isEmpty()) return
+        getting = true; note("Reading its settings…")
+        work {
+            val r = runCatching { bars.knobs(look, fills) }
+            post {
+                getting = false; if (list == null || game != g) return@post
+                r.onFailure { note(if (it is java.io.IOException) "Getting its settings needs the internet." else it.message ?: "Its settings can't be read.") }
+                    .onSuccess { knobs -> if (knobs.isEmpty()) note("This shader has nothing to fine-tune.") else tuning(g, look, knobs) }
+            }
+        }
+    }
+    private fun tuning(g: Game, look: String, knobs: List<Slang.Knob>) {
+        val system = g.system.id; val now = LinkedHashMap(bars.tuned(system, look)); val moved = LinkedHashMap<String, String>()
+        fun tell(all: Map<String, String>) = Commands.send(30, all.entries.chunked(30).map { some -> some.joinToString("\n") { "FITA_TUNE ${it.key} ${it.value}" } })
+        // A finger is faster than the game's pictures.
+        val soon = Runnable { tell(moved); moved.clear() }
+        val view = TuneView(context, knobs, now.mapNotNull { (k, v) -> v.toFloatOrNull()?.let { k to it } }.toMap()) { k, v ->
+            if (v == k.start) now.remove(k.id) else now[k.id] = k.says(v)
+            bars.tune(system, look, now); if (moved.isEmpty()) postDelayed(soon, 40); moved[k.id] = k.says(v)
+        }
+        val before = knobs.associate { it.id to it.start.toString() }
+        fun chip(says: String) = Glass.text(context, 14f, bold = true).apply { text = says; gravity = Gravity.CENTER; setPadding(dp(14), 0, dp(14), 0); background = tinted(false, 20) }
+        list?.let { removeView(it) }
+        list = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(chip("‹  Back").apply { pressed { shaders(true) } }, LinearLayout.LayoutParams(-2, dp(38)).apply { rightMargin = dp(12) })
+                addView(Glass.text(context, 15f, bold = true).apply { text = if (look == NONE) "Fine-Tune" else bars.label(look); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(chip("Hold: Before").apply {
+                    setOnTouchListener { v, e ->
+                        when (e.actionMasked) {
+                            MotionEvent.ACTION_DOWN -> { v.background = tinted(true, 20); tell(before.filterKeys { it in now }) }
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { v.background = tinted(false, 20); tell(now) }
+                        }
+                        true
+                    }
+                }, LinearLayout.LayoutParams(-2, dp(38)).apply { leftMargin = dp(8) })
+                addView(chip("Reset").apply { pressed { tell(before.filterKeys { it in now }); now.clear(); bars.tune(system, look, now); view.reset() } }, LinearLayout.LayoutParams(-2, dp(38)).apply { leftMargin = dp(8) })
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+            addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
         }.also { this@GamePage.addView(it, LayoutParams(-1, -1)) }
     }
     private fun note(s: String) { (list?.findViewWithTag<View>("says") as? android.widget.TextView)?.text = s }
@@ -229,7 +275,7 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
         if (path.isEmpty()) { chosen = ""; Commands.send("SET_SHADER "); shaders(true); return }
         getting = true; note("Getting it…")
         work {
-            val r = runCatching { bars.fetch(path) { s -> post { note(s) } }; bars.file(path).also { check(it.isFile) { "This shader can't be had right now." } } }
+            val r = runCatching { bars.fetch(path) { s -> post { note(s) } }; bars.drawn(g.system.id, path).also { check(it.isFile) { "This shader can't be had right now." } } }
             post {
                 getting = false
                 r.onSuccess { f -> chosen = path; bars.tried(path); Commands.send("SET_SHADER ${f.path}"); if (list != null) shaders(true) }.onFailure { note(if (it is java.io.IOException) "Getting a new shader needs the internet." else it.message ?: "It didn't work.") }
@@ -284,8 +330,8 @@ class GamePage(context: Context, private val sleep: () -> Unit) : FrameLayout(co
             // RetroArch puts that one on by itself, and another would take its place.
             if (fills) return
             val p = prefs.getString("shader.$system", "").orEmpty(); if (p.isEmpty()) return
-            val f = bars.file(p); if (!f.isFile) return
             kotlin.concurrent.thread(isDaemon = true, name = "fita-shader") {
+                val f = runCatching { bars.drawn(system, p) }.getOrDefault(bars.file(p)); if (!f.isFile) return@thread
                 var up = false
                 for (n in 0 until 40) { Thread.sleep(500); val done = java.util.concurrent.CountDownLatch(1); Commands.status { up = it != null && "CONTENTLESS" !in it; done.countDown() }; done.await(); if (up) break }
                 if (up) { Thread.sleep(400); Commands.send("SET_SHADER ${f.path}") }

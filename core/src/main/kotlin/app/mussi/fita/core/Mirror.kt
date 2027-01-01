@@ -61,6 +61,14 @@ object Mirror {
      *  (Slang.flat) and the folder its files are in: RetroArch's own and downloaded ones aren't mixed. */
     fun preset(core: String, light: Light, line: Line, place: Place, whole: Boolean, look: Look, strength: Strength, shaders: List<Triple<String, Map<String, String>, String>>, size: Pair<Int, Int>) =
         Slang.before(shaders.map { (path, flat, from) -> Slang.Part(path, flat, "../$HOME/$SHADERS/$from/") }, size, "../$HOME/fita-mirror.slang", settings(core, light, line, place, whole, look, strength))
+    /** What can be moved in FITA's own part: on every game, whatever shader is on it. */
+    fun knobs(look: Look, strength: Strength): List<Slang.Knob> = listOfNotNull(
+        if (look == Look.NONE) null else Slang.Knob("FM_GRID", "${look.label}, Strength", strength.value.toFloat(), 0.05f, 1f, 0.05f),
+        Slang.Knob("FM_COLOR", "Color", 1f, 0f, 2f, 0.05f), Slang.Knob("FM_SHADOWS", "Shadows", 0f, -1f, 1f, 0.05f), Slang.Knob("FM_WARM", "Warmth", 0f, -1f, 1f, 0.05f))
+    /** [preset] with the player's own [values] in it, in place of those that were there. */
+    fun tuned(preset: String, values: Map<String, String>): String =
+        if (values.isEmpty()) preset else preset.lines().dropLastWhile { it.isBlank() }.filter { key(it) !in values }.plus(values.map { (k, v) -> "$k = \"$v\"" }).joinToString("\n", postfix = "\n")
+
     /** One of ours, also after the player changed and saved it in RetroArch. */
     fun ours(preset: String) = "fita-mirror" in preset
 
