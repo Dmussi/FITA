@@ -65,15 +65,14 @@ CFG=/sdcard/Android/data/$P/files/player.cfg; adb shell "grep -E 'video_driver|l
 adb shell am start -W -n $A > /dev/null; sleep 10
 front() { adb shell dumpsys activity activities | grep -m1 -o "topResumedActivity=.*"; }
 start() { adb shell am force-stop $P; adb shell am start -W -n $A > /dev/null; sleep 10; for t in 1 2 3; do play; sleep 15; case "$(front)" in *Player*) break;; esac; echo "  a press was missed"; key 97 2; done; sleep 15; }
-cfg() { adb shell "grep -E '^(video_fps_show|savefile_directory|savestate_directory|aspect_ratio_index|video_shader_enable|auto_shaders_enable|video_scale_integer|video_driver|audio_mute_enable) ' $CFG" | tr '\n' ';'; echo; }
-end() { ask QUIT; ask QUIT; ask QUIT; sleep 6; front; }
+cfg() { for k in video_fps_show savefile_directory aspect_ratio_index video_driver; do echo "  $(adb shell "grep '^$k ' $CFG" | tr -d '\r')"; done; }
+end() { for t in 1 2 3 4 5 6 7 8; do case "$(front)" in *PlayerActivity*) ask QUIT > /dev/null;; *) echo "  it has quit"; break;; esac; done; sleep 3; }
 adb shell "mkdir -p /sdcard/MySaves /sdcard/MyStates"
 echo "PLAIN"; cfg; start; ask FPS_TOGGLE; end; cfg
 adb shell am force-stop $P; adb shell am start -W -n $A > /dev/null; sleep 10; show bars; sleep 3; key 96; sleep 12; key 97 2; key 97 2
 echo "FILLED, QUIT: off again, with other folders"; adb shell "sed -i 's#^savefile_directory .*#savefile_directory = \"/storage/emulated/0/MySaves\"#;s#^savestate_directory .*#savestate_directory = \"/storage/emulated/0/MyStates\"#' $CFG"; cfg; adb shell cat /sdcard/RetroArch/config/mGBA/mGBA.cfg
 start; up 40-filled 1; ask FPS_TOGGLE; ask SAVE_STATE; sleep 3; end; cfg; adb shell "ls -R /sdcard/MySaves /sdcard/MyStates"
 echo "FILLED, MENU AND KILLED: on"; start; ask FPS_TOGGLE; ask FITA_MENU; up 41-menu 3; ask FITA_MENU; up 42-closed 3; adb shell am force-stop $P; cfg
-echo "BY HAND, IN THE MENU"; start; ask FITA_MENU; sleep 3; key 97 2; up 43-main 1; for n in 1 2 3 4 5 6; do key 20 1; done; up 44-down 1
-start; up 45-again 1; end; cfg; adb shell "grep -c = $CFG"
+echo "FILLED, QUIT AGAIN: off"; start; ask FPS_TOGGLE; end; cfg
 adb logcat -d -v time > start/log.txt; grep -iE "RetroArch.*(Overrid|Config)" start/log.txt | cut -c1-200 | tail -30
 echo "FITA STAYS UP${slow:+, but was too slow at $slow}"
