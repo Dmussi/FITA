@@ -19,7 +19,7 @@
 #pragma parameter FM_GRID "Screen, strength" 0.0 0.0 1.0 0.05
 #pragma parameter FM_WHOLE "Whole pixels only (smaller, sharper game)" 0.0 0.0 1.0 1.0
 #pragma parameter FM_PLACE "Place (0 = top, 0.5 = middle, 1 = bottom)" 0.5 0.0 1.0 0.05
-#pragma parameter FM_SHAPE "Shape (0 = automatic, 1 = 4:3, 2 = square pixels, 3 = all there is)" 0.0 0.0 3.0 1.0
+#pragma parameter FM_SHAPE "Shape (0 = automatic, 1 = 4:3, 2 = square pixels, 3 = all)" 0.0 0.0 3.0 1.0
 #pragma parameter FM_COLOR "Color (0 = grey, 1 = as it is)" 1.0 0.0 2.0 0.05
 #pragma parameter FM_SHADOWS "Shadows (lighter above 0)" 0.0 -1.0 1.0 0.05
 #pragma parameter FM_WARM "Warmth (cooler below 0)" 0.0 -1.0 1.0 0.05

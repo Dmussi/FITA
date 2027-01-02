@@ -86,7 +86,7 @@ hold; sleep 2; hold
 many() { for n in $(seq 1 "$2"); do key "$1" 0; done; sleep 1; }
 echo "BLACK BARS"; tour 5
 echo "AGAIN, AND CANCEL"; panel; many $D 1; key 96 8; up 60-again 2; many $R1 2; key 97 3; up 61-cancelled 1; kept
-panel; many $D 1; key 96 8; many $R1 3; up 62-new 2; key 96 5; up 63-kept 1; kept; key 96 8; up 64-yours 2; key $SEL 1; up 65-sure 1; key $SEL 2; up 66-deleted 2
+panel; many $D 1; key 96 8; many $R1 3; up 62-new 2; key 96 5; up 63-kept 1; kept; key 96 8; up 64-yours 2; key $SEL 0; key $SEL 2; up 66-deleted 2; kept | grep yours
 echo "MORE"; many $R1 9; up 67-more 1; key 96 3; up 68-list 1; key 96 12; up 69-retroarch 8; many $L 3; up 70-its-sliders 4; key 96 6; up 71-used 2; key 97 3; up 72-plays 2; kept
 echo "QUIT"; ask QUIT; ask QUIT; ask QUIT; sleep 5; adb shell am force-stop $P; adb shell am start -W -n $A > /dev/null; sleep 10
 echo "FILLED"; show bars; sleep 3; key 96; sleep 12; key 97 2; key 97 2

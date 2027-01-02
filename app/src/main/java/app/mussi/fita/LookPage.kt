@@ -327,7 +327,7 @@ class LookPage(context: Context, private val g: Game, private val bars: Bars, pr
     private fun reset() { if (tile.kind == Kind.MORE) return; tune?.reset(); tile.values.clear(); if (plain(tile)) { refresh(); if (!over) engine() } else engine() }
     private fun drop() {
         if (tile.look !in bars.yours) return
-        if (System.currentTimeMillis() - sure > 2500) { sure = System.currentTimeMillis(); drop.text = "Again to Delete"; return }
+        if (System.currentTimeMillis() - sure > 4000) { sure = System.currentTimeMillis(); drop.text = "Again to Delete"; return }
         val base = bars.bare(tile.look); bars.forget(tile.look); tiles.remove(tile); choose(tiles.first { it.look == base || base != NONE && !bars.plain(base) }, null)
     }
     private fun use() {

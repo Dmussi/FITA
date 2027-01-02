@@ -752,6 +752,11 @@ wide screen and wraps early.
         assertEquals(1, t.lines().count { it.startsWith("FM_GRID") }); assertTrue("FM_GRID = \"0.75\"\nFM_WARM = \"0.20\"\n" in t && t.startsWith("#reference") && Mirror.ours(t)); assertEquals(p, Mirror.tuned(p, emptyMap()))
         // Each of FITA's own is in both of its shaders, with the same ends.
         val assets = generateSequence(java.io.File(".").absoluteFile) { it.parentFile }.map { java.io.File(it, "app/src/main/assets") }.first { it.isDirectory }
+        // RetroArch refuses the whole shader when one has a longer name.
+        for (f in listOf("slang", "glsl")) for (l in java.io.File(assets, "mirror/fita-mirror.$f").readLines().filter { it.startsWith("#pragma parameter") }) assertTrue(l, l.split('"')[1].length <= 63)
+        // As the shader itself: a handheld's square pixels, a television's 4:3, and all there is.
+        assertEquals(listOf(100, 0, 1080, 720), Mirror.fit(240, 160, 1280, 720, emptyMap()).toList()); assertEquals(listOf(160, 0, 960, 720), Mirror.fit(256, 224, 1280, 720, mapOf("FM_SHAPE" to 1f)).toList())
+        assertEquals(listOf(0, 0, 1280, 720), Mirror.fit(240, 160, 1280, 720, mapOf("FM_SHAPE" to 3f)).toList())
         for (f in listOf("slang", "glsl")) { val there = Slang.knobs(java.io.File(assets, "mirror/fita-mirror.$f").readText()).associateBy { it.id }
             for (m in Mirror.knobs(Mirror.Look.CRT, Mirror.Strength.SOFT)) { val s = there.getValue(m.id); assertEquals(s.high, m.high); assertTrue(m.low >= s.low); if (m.id != "FM_GRID") assertEquals(s.start, m.start) } }
     }
