@@ -63,11 +63,12 @@ game() { adb shell am force-stop $P; adb shell am start -W -n $A > /dev/null; sl
 front() { adb shell dumpsys activity activities | grep -m1 -o "topResumedActivity=.*"; }
 hold() { ask FITA_GAME | cut -c1-60; }
 both() { adb shell input keycombination 109 108; sleep "${1:-3}"; }
-A=96; B=97; X=99; Y=100; U=19; D=20; L=21; R=22; L1=102; R1=103; L2=104; R2=105; SEL=109
+X=99; Y=100; U=19; D=20; L=21; R=22; L1=102; R1=103; L2=104; R2=105; SEL=109
 many() { for n in $(seq 1 "$2"); do key "$1" 0; done; sleep 1; }
 kept() { adb shell run-as $P cat shared_prefs/bars.xml shared_prefs/player.xml | grep -E "look|tune|yours|shader" | cut -c1-200; }
+panel() { for t in 1 2 3 4; do case "$(front)" in *Panel*) return;; esac; both 4; done; echo "  THE PANEL DOESN'T OPEN"; }
 tour() { # $1 is the first number of its pictures
-both 4; front; many $D 1; key 96 8; up "$1"0-looks 2
+panel; many $D 1; key 96 8; up "$1"0-looks 2
 many $R1 2; up "$1"1-dots 2; many $R1 3; up "$1"2-crt 2; many $L1 2; many $R 5; many $D 1; many $L 8; up "$1"3-lcd-tuned 2
 adb shell input tap 300 300; sleep 1; up "$1"4-touched 1; adb shell input swipe 420 360 250 360 400; up "$1"5-split 1
 key $Y 1; up "$1"6-this-game 1; key 96 5; up "$1"7-used 2; kept; hold; key 97 3; up "$1"8-plays 2
@@ -80,13 +81,13 @@ hold; sleep 2; hold
 many() { for n in $(seq 1 "$2"); do key "$1" 0; done; sleep 1; }
 A=96; B=97; U=19; D=20; L=21; R=22
 echo "BLACK BARS"; tour 5
-echo "AGAIN, AND CANCEL"; both 4; many $D 1; key 96 8; up 60-again 2; many $R1 2; key 97 3; up 61-cancelled 1; kept
-many $D 0; key 96 8; many $R1 4; up 62-new 2; key 96 5; up 63-kept 1; kept; key 96 8; up 64-yours 2; key $SEL 1; up 65-sure 1; key $SEL 2; up 66-deleted 2
+echo "AGAIN, AND CANCEL"; panel; many $D 1; key 96 8; up 60-again 2; many $R1 2; key 97 3; up 61-cancelled 1; kept
+panel; many $D 1; key 96 8; many $R1 4; up 62-new 2; key 96 5; up 63-kept 1; kept; key 96 8; up 64-yours 2; key $SEL 1; up 65-sure 1; key $SEL 2; up 66-deleted 2
 echo "MORE"; many $R1 9; up 67-more 1; key 96 3; up 68-list 1; key 96 12; up 69-retroarch 8; many $L 3; up 70-its-sliders 4; key 96 6; up 71-used 2; key 97 3; up 72-plays 2; kept
 echo "QUIT"; ask QUIT; ask QUIT; ask QUIT; sleep 5; adb shell am force-stop $P; adb shell am start -W -n $A > /dev/null; sleep 10
 echo "FILLED"; show bars; sleep 3; key 96; sleep 12; key 97 2; key 97 2
 for t in 1 2 3; do play; sleep 15; case "$(front)" in *Player*) break;; esac; echo "  a press was missed"; key 97 2; done; up 79-filled 25; hold
 tour 8
-both 4; many $D 1; key 96 8; up 90-again 2; many $R1 9; key 96 3; key 96 12; up 91-retroarch 8; key 97 4; up 92-cancelled 2; key 97 3; up 93-plays 2; kept
+panel; many $D 1; key 96 8; up 90-again 2; many $R1 9; key 96 3; key 96 12; up 91-retroarch 8; key 97 4; up 92-cancelled 2; key 97 3; up 93-plays 2; kept
 adb logcat -d -v time > start/log.txt; grep -E " [WE]/FITA|look can" start/log.txt | head -20; grep -iE "shader" start/log.txt | grep -iE "fail|error" | cut -c1-220 | head -20
 echo "FITA STAYS UP${slow:+, but was too slow at $slow}"
