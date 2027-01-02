@@ -8,6 +8,7 @@
 #   - with "Pause when not in focus" off it goes on when the other screen is touched
 #   - it tells how the game is going (FITA_GAME) and takes a save slot by its number (FITA_SLOT)
 #   - a setting of the shader can be changed while the game goes on (FITA_TUNE)
+#   - settings that are changed beside a core's override are kept, too
 #   - it gives the game's picture, as the core drew it or as it is seen (FITA_PICTURE)
 #   - Start and Select open FITA's panel where the activity has one, with the game held (FITA_MENU opens RetroArch's own)
 #   - no command is lost: each is kept until RetroArch has acted on it
@@ -305,6 +306,163 @@ put("input/input_driver.c", """         memset(input_st->command[i]->state,
 put("runloop.c", """   input_driver_collect_system_input(input_st, settings, &current_bits);
 """, """   input_driver_collect_system_input(input_st, settings, &current_bits);
    fita_input_heard();
+""")
+# A core's override, as FITA makes one for the black bars, kept the player from changing any setting.
+put("configuration.c", """   if (!conf || (flags & RUNLOOP_FLAG_OVERRIDES_ACTIVE))
+   {
+      if (conf)
+         config_file_free(conf);
+      return false;
+   }
+
+   bool_settings   = populate_settings_bool  (settings, &bool_settings_size);
+   int_settings    = populate_settings_int   (settings, &int_settings_size);
+""", """   if (!conf)
+      return false;
+
+   bool_settings   = populate_settings_bool  (settings, &bool_settings_size);
+   int_settings    = populate_settings_int   (settings, &int_settings_size);
+""")
+put("configuration.c", """   ret = config_file_write(conf, path, true);
+   config_file_free(conf);
+
+#if TARGET_OS_TV""", """   fita_own(conf, path, flags);
+   ret = config_file_write(conf, path, true);
+   config_file_free(conf);
+
+#if TARGET_OS_TV""")
+put("configuration.c", """/**
+ * config_save_file:
+ * @path            : Path that shall be written to.
+ *
+ * Writes a config file to disk.
+ *
+ * Returns: true (1) on success, otherwise returns false (0).
+ **/
+bool config_save_file(const char *path)
+{
+""", """/* What only an override says, as FITA's for the black bars, or a game for as long as it runs, stays out of the player's own settings. */
+static void fita_own(config_file_t *conf, const char *path, uint32_t flags)
+{
+   char all[PATH_MAX_LENGTH];
+   char *next             = NULL;
+   char *one              = NULL;
+   config_file_t *old     = NULL;
+   bool driver            = video_state_get_ptr()->cached_driver_id[0] != 0;
+   const char *overrides  = path_get(RARCH_PATH_CONFIG_OVERRIDE);
+   if (!driver && !((flags & RUNLOOP_FLAG_OVERRIDES_ACTIVE) && !string_is_empty(overrides)))
+      return;
+   old                    = config_file_new_from_path_to_string(path);
+   if (driver)
+      config_set_string(conf, "video_driver", video_state_get_ptr()->cached_driver_id);
+   if ((flags & RUNLOOP_FLAG_OVERRIDES_ACTIVE) && !string_is_empty(overrides))
+   {
+      strlcpy(all, overrides, sizeof(all));
+      for (one = strtok_r(all, "|", &next); one; one = strtok_r(NULL, "|", &next))
+      {
+         struct config_entry_list *e;
+         config_file_t *over = config_file_new_from_path_to_string(one);
+         if (!over)
+            continue;
+         for (e = over->entries; e; e = e->next)
+         {
+            struct config_entry_list *was = (old && e->key) ? config_get_entry(old, e->key) : NULL;
+            if (!e->key)
+               continue;
+            if (was && was->value)
+               config_set_string(conf, e->key, was->value);
+            else
+               config_unset(conf, e->key);
+         }
+         config_file_free(over);
+      }
+   }
+   if (old)
+      config_file_free(old);
+}
+
+/* The player's settings are kept when the menu closes, too: on a handheld a game is seldom quit. */
+void fita_keep(void)
+{
+   runloop_state_t *runloop_st = runloop_state_get_ptr();
+   if (     !config_st->bools.config_save_on_exit || path_is_empty(RARCH_PATH_CONFIG)
+         || (runloop_st->flags & (RUNLOOP_FLAG_REMAPS_CORE_ACTIVE | RUNLOOP_FLAG_REMAPS_CONTENT_DIR_ACTIVE | RUNLOOP_FLAG_REMAPS_GAME_ACTIVE)))
+      return;
+   config_save_file(path_get(RARCH_PATH_CONFIG));
+}
+
+/**
+ * config_save_file:
+ * @path            : Path that shall be written to.
+ *
+ * Writes a config file to disk.
+ *
+ * Returns: true (1) on success, otherwise returns false (0).
+ **/
+bool config_save_file(const char *path)
+{
+""")
+put("command.c", """               if (runloop_st->flags & RUNLOOP_FLAG_OVERRIDES_ACTIVE)
+               {
+                  msg_cat = MESSAGE_QUEUE_CATEGORY_ERROR;
+""", """               if (false)
+               {
+                  msg_cat = MESSAGE_QUEUE_CATEGORY_ERROR;
+""")
+put("retroarch.c", """      else
+         input_remapping_restore_global_config(true, false);
+
+#ifdef HAVE_CONFIGFILE
+      if (runloop_st->flags & RUNLOOP_FLAG_OVERRIDES_ACTIVE)
+""", """      else
+         input_remapping_restore_global_config(true, false);
+
+#ifdef HAVE_CONFIGFILE
+      fita_keep();
+      if (runloop_st->flags & RUNLOOP_FLAG_OVERRIDES_ACTIVE)
+""")
+put("retroarch.c", """bool retroarch_main_quit(void)
+{
+""", """extern void fita_keep(void);
+bool retroarch_main_quit(void)
+{
+""")
+put("runloop.c", """#ifdef HAVE_CONFIGFILE
+   if (runloop_st->flags & RUNLOOP_FLAG_OVERRIDES_ACTIVE)
+""", """#ifdef HAVE_CONFIGFILE
+   fita_keep();
+   if (runloop_st->flags & RUNLOOP_FLAG_OVERRIDES_ACTIVE)
+""")
+put("menu/menu_driver.c", """void retroarch_menu_running_finished(bool quit)
+{
+""", """extern void fita_keep(void);
+void retroarch_menu_running_finished(bool quit)
+{
+""")
+put("menu/menu_driver.c", """      menu_st->flags &= ~MENU_ST_FLAG_ALIVE;
+      menu_driver_toggle(
+            video_st->current_video,
+            video_st->data,
+            menu,
+            menu_input,
+            settings,
+            menu_st->flags & MENU_ST_FLAG_ALIVE,
+""", """      if (!quit && (menu_st->flags & MENU_ST_FLAG_ALIVE))
+         fita_keep();
+      menu_st->flags &= ~MENU_ST_FLAG_ALIVE;
+      menu_driver_toggle(
+            video_st->current_video,
+            video_st->data,
+            menu,
+            menu_input,
+            settings,
+            menu_st->flags & MENU_ST_FLAG_ALIVE,
+""")
+put("runloop.c", """void runloop_event_deinit_core(void)
+{
+""", """extern void fita_keep(void);
+void runloop_event_deinit_core(void)
+{
 """)
 # Asked twice, it would take the empty picture for the real one and stay black.
 put("gfx/video_driver.c", """   video_st->frame_bak            = video_st->current_video->frame;
