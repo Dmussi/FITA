@@ -8,6 +8,7 @@
 #   - with "Pause when not in focus" off it goes on when the other screen is touched
 #   - it tells how the game is going (FITA_GAME) and takes a save slot by its number (FITA_SLOT)
 #   - a setting of the shader can be changed while the game goes on (FITA_TUNE)
+#   - it gives the game's picture, as the core drew it or as it is seen (FITA_PICTURE)
 #   - Start and Select open FITA's panel where the activity has one, with the game held (FITA_MENU opens RetroArch's own)
 #   - no command is lost: each is kept until RetroArch has acted on it
 #   - its screen on Android is FITA's (PlayerActivity.kt)
@@ -91,6 +92,7 @@ bool command_fita_game(command_t *cmd, const char* arg);
 bool command_fita_slot(command_t *cmd, const char* arg);
 bool command_fita_tune(command_t *cmd, const char* arg);
 bool command_fita_menu(command_t *cmd, const char* arg);
+bool command_fita_picture(command_t *cmd, const char* arg);
 """)
 put("command.h", """   { "GET_STATUS",       command_get_status,       "No argument" },
 """, """   { "GET_STATUS",       command_get_status,       "No argument" },
@@ -98,6 +100,7 @@ put("command.h", """   { "GET_STATUS",       command_get_status,       "No argum
    { "FITA_SLOT",        command_fita_slot,        "<slot number>" },
    { "FITA_TUNE",        command_fita_tune,        "<setting> <value>" },
    { "FITA_MENU",        command_fita_menu,        "No argument" },
+   { "FITA_PICTURE",     command_fita_picture,     "<raw or seen> <x> <y> <width> <height> <file>" },
 """)
 put("command.c", """bool command_get_status(command_t *cmd, const char* arg)
 {""", """/* FITA_GAME paused fast slow mute shown slot frames microseconds disc discs path-of-the-states */
@@ -180,6 +183,96 @@ bool command_fita_tune(command_t *cmd, const char* arg)
    }
    fita_draw();
    return false;
+}
+
+/* FITA_PICTURE raw|seen x y width height file. Writes a part of the game's picture (no width: all of it), 4 bytes a
+ * pixel from the top: as the core drew it, or with its shader. Answers what it wrote, how big that is, the core's
+ * picture and the one on the screen. "hw": the core draws on the graphics chip, and only "seen" can be had. */
+bool command_fita_picture(command_t *cmd, const char* arg)
+{
+   char kind[8];
+   char reply[128];
+   struct video_viewport vp;
+   video_driver_state_t *video_st = video_state_get_ptr();
+   const uint8_t *data            = (const uint8_t*)video_st->frame_cache_data;
+   uint8_t *seen                  = NULL;
+   uint8_t *row                   = NULL;
+   FILE *out                      = NULL;
+   const char *said               = "none";
+   int x = 0, y = 0, w = 0, h = 0, at = 0, i, j, _len, all_w, all_h;
+   if (sscanf(arg, "%7s %d %d %d %d %n", kind, &x, &y, &w, &h, &at) != 5 || !at || !arg[at])
+      return false;
+   memset(&vp, 0, sizeof(vp));
+   video_driver_get_viewport_info(&vp);
+   all_w = (int)video_st->frame_cache_width;
+   all_h = (int)video_st->frame_cache_height;
+   if (!strcmp(kind, "seen"))
+   {
+      all_w = (int)vp.width;
+      all_h = (int)vp.height;
+      if (      all_w > 0 && all_h > 0 && video_st->current_video->read_viewport
+            && (seen = (uint8_t*)malloc((size_t)all_w * all_h * 3))
+            && video_st->current_video->read_viewport(video_st->data, seen, false))
+         said = "seen";
+   }
+   else if (data == (const uint8_t*)RETRO_HW_FRAME_BUFFER_VALID)
+      said = "hw";
+   else if (data && all_w > 0 && all_h > 0)
+      said = "raw";
+   if (w <= 0) { x = 0; w = all_w; }
+   if (h <= 0) { y = 0; h = all_h; }
+   if (x < 0) x = 0;
+   if (y < 0) y = 0;
+   if (w > all_w - x) w = all_w - x;
+   if (h > all_h - y) h = all_h - y;
+   if (said[0] != 'h' && said[0] != 'n')
+   {
+      if (w <= 0 || h <= 0 || !(row = (uint8_t*)malloc((size_t)w * 4)) || !(out = fopen(arg + at, "wb")))
+         said = "none";
+      else for (j = y; j < y + h; j++)
+      {
+         for (i = 0; i < w; i++)
+         {
+            uint8_t *to = row + i * 4;
+            to[3] = 255;
+            if (seen)
+            {
+               const uint8_t *p = seen + ((size_t)(all_h - 1 - j) * all_w + x + i) * 3;
+               to[0] = p[2]; to[1] = p[1]; to[2] = p[0];
+            }
+            else if (video_st->pix_fmt == RETRO_PIXEL_FORMAT_XRGB8888)
+            {
+               uint32_t p = ((const uint32_t*)(data + j * video_st->frame_cache_pitch))[x + i];
+               to[0] = (p >> 16) & 255; to[1] = (p >> 8) & 255; to[2] = p & 255;
+            }
+            else
+            {
+               uint16_t p = ((const uint16_t*)(data + j * video_st->frame_cache_pitch))[x + i];
+               unsigned b = p & 31, r, g;
+               if (video_st->pix_fmt == RETRO_PIXEL_FORMAT_0RGB1555)
+               {
+                  r = (p >> 10) & 31;
+                  g = ((p >> 5) & 31) * 255 / 31;
+               }
+               else
+               {
+                  r = p >> 11;
+                  g = ((p >> 5) & 63) * 255 / 63;
+               }
+               to[0] = r * 255 / 31; to[1] = g; to[2] = b * 255 / 31;
+            }
+         }
+         fwrite(row, 4, w, out);
+      }
+      if (out)
+         fclose(out);
+   }
+   free(row);
+   free(seen);
+   _len = snprintf(reply, sizeof(reply), "FITA_PICTURE %s %d %d %u %u %u %u", said, w, h,
+         video_st->frame_cache_width, video_st->frame_cache_height, vp.width, vp.height);
+   cmd->replier(cmd, reply, (size_t)_len);
+   return true;
 }
 
 bool command_get_status(command_t *cmd, const char* arg)

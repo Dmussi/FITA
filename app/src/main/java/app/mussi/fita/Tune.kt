@@ -70,6 +70,8 @@ class TuneView(context: Context, private val knobs: List<Slang.Knob>, values: Ma
 
     private val lines = knobs.map { Line(it, values[it.id] ?: it.start) }
     private var lit = -1
+    /** The one that is lit. */
+    val knob: Slang.Knob? get() = lines.getOrNull(lit)?.knob
 
     init {
         isVerticalScrollBarEnabled = false; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dp(20)); isFocusable = false

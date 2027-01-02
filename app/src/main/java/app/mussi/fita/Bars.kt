@@ -30,13 +30,32 @@ class Bars(context: Context) {
     // Before there were looks, "grid" was one switch for every system: 0 off, 1 soft, 2 strong.
     var strength: Mirror.Strength get() = Mirror.Strength.entries[prefs.getInt("strength", if (prefs.getInt("grid", 0) == 0) 1 else prefs.getInt("grid", 0).coerceIn(1, 2) * 2 - 2)]; set(v) = prefs.edit().putInt("strength", v.ordinal).apply()
     /** The name of one of FITA's looks, or the paths of RetroArch's shaders in their order with | between them, and at the end a look on top if there is one. */
-    fun look(system: String): String = prefs.getString("look.$system", null) ?: if (prefs.getInt("grid", 0) > 0) Mirror.Look.GRID.name else Mirror.Look.NONE.name
+    fun look(system: String): String = prefs.getString("look.$system", null) ?: prefs.getString("look.${sys(system)}", null) ?: if (prefs.getInt("grid", 0) > 0) Mirror.Look.GRID.name else Mirror.Look.NONE.name
     fun look(systems: Collection<String>, look: String) = prefs.edit().apply { for (s in systems) putString("look.$s", look) }.apply()
-    private fun simple(look: String) = Mirror.Look.entries.firstOrNull { it.name == look }
-    fun stack(look: String): List<String> = look.split('|').filter { it.endsWith(".slangp") }
+    private fun simple(look: String) = Mirror.Look.entries.firstOrNull { it.name == bare(look) }
+
+    // Where a system is asked for, one game of it can stand: "gba@its id".
+    private fun sys(who: String) = who.substringBefore('@')
+    fun mine(g: Game) = "${g.system.id}@${g.id}"
+    /** The game when it has a look of its own, else its system. */
+    fun who(g: Game): String = mine(g).let { if (prefs.contains("look.$it")) it else g.system.id }
+    /** The game looks like all of its system again. */
+    fun same(g: Game) = prefs.edit().remove("look.${mine(g)}").apply()
+
+    // A look the player made is another one with settings that go with it to every system: "DOTS#3".
+    private fun number(look: String) = look.substringAfter('#', "").toIntOrNull()
+    fun bare(look: String) = look.substringBefore('#')
+    val yours: List<String> get() = prefs.getString("yours", "").orEmpty().split('\n').filter { number(it) != null }
+    fun keep(look: String, values: Map<String, String>): String {
+        val all = yours; val next = bare(look) + "#" + ((all.mapNotNull(::number).maxOrNull() ?: 0) + 1)
+        prefs.edit().putString("yours", (all + next).joinToString("\n")).apply(); tune("", next, values); return next
+    }
+    fun forget(look: String) = prefs.edit().putString("yours", (yours - look).joinToString("\n")).remove("yours.${number(look)}").apply()
+
+    fun stack(look: String): List<String> = bare(look).split('|').filter { it.endsWith(".slangp") }
     fun top(look: String): Mirror.Look = simple(look.substringAfterLast('|')) ?: Mirror.Look.NONE
     fun look(shaders: List<String>, top: Mirror.Look): String = if (shaders.isEmpty()) top.name else (shaders + listOfNotNull(top.name.takeIf { top != Mirror.Look.NONE })).joinToString("|")
-    fun label(look: String): String = simple(look)?.label ?: stack(look).let { s -> val more = s.size - 1 + if (top(look) == Mirror.Look.NONE) 0 else 1; Slang.name(s.first()) + if (more > 0) " + $more" else "" }
+    fun label(look: String): String = number(look)?.takeIf { look in yours }?.let { "Yours $it" } ?: simple(look)?.label ?: stack(look).let { s -> val more = s.size - 1 + if (top(look) == Mirror.Look.NONE) 0 else 1; Slang.name(s.first()) + if (more > 0) " + $more" else "" }
     /** RetroArch's shaders that were tried with FITA's. */
     val shaders: List<String> by lazy { this.context.assets.open("shaders.txt").use { it.reader().readLines() }.filter { it.isNotEmpty() } }
     /** The video driver for systems with RetroArch's own shaders. FITA's looks work with any. */
@@ -196,24 +215,24 @@ class Bars(context: Context) {
     /** Changes when a core's preset has to be written again. */
     private fun mark(system: String) = look(system).let { l -> "$light $line $place $whole $l " + (if (top(l) != Mirror.Look.NONE) "$strength " else "") + if (simple(l) != null) "" else "$room ${Slang.VERSION} $driver" } + tuned(system).let { if (it.isEmpty()) "" else " $it" }
     private fun preset(core: String, kind: String, system: String) = Mirror.tuned(plainly(core, kind, system), tuned(system))
-    private fun plainly(core: String, kind: String, system: String): String {
-        val l = look(system)
+    private fun plainly(core: String, kind: String, system: String, l: String = look(system)): String {
         // The gl driver can't use these: there only the look is left.
         if (simple(l) != null || kind != "slangp") return Mirror.preset(core, kind, light, line, place, whole, top(l), strength)
         val (w, h) = room
-        return Mirror.preset(core, light, line, place, whole, top(l), strength, stack(l).map { p -> val cache = home(p); Triple(p, Slang.flat(p, { File(cache, it).readText() }), if (cache == web) "web" else cache.name) }, Slang.size(w, h, Mirror.shape(system), if (whole) Mirror.lines(system) else 0))
+        return Mirror.preset(core, light, line, place, whole, top(l), strength, stack(l).map { p -> val cache = home(p); Triple(p, Slang.flat(p, { File(cache, it).readText() }), if (cache == web) "web" else cache.name) }, Slang.size(w, h, Mirror.shape(sys(system)), if (whole) Mirror.lines(sys(system)) else 0))
     }
 
     // ---- The player's own settings of a shader --------------------------------------
 
     /** What was moved, for a system's games with this look: each look keeps its own. */
     fun tuned(system: String, look: String = look(system)): Map<String, String> =
-        prefs.getString("tune.$system.$look", null).orEmpty().split(';').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
-    fun tune(system: String, look: String, values: Map<String, String>) = prefs.edit().apply { if (values.isEmpty()) remove("tune.$system.$look") else putString("tune.$system.$look", values.entries.joinToString(";") { "${it.key}=${it.value}" }) }.apply()
+        prefs.getString(tuning(system, look), null).orEmpty().split(';').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
+    private fun tuning(system: String, look: String) = number(look)?.let { "yours.$it" } ?: "tune.$system.$look"
+    fun tune(system: String, look: String, values: Map<String, String>) = prefs.edit().apply { if (values.isEmpty()) remove(tuning(system, look)) else putString(tuning(system, look), values.entries.joinToString(";") { "${it.key}=${it.value}" }) }.apply()
     /** Not on the main thread. All that can be moved in [look]: first FITA's part when the bars are filled, then each shader's own. */
     fun knobs(look: String, filled: Boolean): List<Slang.Knob> {
         val all = LinkedHashMap<String, Slang.Knob>()
-        if (filled) for (k in Mirror.knobs(top(look), strength)) all[k.id] = k
+        if (filled || plain(look)) for (k in Mirror.knobs(top(look), strength)) all[k.id] = k
         for (p in stack(look)) {
             fetch(p); val cache = home(p); val seen = LinkedHashSet<String>(); var next = listOf(p)
             while (next.isNotEmpty()) next = next.filter(seen::add).flatMap { f -> Slang.needs(f, File(cache, f).readBytes()) }.filter { it !in seen }
@@ -225,9 +244,34 @@ class Bars(context: Context) {
     }
     /** Not on the main thread. The preset FITA's player draws [path] with where the bars stay black: the shader's own, or one with what was moved. */
     fun drawn(system: String, path: String): File {
-        val own = file(path); val values = tuned(system, path); if (values.isEmpty() || !own.isFile) return own
-        return File(context.filesDir, "slang/tuned/$system.slangp").apply { parentFile!!.mkdirs(); writeText(Mirror.tuned("#reference \"${own.path}\"\n", values)) }
+        val own = file(bare(path)); val values = tuned(system, path); if (!plain(path) && (values.isEmpty() || !own.isFile)) return own
+        return alone(path, values, sys(system))
     }
+    private fun alone(look: String, values: Map<String, String>, name: String): File {
+        val l = simple(look); val kind = if (l != null && gl) "glslp" else "slangp"; val dir = File(context.filesDir, "slang/tuned").apply { mkdirs() }
+        if (l != null) for (f in Mirror.files) File(dir, f).writeBytes(context.assets.open("mirror/$f").use { it.readBytes() })
+        return File(dir, "$name.$kind").apply { writeText(Mirror.tuned(if (l != null) Mirror.alone("$dir/fita-mirror.$kind", l, strength) else "#reference \"${file(bare(look)).path}\"\n", values)) }
+    }
+    /** The game that is on is drawn with "gl", which can't do RetroArch's shaders. */
+    val gl: Boolean get() = context.getSharedPreferences("player", Context.MODE_PRIVATE).getString("driver", null) == "gl"
+
+    // ---- Only to see it, beside a game ----------------------------------------------
+
+    private fun folder(): String { val config = checkNotNull(prefs.getString("config", null)); return checkNotNull(if (config.startsWith("/")) config else Library.pathOf(tree!!, config)) { "You'll see it the next time you start a game." } }
+    /** Not on the main thread. A preset with [look] as it would be, and nothing of the player's changes. */
+    fun tryout(core: String?, system: String, look: String, values: Map<String, String>, say: (String) -> Unit): File {
+        for (p in stack(look)) { fetch(p, say); if (fills(core)) place(p) }
+        if (!fills(core)) return alone(look, values, "try")
+        val kind = if (gl) "glslp" else "slangp"; val dir = File(context.filesDir, "slang/tuned").apply { mkdirs() }
+        return File(dir, "try.$kind").apply { writeText(Mirror.tuned(plainly(Mirror.folder(core!!)!!, kind, system, look), values).replace("\"../${Mirror.HOME}/", "\"${folder()}/${Mirror.HOME}/")) }
+    }
+    /** What the game is drawn with when nothing is tried. */
+    fun real(core: String?, system: String, look: String): String =
+        if (fills(core)) Mirror.folder(core!!)!!.let { "${folder()}/$it/$it.${if (gl) "glslp" else "slangp"}" } else if (look.isEmpty()) "" else drawn(system, look).path
+    /** How FITA's shader is set for [core]'s games, without a look. */
+    fun around(core: String?): Map<String, Float> = if (fills(core)) Mirror.values(Mirror.folder(core!!)!!, light, line, place, whole) else mapOf("FM_LINE" to 0f, "FM_LIGHT" to 0f, "FM_SHAPE" to 3f)
+    /** The screen games are on, until the game says itself. */
+    val screen: Pair<Int, Int> get() = room
 
     /** The core's own settings, from what they were without FITA. */
     private fun tune(core: String, system: String, dir: String, there: Map<String, Doc>) {
@@ -255,11 +299,11 @@ class Bars(context: Context) {
     fun restyle(systems: Collection<String>) {
         val config = prefs.getString("config", null) ?: error("Choose RetroArch's folder first.")
         val top = list(config)
-        for (core in systems.mapNotNull { app.mussi.fita.core.Systems[it] }.flatMap(Mirror::foldersOf).distinct()) {
-            val users = Mirror.systems.filter { core in Mirror.foldersOf(it) }.map { it.id }.filter { it in systems }
+        for (core in systems.mapNotNull { app.mussi.fita.core.Systems[sys(it)] }.flatMap(Mirror::foldersOf).distinct()) {
+            val asked = systems.map(::sys); val users = Mirror.systems.filter { core in Mirror.foldersOf(it) }.map { it.id }.filter { it in asked }
             val worn = prefs.getString("worn.$core", null) ?: Mirror.mainOf(core).id.takeIf { it in users } ?: users.first()
             val dir = top[core]?.id ?: continue
-            if (worn in users) wear(core, worn, dir, list(dir))
+            if (sys(worn) in users) wear(core, worn, dir, list(dir))
         }
     }
     /** One core can play several systems. True when it already has the look of [system]. */
@@ -302,10 +346,12 @@ class Bars(context: Context) {
     /** The shaders that were chosen beside a game in FITA's own player go on, now on the game only. */
     private fun inherit() {
         val player = context.getSharedPreferences("player", Context.MODE_PRIVATE)
-        for (s in Mirror.systems) {
-            val p = player.getString("shader.${s.id}", "").orEmpty()
-            if (p !in shaders || look(s.id) != Mirror.Look.NONE.name || !file(p).isFile) continue
-            if (runCatching { Slang.before(listOf(Slang.Part(p, Slang.flat(p, { File(home(p), it).readText() }), "")), 640 to 480, "", emptyList()) }.isSuccess) look(listOf(s.id), p)
+        for ((key, v) in player.all) {
+            val who = key.removePrefix("shader."); val p = v as? String ?: continue
+            if (who == key || Mirror.systems.none { it.id == sys(who) } || look(who) != Mirror.Look.NONE.name) continue
+            if (plain(p)) { look(listOf(who), p); continue }
+            if (bare(p) !in shaders || !file(bare(p)).isFile) continue
+            if (runCatching { val b = bare(p); Slang.before(listOf(Slang.Part(b, Slang.flat(b, { File(home(b), it).readText() }), "")), 640 to 480, "", emptyList()) }.isSuccess) look(listOf(who), p)
         }
     }
 
@@ -317,8 +363,8 @@ class Bars(context: Context) {
     fun wear(core: String, system: String, look: String, kind: String, say: (String) -> Unit): File {
         if (plain(look)) { look(listOf(system), look); restyle(listOf(system)) } else choose(listOf(system), look, say)
         if (!worn(core, system)) dress(core, system)
-        val config = checkNotNull(prefs.getString("config", null)); val folder = Mirror.folder(core)!!
-        return File(checkNotNull(if (config.startsWith("/")) config else Library.pathOf(tree!!, config)) { "You'll see it the next time you start a game." }, "$folder/$folder.$kind")
+        val folder = Mirror.folder(core)!!
+        return File(folder(), "$folder/$folder.$kind")
     }
 
     /** Not on the main thread. Everything as it was, and what the player changed since stays. */

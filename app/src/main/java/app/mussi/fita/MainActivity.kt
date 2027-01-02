@@ -411,8 +411,8 @@ class MainActivity : Activity() {
     }
     private fun dress(game: Game) {
         val core = if (bars.on) Emulators.chosen(this, game.system.id)?.core else null
-        if (core == null || bars.worn(core, game.system.id)) return go(game)
-        kotlin.concurrent.thread(isDaemon = true) { runCatching { bars.dress(core, game.system.id) }.onFailure { android.util.Log.w("FITA", "The game keeps the look it had", it) }; runOnUiThread { if (!isDestroyed) go(game) } }
+        if (core == null || bars.worn(core, bars.who(game))) return go(game)
+        kotlin.concurrent.thread(isDaemon = true) { runCatching { bars.dress(core, bars.who(game)) }.onFailure { android.util.Log.w("FITA", "The game keeps the look it had", it) }; runOnUiThread { if (!isDestroyed) go(game) } }
     }
     private fun go(game: Game) {
         // These emulators draw on both screens.
@@ -431,7 +431,7 @@ class MainActivity : Activity() {
         if (problem != null) DriveSync.halt = false
         if (problem == null) {
             playing = true; played = game
-            if (Commands.target == Player.PORT) GamePage.dress(this, game.system.id)
+            if (Commands.target == Player.PORT) GamePage.dress(this, game)
             // And the guide for other emulators.
             if (alone && !outside) GuideButton.show(this, game)
             Unlocks.start(this, game, if (alone) null else SecondView::cheer)

@@ -40,21 +40,26 @@ class PanelActivity : Activity() {
         Commands.target = Player.PORT
         page = GamePage(this, leave = ::finish, guide = { game?.let { GuideDialog(this, it).show() } })
         side = FrameLayout(this).apply { background = Glass.panel(this@PanelActivity, 20); setPadding(dp(14), dp(12), dp(14), dp(12)); isClickable = true; addView(page, FrameLayout.LayoutParams(-1, -1)) }
+        page.wide = { all ->
+            lit?.foreground = null; lit = null
+            side.background = if (all) android.graphics.drawable.ColorDrawable(Color.rgb(20, 21, 30)) else Glass.panel(this, 20)
+            side.layoutParams = if (all) FrameLayout.LayoutParams(-1, -1) else beside()
+        }
         setContentView(FrameLayout(this).apply {
-            val w = resources.displayMetrics.widthPixels
-            addView(side, FrameLayout.LayoutParams(maxOf(dp(350), w * 46 / 100).coerceAtMost(w * 94 / 100), -1, Gravity.END).apply { setMargins(0, dp(8), dp(8), dp(8)) })
+            addView(side, beside())
             // Beside it is the game.
             setOnClickListener { finish() }
         })
         Glass.bare(window)
         // With nothing focused, Android keeps the first press after a touch to itself.
         side.isFocusableInTouchMode = true; side.defaultFocusHighlightEnabled = false; side.requestFocus()
-        side.viewTreeObserver.addOnGlobalLayoutListener { if (buttons && lit?.let { it.isAttachedToWindow && it.isShown } != true) again()?.let(::light) }
+        side.viewTreeObserver.addOnGlobalLayoutListener { if (buttons && page.chooser == null && lit?.let { it.isAttachedToWindow && it.isShown } != true) again()?.let(::light) }
         val g = game
         if (g != null) page.show(g)
         // FITA was closed behind the game.
         else kotlin.concurrent.thread(isDaemon = true) { val id = prefs(this).getString("panel game", null); val found = Library.kept(applicationContext).firstOrNull { it.id == id }; runOnUiThread { if (!isDestroyed) { if (found == null) finish() else { game = found; page.show(found) } } } }
     }
+    private fun beside(): FrameLayout.LayoutParams { val w = resources.displayMetrics.widthPixels; return FrameLayout.LayoutParams(maxOf(dp(350), w * 46 / 100).coerceAtMost(w * 94 / 100), -1, Gravity.END).apply { setMargins(0, dp(8), dp(8), dp(8)) } }
     override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (has) Glass.bare(window) }
     /** Away from the game: coming back, it goes on. */
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) finish() }
@@ -78,8 +83,6 @@ class PanelActivity : Activity() {
     private val places = arrayOfNulls<Pair<Int, Int>>(3)
     private fun again(): View? {
         if (x == 0 && page.first.width > 0) return page.first
-        // Settings begin with the first of them, and not with what resets them all.
-        if (page.deep == 2) all(side).firstOrNull { it is Nudged }?.let { return it }
         places[page.deep]?.let { (a, b) -> x = a; y = b }
         for (n in page.deep + 1..2) places[n] = null
         return near()
@@ -113,6 +116,8 @@ class PanelActivity : Activity() {
         if (e.keyCode == KeyEvent.KEYCODE_VOLUME_UP || e.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(e)
         if (held.not(e)) return true
         val press = e.action == KeyEvent.ACTION_DOWN; buttons = true
+        // The looks have a button for everything.
+        page.chooser?.let { if (e.keyCode in LOOKS) { it.key(e); return true } }
         val slider = lit as? Nudged
         when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> if (press) go(0, -1)
@@ -130,7 +135,14 @@ class PanelActivity : Activity() {
         return true
     }
 
+    override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean {
+        page.chooser?.let { if (e.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK) && e.actionMasked == MotionEvent.ACTION_MOVE) it.trigger(maxOf(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)), maxOf(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS))) }
+        return super.dispatchGenericMotionEvent(e)
+    }
+
     companion object {
+        private val LOOKS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BACK,
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT)
         private fun prefs(c: Context) = c.getSharedPreferences("fita", Context.MODE_PRIVATE)
         fun wanted(c: Context) = prefs(c).getBoolean("panel", true)
         fun want(c: Context, on: Boolean) = prefs(c).edit().putBoolean("panel", on).apply()

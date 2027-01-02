@@ -55,6 +55,19 @@ object Mirror {
         "#reference \"../$HOME/fita-mirror.$kind\"\n" + settings(core, light, line, place, whole, look, strength).joinToString("\n", postfix = "\n")
     private fun settings(core: String, light: Light, line: Line, place: Place, whole: Boolean, look: Look, strength: Strength) = listOf("FM_LIGHT = \"${light.value}\"", "FM_LINE = \"${line.value}\"", "FM_PLACE = \"${place.value}\"", "FM_WHOLE = \"${if (whole) "1.0" else "0.0"}\"",
         "FM_LOOK = \"${maxOf(1, look.value)}.0\"", "FM_GRID = \"${if (look == Look.NONE) "0.0" else strength.value}\"", "FM_SHAPE = \"${cores.getValue(core)}.0\"")
+    /** The same as numbers, for FITA to draw with it. No look yet. */
+    fun values(core: String, light: Light, line: Line, place: Place, whole: Boolean): Map<String, Float> =
+        settings(core, light, line, place, whole, Look.NONE, Strength.SOFT).associate { key(it) to value(it).toFloat() }
+    /** FITA's shader where the bars stay black: [look] on the game, in the place RetroArch gives it. [file] is the shader's preset. */
+    fun alone(file: String, look: Look, strength: Strength) = "#reference \"$file\"\nFM_LINE = \"0.0\"\nFM_LIGHT = \"0.0\"\nFM_SHAPE = \"3.0\"\nFM_LOOK = \"${maxOf(1, look.value)}.0\"\nFM_GRID = \"${if (look == Look.NONE) "0.0" else strength.value}\"\n"
+    /** Where the shader puts a game of [w] by [h] on a screen: left, top, width, height. As its own code does. */
+    fun fit(w: Int, h: Int, roomW: Int, roomH: Int, values: Map<String, Float>): IntArray {
+        val s = values["FM_SHAPE"] ?: 0f; if (s > 2.5f) return intArrayOf(0, 0, roomW, roomH)
+        var shape = w.toFloat() / h; if (if (s > 1.5f) false else if (s > 0.5f) true else h > 191 && shape > 1f && kotlin.math.abs(shape - 1.7778f) > 0.06f) shape = 4f / 3
+        var tall = minOf(roomH.toFloat(), roomW / shape); if ((values["FM_WHOLE"] ?: 0f) > 0.5f) tall = maxOf(1f, kotlin.math.floor(tall / h + 0.001f)) * h
+        val gw = kotlin.math.floor(tall * shape + 0.5f).toInt(); val gh = kotlin.math.floor(tall + 0.5f).toInt()
+        return intArrayOf((roomW - gw) / 2, ((roomH - gh) * (values["FM_PLACE"] ?: 0.5f)).toInt(), gw, gh)
+    }
     /** Where RetroArch's own shaders go, in FITA's folder. */
     const val SHADERS = "slang"
     /** The same with RetroArch's own shaders on the game, and [look] on top of them. Each comes with its preset
