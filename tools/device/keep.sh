@@ -65,8 +65,8 @@ CFG=/sdcard/Android/data/$P/files/player.cfg; adb shell "grep -E 'video_driver|l
 adb shell am start -W -n $A > /dev/null; sleep 10
 front() { adb shell dumpsys activity activities | grep -m1 -o "topResumedActivity=.*"; }
 start() { adb shell am force-stop $P; adb shell am start -W -n $A > /dev/null; sleep 10; for t in 1 2 3; do play; sleep 15; case "$(front)" in *Player*) break;; esac; echo "  a press was missed"; key 97 2; done; sleep 15; }
-cfg() { for k in video_fps_show savefile_directory aspect_ratio_index video_driver; do echo "  $(adb shell "grep '^$k ' $CFG" | tr -d '\r')"; done; }
-end() { for t in 1 2 3 4 5 6 7 8; do case "$(front)" in *PlayerActivity*) ask QUIT > /dev/null;; *) echo "  it has quit"; break;; esac; done; sleep 3; }
+cfg() { for k in fps_show savefile_directory aspect_ratio_index video_driver; do echo "  $(adb shell "grep '^$k ' $CFG" | tr -d '\r')"; done; }
+end() { for t in 1 2 3 4 5 6 7 8; do case "$(front)" in *PlayerActivity*) timeout 12 adb shell "for i in 1 2 3 4; do printf QUIT | timeout 1 nc -u -w 1 127.0.0.1 55377; done" < /dev/null > /dev/null 2>&1; sleep 2;; *) echo "  it has quit"; break;; esac; done; sleep 3; }
 adb shell "mkdir -p /sdcard/MySaves /sdcard/MyStates"
 echo "PLAIN"; cfg; start; ask FPS_TOGGLE; end; cfg
 adb shell am force-stop $P; adb shell am start -W -n $A > /dev/null; sleep 10; show bars; sleep 3; key 96; sleep 12; key 97 2; key 97 2
