@@ -71,12 +71,12 @@ kept() { adb shell run-as $P cat shared_prefs/bars.xml shared_prefs/player.xml |
 start() { adb shell am force-stop $P; adb shell am start -W -n $A > /dev/null; sleep 10; for t in 1 2 3; do play; sleep 15; case "$(front)" in *Player*) break;; esac; echo "  a press was missed"; key 97 2; done; sleep 25; }
 tour() {
 adb shell input -d $D swipe 600 480 100 480 200; sleep 4; up "$1"0-controls 2; at 110 379 8; up "$1"1-looks 2
-at 292 405 3; up "$1"2-dots 2; at 402 405 3; up "$1"3-lcd 2; at 660 190 2; up "$1"4-slid 2; at 250 478 3; up "$1"5-full 2; at 360 250 2
-at 60 478 3; up "$1"6-cancelled 2; kept; at 110 379 8; at 292 405 3; at 640 478 5; up "$1"7-used 3; kept
+at 292 405 3; up "$1"2-dots 2; at 402 405 3; up "$1"3-lcd 2; at 660 190 2; up "$1"4-slid 2; at 250 462 3; up "$1"5-full 2; at 360 250 2
+at 60 462 3; up "$1"6-cancelled 2; kept; at 110 379 8; at 292 405 3; at 640 462 5; up "$1"7-used 3; kept
 }
 start; up 40-two-screens 1; echo "BLACK BARS"; tour 5
 adb shell am force-stop $P; adb shell am start -W -n $A > /dev/null; sleep 10; show bars; sleep 3; key 96; sleep 12; key 97 2; key 97 2
 start; echo "FILLED"; tour 7
-at 110 379 8; adb shell input -d $D swipe 600 405 100 405 200; sleep 2; up 80-end 2; at 650 405 3; up 81-more 2; at 300 300 15; up 82-retroarch 4; at 60 478 4; up 83-cancelled 3
+at 110 379 8; adb shell input -d $D swipe 600 405 100 405 200; sleep 2; up 80-end 2; at 650 405 3; up 81-more 2; at 300 300 15; up 82-retroarch 4; at 60 462 4; up 83-cancelled 3
 adb logcat -d -v time > start/log.txt; grep -E "Failed to (compile|create)|[WE]/FITA" start/log.txt | cut -c1-200 | head
 echo "FITA STAYS UP${slow:+, but was too slow at $slow}"
