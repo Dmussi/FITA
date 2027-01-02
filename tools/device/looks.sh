@@ -59,6 +59,10 @@ adb shell am start -W -n $A; up 10-consoles 9
 play; up 20-asks-leave 6; key 97 3
 adb shell appops set $P MANAGE_EXTERNAL_STORAGE allow; sleep 2
 adb shell am force-stop $P; adb shell am start -W -n $A; sleep 10
+# RetroArch says what it does with a shader.
+show in:gba; sleep 6; key 96; sleep 5; key 96; sleep 30; ask QUIT; ask QUIT; ask QUIT; sleep 3; adb shell am force-stop $P
+CFG=/sdcard/Android/data/$P/files/player.cfg; adb shell "grep -E 'video_driver|log_verb' $CFG"; adb shell "sed -i '/log_verbosity/d;/libretro_log_level/d' $CFG; echo 'log_verbosity = \"true\"' >> $CFG; echo 'libretro_log_level = \"1\"' >> $CFG"
+adb shell am start -W -n $A > /dev/null; sleep 10
 game() { adb shell am force-stop $P; adb shell am start -W -n $A > /dev/null; sleep 10; }
 front() { adb shell dumpsys activity activities | grep -m1 -o "topResumedActivity=.*"; }
 hold() { ask FITA_GAME | cut -c1-60; }
@@ -72,6 +76,7 @@ panel; many $D 1; key 96 8; up "$1"0-looks 2
 many $R1 2; up "$1"1-dots 2; many $R1 3; up "$1"2-crt 2; many $L1 2; many $R 5; many $D 1; many $L 8; up "$1"3-lcd-tuned 2
 adb shell input tap 300 300; sleep 1; up "$1"4-touched 1; adb shell input swipe 420 360 250 360 400; up "$1"5-split 1
 key $Y 1; up "$1"6-this-game 1; key 96 5; up "$1"7-used 2; kept; hold; key 97 3; up "$1"8-plays 2
+adb shell run-as $P sh -c "'ls -l files/slang/tuned; cat files/slang/tuned/gba.*'"; adb logcat -d -v brief | grep -iE "shader|slang|glsl|fita-mirror" | grep -v "FM_" | cut -c1-230 | tail -25
 }
 for t in 1 2 3; do play; sleep 15; case "$(front)" in *Player*) break;; esac; echo "  a press was missed"; key 97 2; done; up 41-game 25; hold
 both 4; front; up 42-combo 1
@@ -79,10 +84,9 @@ case "$(front)" in *Panel*) echo "BUTTONS OPEN IT";; *) echo "No buttons from he
 hold; sleep 2; hold
 # The page says something new each second, so nothing can be looked up: buttons, and a picture after them.
 many() { for n in $(seq 1 "$2"); do key "$1" 0; done; sleep 1; }
-A=96; B=97; U=19; D=20; L=21; R=22
 echo "BLACK BARS"; tour 5
 echo "AGAIN, AND CANCEL"; panel; many $D 1; key 96 8; up 60-again 2; many $R1 2; key 97 3; up 61-cancelled 1; kept
-panel; many $D 1; key 96 8; many $R1 4; up 62-new 2; key 96 5; up 63-kept 1; kept; key 96 8; up 64-yours 2; key $SEL 1; up 65-sure 1; key $SEL 2; up 66-deleted 2
+panel; many $D 1; key 96 8; many $R1 3; up 62-new 2; key 96 5; up 63-kept 1; kept; key 96 8; up 64-yours 2; key $SEL 1; up 65-sure 1; key $SEL 2; up 66-deleted 2
 echo "MORE"; many $R1 9; up 67-more 1; key 96 3; up 68-list 1; key 96 12; up 69-retroarch 8; many $L 3; up 70-its-sliders 4; key 96 6; up 71-used 2; key 97 3; up 72-plays 2; kept
 echo "QUIT"; ask QUIT; ask QUIT; ask QUIT; sleep 5; adb shell am force-stop $P; adb shell am start -W -n $A > /dev/null; sleep 10
 echo "FILLED"; show bars; sleep 3; key 96; sleep 12; key 97 2; key 97 2

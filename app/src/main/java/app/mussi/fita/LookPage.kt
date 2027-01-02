@@ -127,7 +127,8 @@ class LookPage(context: Context, private val g: Game, private val bars: Bars, pr
         }
         val view = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(frame, LinearLayout.LayoutParams(dp(104), dp(62))); addView(word, LinearLayout.LayoutParams(dp(104), -2)); setOnClickListener { if (this@Tile === tile && kind != Kind.LOOK) use() else pick(this@Tile) } }
         fun light(on: Boolean) { frame.background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); if (on) setStroke(dp(2), Glass.MINT) }; word.setTextColor(if (on) Glass.INK else Glass.MUTED) }
-        fun show(b: Bitmap?) = image.setImageBitmap(b)
+        var small: Bitmap? = null; private set
+        fun show(b: Bitmap?) { small = b; image.setImageBitmap(b) }
     }
     private val tiles = ArrayList<Tile>()
     private lateinit var tile: Tile
@@ -206,7 +207,7 @@ class LookPage(context: Context, private val g: Game, private val bars: Bars, pr
     /** Paints the look that is lit, and the clean game when [all] is new. */
     private fun refresh(all: Boolean = false) {
         val s = scene ?: return; val t = tile; val w = compare.width; val h = compare.height; if (w == 0 || h == 0 || closed) return
-        compare.name = t.name
+        compare.name = if (t.look == NONE && t.values.isNotEmpty()) "Changed" else if (t.kind == Kind.NEW) bars.label(t.look) else t.name
         if (all) { busy = false; paintTiles(s) }
         if (busy) { late = true; return }
         if (!plain(t) && !all) { if (compare.after === shot && shot != null) compare.invalidate(); return }
@@ -303,7 +304,7 @@ class LookPage(context: Context, private val g: Game, private val bars: Bars, pr
         words(knobs.firstOrNull())
     }
     private fun pick(t: Tile) {
-        if (t.kind == Kind.NEW && tile.kind == Kind.LOOK) { val from = tile; val i = tiles.indexOf(t); val next = Tile(Kind.NEW, bars.bare(from.look)); next.values = LinkedHashMap(from.values); tiles[i] = next; choose(next, from) } else choose(t, null)
+        if (t.kind == Kind.NEW && tile.kind == Kind.LOOK) { val from = tile; val i = tiles.indexOf(t); val next = Tile(Kind.NEW, bars.bare(from.look)); next.values = LinkedHashMap(from.values); next.show(from.small); tiles[i] = next; choose(next, from) } else choose(t, null)
     }
     private fun choose(t: Tile, from: Tile?) {
         tile = t; sure = 0; fillRow(); drop.visibility = if (t.look in bars.yours) View.VISIBLE else View.GONE; drop.text = named("Select", "Delete")
