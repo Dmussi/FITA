@@ -125,7 +125,7 @@ class LookPage(context: Context, private val g: Game, private val bars: Bars, pr
             setPadding(dp(3), dp(3), dp(3), dp(3)); addView(image, LayoutParams(-1, -1))
             if (kind != Kind.LOOK) addView(Glass.text(context, if (kind == Kind.NEW) 26f else 20f, bold = true).apply { text = if (kind == Kind.NEW) "+" else "•••"; setShadowLayer(dp(3).toFloat(), 0f, 0f, Color.BLACK) }, LayoutParams(-2, -2, Gravity.CENTER))
         }
-        val view = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(frame, LinearLayout.LayoutParams(dp(104), dp(62))); addView(word, LinearLayout.LayoutParams(dp(104), -2)); setOnClickListener { if (this@Tile === tile && kind != Kind.LOOK) use() else pick(this@Tile) } }
+        val view = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(frame, LinearLayout.LayoutParams(dp(104), dp(62))); addView(word, LinearLayout.LayoutParams(dp(104), -2)); setOnClickListener { if (this@Tile === tile && kind == Kind.NEW) use() else { pick(this@Tile); if (kind == Kind.MORE) more() } } }
         fun light(on: Boolean) { frame.background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); if (on) setStroke(dp(2), Glass.MINT) }; word.setTextColor(if (on) Glass.INK else Glass.MUTED) }
         var small: Bitmap? = null; private set
         fun show(b: Bitmap?) { small = b; image.setImageBitmap(b) }
@@ -159,6 +159,7 @@ class LookPage(context: Context, private val g: Game, private val bars: Bars, pr
     private val every = chip(""); private val single = chip("")
     private fun scope() { for ((v, on, s) in listOf(Triple(every, !mine, "Every Game"), Triple(single, mine, "This Game"))) { v.text = s; v.background = if (on) tinted(true, 20) else null; v.setTextColor(if (on) Glass.MINT else Glass.MUTED) } }
     private val drop = chip(named("Select", "Delete")).apply { setOnClickListener { drop() } }
+    private val go = chip(named("A", "Use This Look"), true)
     private var sure = 0L
     private val full = android.widget.ImageView(context).apply { visibility = View.GONE; setBackgroundColor(Color.BLACK); scaleType = android.widget.ImageView.ScaleType.CENTER; setOnClickListener { whole(false) } }
 
@@ -186,7 +187,7 @@ class LookPage(context: Context, private val g: Game, private val bars: Bars, pr
                 put(chip(named("R2", "Full Screen")).apply { setOnClickListener { whole(true) } })
                 put(chip(named("X", "Reset")).apply { setOnClickListener { reset() } }); put(drop)
                 addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-                addView(chip(named("A", "Use This Look"), true).apply { setOnClickListener { use() } }, LinearLayout.LayoutParams(-2, dp(38)))
+                addView(go.apply { setOnClickListener { use() } }, LinearLayout.LayoutParams(-2, dp(38)))
             })
         }, LayoutParams(-1, -1))
         addView(full, LayoutParams(-1, -1))
@@ -307,7 +308,7 @@ class LookPage(context: Context, private val g: Game, private val bars: Bars, pr
         if (t.kind == Kind.NEW && tile.kind == Kind.LOOK) { val from = tile; val i = tiles.indexOf(t); val next = Tile(Kind.NEW, bars.bare(from.look)); next.values = LinkedHashMap(from.values); next.show(from.small); tiles[i] = next; choose(next, from) } else choose(t, null)
     }
     private fun choose(t: Tile, from: Tile?) {
-        tile = t; sure = 0; fillRow(); drop.visibility = if (t.look in bars.yours) View.VISIBLE else View.GONE; drop.text = named("Select", "Delete")
+        tile = t; sure = 0; fillRow(); go.text = named("A", when (t.kind) { Kind.NEW -> "Keep and Use"; Kind.MORE -> "See All"; else -> "Use This Look" }); drop.visibility = if (t.look in bars.yours) View.VISIBLE else View.GONE; drop.text = named("Select", "Delete")
         strip.post { strip.smoothScrollTo(maxOf(0, t.view.left - (strip.width - t.view.width) / 2), 0) }
         if (t.kind == Kind.MORE) { sliders(emptyList()); compare.after = null; compare.says = ""; compare.invalidate(); return }
         compare.says = ""; if (plain(t)) refresh() else { compare.name = t.name; if (from == null) compare.after = null; compare.invalidate() }
